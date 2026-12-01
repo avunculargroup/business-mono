@@ -33,6 +33,8 @@ export interface SendSocialDraftParams {
   founderName: string;
   story: { id: string; title: string; url: string; source_name: string };
   posts: SocialDraftPost[];
+  /** The image step's error summary, when it failed. */
+  imageFailure?: string;
 }
 
 /** Resolve the founder's account email (team_members.id === auth.users.id). */
@@ -61,7 +63,7 @@ async function logFailure(founderTeamMemberId: string, message: string): Promise
 
 /** Returns true when the founder draft email was sent. Never throws. */
 export async function sendSocialDraft(params: SendSocialDraftParams): Promise<boolean> {
-  const { founderTeamMemberId, founderName, story, posts } = params;
+  const { founderTeamMemberId, founderName, story, posts, imageFailure } = params;
   if (posts.length === 0) return false;
 
   const token = await loadSenderToken();
@@ -85,6 +87,7 @@ export async function sendSocialDraft(params: SendSocialDraftParams): Promise<bo
       story,
       posts,
       webAppUrl: process.env['WEB_APP_URL'],
+      imageFailure,
       company,
     });
 

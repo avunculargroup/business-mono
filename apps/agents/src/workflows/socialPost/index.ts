@@ -405,7 +405,13 @@ export async function runSocialPost(routine: RoutineInput): Promise<RoutineOutco
   // ── Email the founder their drafts (best-effort) ────────────────────────────
   let emailed = false;
   try {
-    emailed = await sendSocialDraft({ founderTeamMemberId: founderId, founderName, story, posts: emailPosts });
+    emailed = await sendSocialDraft({
+      founderTeamMemberId: founderId,
+      founderName,
+      story,
+      posts: emailPosts,
+      imageFailure: image?.status === 'failed' ? (image.reason ?? 'unknown error') : undefined,
+    });
   } catch (err) {
     log.error({ err }, 'founder draft email failed');
   }
