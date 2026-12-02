@@ -91,15 +91,16 @@ export function ContentInbox({
     statuses.reduce((sum, s) => sum + (counts[s as keyof ContentStatusCounts] ?? 0), 0);
 
   return (
-    <div className={styles.inbox} data-view={showDraft ? 'draft' : 'list'}>
+    <div
+      className={styles.inbox}
+      data-view={showDraft ? 'draft' : 'list'}
+      // A full-screen draft on a phone has its own action bar; the shell hides
+      // its tab bar while this is in the page.
+      data-hide-app-nav={showDraft || undefined}
+    >
       <div className={styles.top}>
         <PageHeader title="Content">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setShowRunNewsletter(true)}
-            aria-label="Run newsletter"
-          >
+          <Button variant="secondary" size="sm" onClick={() => setShowRunNewsletter(true)} aria-label="Run newsletter">
             <Newspaper size={16} strokeWidth={1.5} aria-hidden="true" />
             <span className={styles.actionText}>Run newsletter</span>
           </Button>

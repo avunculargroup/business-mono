@@ -18,12 +18,15 @@ export interface ContentStory {
 
 const PLATFORM_ORDER = ['linkedin', 'twitter_x'];
 
-function platformRank(card: ContentCard): number {
-  const i = PLATFORM_ORDER.indexOf(card.platform ?? card.type);
+type Variant = { accountName: string | null; platform: string | null; type: string };
+
+function platformRank(v: Variant): number {
+  const i = PLATFORM_ORDER.indexOf(v.platform ?? v.type);
   return i === -1 ? PLATFORM_ORDER.length : i;
 }
 
-function byVariant(a: ContentCard, b: ContentCard): number {
+/** Variant order, wherever variants are listed: by owner, then LinkedIn before X. */
+export function compareVariants(a: Variant, b: Variant): number {
   return accountOwner(a.accountName).localeCompare(accountOwner(b.accountName)) || platformRank(a) - platformRank(b);
 }
 
@@ -44,7 +47,7 @@ export function groupIntoStories(cards: ContentCard[]): ContentStory[] {
   return [...byKey.entries()]
     .map(([key, group]) => ({
       key,
-      cards: [...group].sort(byVariant),
+      cards: [...group].sort(compareVariants),
       createdAt: group.reduce((newest, c) => (c.createdAt > newest ? c.createdAt : newest), group[0].createdAt),
     }))
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));

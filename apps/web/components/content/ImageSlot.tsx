@@ -32,6 +32,11 @@ export interface ImageSlotProps {
   canon: BrandVisual | null;
   /** The draft's copy, which a headline's figures are checked against. */
   postCopy?: string;
+  /**
+   * Draw the selected image here. The editor turns this off and shows the image
+   * inside its post card instead, under the copy, where the feed puts it.
+   */
+  showPreview?: boolean;
 }
 
 /** While a request is open the page re-reads itself on this cadence. */
@@ -68,7 +73,15 @@ function formatCost(cost: number): string {
  * candidates to choose from. Regenerate and render-with-brief run on the agents
  * server; the slot shows their progress and re-reads the page until they resolve.
  */
-export function ImageSlot({ contentItemId, image, candidates = [], request, canon, postCopy = '' }: ImageSlotProps) {
+export function ImageSlot({
+  contentItemId,
+  image,
+  candidates = [],
+  request,
+  canon,
+  postCopy = '',
+  showPreview = true,
+}: ImageSlotProps) {
   const router = useRouter();
   const { success, error } = useToast();
   const [isPending, startTransition] = useTransition();
@@ -188,13 +201,13 @@ export function ImageSlot({ contentItemId, image, candidates = [], request, cano
 
       {image ? (
         <>
-          {image.url ? (
+          {!image.url ? (
+            <p className={styles.missing}>The image file could not be loaded.</p>
+          ) : showPreview ? (
             // Signed, short-lived storage URL: next/image would cache it past expiry.
             // eslint-disable-next-line @next/next/no-img-element
             <img className={styles.preview} src={image.url} alt={image.altText ?? ''} />
-          ) : (
-            <p className={styles.missing}>The image file could not be loaded.</p>
-          )}
+          ) : null}
           {image.tension && <p className={styles.tension}>{image.tension}</p>}
           {image.reviewNote && <p className={styles.caption}>{image.reviewNote}</p>}
           {meta.length > 0 && <p className={styles.caption}>{meta.join(' · ')}</p>}

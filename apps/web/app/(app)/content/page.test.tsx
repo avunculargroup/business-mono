@@ -30,9 +30,28 @@ vi.mock('@/components/content/DraftPane', () => ({
 import ContentPage from './page';
 
 const cards = [
-  fakeContentCard({ id: '1', slug: 'chris-li', newsItemId: 's1', accountName: 'Chris (LinkedIn)', createdAt: '2026-12-01T19:40:00Z' }),
-  fakeContentCard({ id: '2', slug: 'chris-x', newsItemId: 's1', accountName: 'Chris (X)', platform: 'twitter_x', createdAt: '2026-12-01T19:41:00Z' }),
-  fakeContentCard({ id: '3', slug: 'carri-li', newsItemId: 's2', accountName: 'Carri (LinkedIn)', createdAt: '2026-11-30T19:40:00Z' }),
+  fakeContentCard({
+    id: '1',
+    slug: 'chris-li',
+    newsItemId: 's1',
+    accountName: 'Chris (LinkedIn)',
+    createdAt: '2026-12-01T19:40:00Z',
+  }),
+  fakeContentCard({
+    id: '2',
+    slug: 'chris-x',
+    newsItemId: 's1',
+    accountName: 'Chris (X)',
+    platform: 'twitter_x',
+    createdAt: '2026-12-01T19:41:00Z',
+  }),
+  fakeContentCard({
+    id: '3',
+    slug: 'carri-li',
+    newsItemId: 's2',
+    accountName: 'Carri (LinkedIn)',
+    createdAt: '2026-11-30T19:40:00Z',
+  }),
   fakeContentCard({ id: '4', slug: 'loose', newsItemId: null, accountName: null, createdAt: '2026-11-29T19:40:00Z' }),
 ];
 
@@ -44,9 +63,7 @@ beforeEach(() => {
   repositories = createFakeRepositories();
   repositories.content.listCards.mockResolvedValue({ items: cards, total: cards.length, hasMore: false });
   repositories.content.countByStatus.mockResolvedValue({ draft: 4 });
-  repositories.content.getDetail.mockImplementation(async (_ctx: unknown, slug: string) =>
-    fakeContentDetail({ slug }),
-  );
+  repositories.content.getDetail.mockImplementation(async (_ctx: unknown, slug: string) => fakeContentDetail({ slug }));
   inboxProps = null;
 });
 

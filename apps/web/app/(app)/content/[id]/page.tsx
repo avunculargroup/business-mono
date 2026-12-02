@@ -17,7 +17,10 @@ export default async function ContentDetailPage({ params }: { params: Promise<{ 
   return (
     <>
       <PageHeader title={item.title || 'Untitled'} backHref="/content" />
-      <DraftPane item={item} hrefFor={(slug) => `/content/${slug}`} />
+      {/* The editor's own action bar replaces the shell's tab bar on a phone. */}
+      <div data-hide-app-nav>
+        <DraftPane item={item} hrefFor={(slug) => `/content/${slug}`} />
+      </div>
     </>
   );
 }
