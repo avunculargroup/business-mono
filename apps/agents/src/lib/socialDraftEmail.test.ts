@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { renderSocialDraftEmail, type SocialDraftPost } from './socialDraftEmail.js';
+import { imageFailureNotice, renderSocialDraftEmail, type SocialDraftPost } from './socialDraftEmail.js';
 
 const COMPANY = { name: 'Bitcoin Treasury Solutions', abn: '82683088173', website: 'https://www.bts.example' };
 const STORY = { title: 'RBA holds the cash rate', url: 'https://news.example.com/rba', source_name: 'AFR' };
@@ -158,5 +158,47 @@ describe('renderSocialDraftEmail', () => {
       company: COMPANY,
     });
     expect(html).not.toContain('<img');
+  });
+});
+
+describe('image failure notice', () => {
+  const CREDITS_402 =
+    'Image API returned 402: {"error":{"message":"Insufficient credits. Add more using https://openrouter.ai/settings/credits","code":402}}';
+
+  it('names the credits problem and the fix when OpenRouter returns 402', () => {
+    const notice = imageFailureNotice([CREDITS_402, CREDITS_402, CREDITS_402].join(' | '));
+    expect(notice).toContain('out of credits');
+    expect(notice).toContain('openrouter.ai/settings/credits');
+  });
+
+  it('quotes only the first of repeated candidate errors, truncated', () => {
+    const long = `Image render timed out after 120s.${'x'.repeat(300)}`;
+    const notice = imageFailureNotice(`${long} | ${long}`);
+    expect(notice).toContain('Image render timed out after 120s.');
+    expect(notice).not.toContain(' | ');
+    expect(notice.length).toBeLessThan(260);
+  });
+
+  it('shows the notice in both parts when the image step failed', () => {
+    const { html, text } = renderSocialDraftEmail({
+      founderName: 'Chris Pollard',
+      story: STORY,
+      posts: [LINKEDIN_POST],
+      company: COMPANY,
+      imageFailure: CREDITS_402,
+    });
+    expect(html).toContain('No image this time: OpenRouter is out of credits.');
+    expect(text).toContain('No image this time: OpenRouter is out of credits.');
+  });
+
+  it('says nothing about images when no failure is passed', () => {
+    const { html, text } = renderSocialDraftEmail({
+      founderName: 'Chris Pollard',
+      story: STORY,
+      posts: [LINKEDIN_POST],
+      company: COMPANY,
+    });
+    expect(html).not.toContain('No image this time');
+    expect(text).not.toContain('No image this time');
   });
 });

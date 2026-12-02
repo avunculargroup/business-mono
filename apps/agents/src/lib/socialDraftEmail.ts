@@ -70,6 +70,11 @@ export interface SocialDraftEmailInput {
   /** Absolute base URL of the internal app — makes the review CTA clickable. */
   webAppUrl?: string;
   company: CompanyFooter;
+  /**
+   * The image step's error summary when it failed (outcome status 'failed').
+   * Omitted when an image was made, or deliberately skipped or disabled.
+   */
+  imageFailure?: string;
 }
 
 /** Codepoint count — closer to how platforms count than UTF-16 `.length`. */
@@ -126,6 +131,30 @@ function bodyHtml(post: SocialDraftPost, dark: boolean): string {
   return `<tr><td style="font-family:${FONT_BODY};font-size:${T.base};line-height:1.55;color:${color};white-space:pre-wrap;">${escapeHtml(
     post.body,
   )}</td></tr>`;
+}
+
+/**
+ * One plain line telling the founder why the drafts have no image. The step
+ * succeeds the run either way, so this email is the only place a failure shows.
+ * The reason can carry the same API error once per candidate, joined by " | ".
+ */
+export function imageFailureNotice(reason: string): string {
+  if (/\b402\b|insufficient credits/i.test(reason)) {
+    return 'No image this time: OpenRouter is out of credits. Top up at openrouter.ai/settings/credits and the next run will include one.';
+  }
+  const first = reason.split(' | ')[0]!.trim() || 'unknown error';
+  const short = first.length > 200 ? `${first.slice(0, 199)}…` : first;
+  return `No image this time: the image render failed (${short}).`;
+}
+
+function imageFailureRow(reason: string): string {
+  return `<tr><td style="padding:0 0 20px 0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.surfaceSubtle};border-left:3px solid ${C.accent};border-radius:4px;">
+      <tr><td style="padding:12px 16px;font-family:${FONT_BODY};font-size:${T.sm};line-height:1.5;color:${C.textPrimary};">${escapeHtml(
+        imageFailureNotice(reason),
+      )}</td></tr>
+    </table>
+  </td></tr>`;
 }
 
 /** One platform-mimic preview card. */
@@ -232,6 +261,7 @@ export function renderSocialDraftEmail(input: SocialDraftEmailInput): RenderedEm
     story.url,
     '',
   ];
+  if (input.imageFailure !== undefined) textLines.push(imageFailureNotice(input.imageFailure), '');
   for (const p of posts) {
     textLines.push(`— ${PLATFORM_LABEL[p.platform]} —`);
     if (p.isThread && p.segments.length > 0) {
@@ -270,6 +300,7 @@ export function renderSocialDraftEmail(input: SocialDraftEmailInput): RenderedEm
               <tr><td style="font-family:${FONT_BODY};font-size:${T.base};line-height:1.5;color:${C.textSecondary};padding-bottom:20px;">From today's news, in your voice: ${storyLine}${
                 story.source_name ? ` <span style="color:${C.textTertiary};">(${escapeHtml(story.source_name)})</span>` : ''
               }. Review, tweak, and approve when you're happy.</td></tr>
+              ${input.imageFailure !== undefined ? imageFailureRow(input.imageFailure) : ''}
               ${cards}`,
   });
 
