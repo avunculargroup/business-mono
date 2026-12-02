@@ -3301,3 +3301,19 @@ CREATE TABLE report_segments (
 -- RLS: "<table>_all" FOR ALL to authenticated + service_role on all fifteen
 --   tables. A client-facing surface is a NEW, NARROWER policy over
 --   v_research_publishable — never a loosening of these.
+
+
+-- ============================================================
+-- CONTENT INBOX: story link + stage counts (20261202100000)
+-- ============================================================
+
+-- The news story a draft was written from. Charlie drafts in pairs (LinkedIn +
+-- X) from one story; the /content inbox groups drafts into stories on this.
+-- Backfilled from agent_activity (social_post_drafted → proposed_actions[0].story_id).
+ALTER TABLE content_items
+  ADD COLUMN IF NOT EXISTS news_item_id UUID NULL REFERENCES news_items(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_content_items_news_item_id
+  ON content_items(news_item_id) WHERE news_item_id IS NOT NULL;
+
+-- content_status_counts() → (status, count): one grouped read for the inbox's
+-- stage tabs. SECURITY INVOKER, revoked from anon.

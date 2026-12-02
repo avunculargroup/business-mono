@@ -36,6 +36,7 @@ describe('buildSocialPostRow', () => {
     const row = buildSocialPostRow({
       platform: 'linkedin',
       socialAccountId: 'acc-1',
+      newsItemId: 'story-1',
       form: 'flat_observation',
       draft: SINGLE,
       verdict: CLEARED,
@@ -45,6 +46,8 @@ describe('buildSocialPostRow', () => {
     expect(row.campaign_id).toBeNull();
     expect(row.beat_id).toBeNull();
     expect(row.social_account_id).toBe('acc-1');
+    // The story link is what groups a LinkedIn and an X draft into one inbox row.
+    expect(row.news_item_id).toBe('story-1');
     expect(row.post_form).toBe('flat_observation');
     expect(row.type).toBe('linkedin');
     expect(row.status).toBe('draft');
@@ -60,6 +63,7 @@ describe('buildSocialPostRow', () => {
     const row = buildSocialPostRow({
       platform: 'twitter_x',
       socialAccountId: 'acc-2',
+      newsItemId: 'story-2',
       form: 'teach',
       draft: THREAD,
       verdict: ADVICE,

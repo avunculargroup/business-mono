@@ -131,6 +131,11 @@ describe('runSocialPost', () => {
     // the same table key, so filter to the builders whose insert() actually ran.
     const inserts = fakeSupabase.__buildersFor('content_items').filter((b) => b.insert.mock.calls.length > 0);
     expect(inserts.length).toBe(2);
+    // Both platforms' drafts carry the story they came from, so the inbox pairs them.
+    expect(inserts.map((b) => (b.insert.mock.calls[0][0] as { news_item_id: string }).news_item_id)).toEqual([
+      'news-0',
+      'news-0',
+    ]);
     expect(sendSocialDraft).toHaveBeenCalledTimes(1);
     // Editor selection ran once; Charlie + Lex ran once per platform.
     expect(editorGenerate).toHaveBeenCalledTimes(1);

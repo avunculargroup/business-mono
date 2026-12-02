@@ -34,6 +34,12 @@ const baseCard: Card = {
   campaignName: null,
   accountName: null,
   platform: null,
+  newsItemId: null,
+  source: 'charlie',
+  createdAt: '2026-08-19T00:00:00Z',
+  updatedAt: '2026-08-19T00:00:00Z',
+  excerpt: null,
+  hasImage: false,
 };
 
 function renderBoard(items: Card[]) {

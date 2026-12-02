@@ -10,6 +10,7 @@ import type {
   CompanySummary,
   MarketReportDetail,
   MarketReportSummary,
+  ContentCard,
   ContentDetail,
   EcosystemWatch,
   NewsDigestItem,
@@ -104,6 +105,7 @@ export function createFakeRepositories(
     },
     content: {
       listCards: vi.fn(async () => ({ items: [], total: 0, hasMore: false })),
+      countByStatus: vi.fn(async () => ({})),
       getDetail: vi.fn(async () => overrides.contentDetail ?? fakeContentDetail()),
       getSocialDraftCopy: vi.fn(async () => null),
       getPublishGate: vi.fn(async () =>
@@ -251,6 +253,38 @@ export function fakeContentDetail(overrides: Partial<ContentDetail> = {}): Conte
     image: null,
     imageCandidates: [],
     latestImageRequest: null,
+    slug: 'why-treasuries-hold-bitcoin',
+    source: 'charlie',
+    accountName: null,
+    platform: null,
+    complianceStatus: null,
+    complianceRationale: null,
+    newsItemId: null,
+    siblings: [],
+    ...overrides,
+  };
+}
+
+/** One inbox row: a Charlie draft with no story, account or image. */
+export function fakeContentCard(overrides: Partial<ContentCard> = {}): ContentCard {
+  return {
+    id: 'c1',
+    slug: 'why-treasuries-hold-bitcoin',
+    title: 'Why treasuries hold Bitcoin',
+    type: 'linkedin',
+    status: 'draft',
+    scheduledFor: null,
+    publishError: null,
+    createdBy: null,
+    campaignName: null,
+    accountName: null,
+    platform: null,
+    newsItemId: null,
+    source: 'charlie',
+    createdAt: '2026-08-19T00:00:00Z',
+    updatedAt: '2026-08-19T00:00:00Z',
+    excerpt: 'A draft body.',
+    hasImage: false,
     ...overrides,
   };
 }

@@ -1,7 +1,7 @@
 import type { ContentStatus, ImageConcept } from '@platform/shared';
 import type { Paginated, QueryOptions, ReadContext } from '../context';
 
-/** One card on the pipeline board. */
+/** One row of the content inbox: a single draft, before it is grouped into a story. */
 export interface ContentCard {
   id: string;
   slug: string;
@@ -13,6 +13,52 @@ export interface ContentCard {
   createdBy: string | null;
   /** Resolved from the linked campaign and social account, not stored. */
   campaignName: string | null;
+  accountName: string | null;
+  platform: string | null;
+  /** The news story the draft was written from. Variants of one story share it. */
+  newsItemId: string | null;
+  /** Who made it: 'charlie', 'manual', ... */
+  source: string | null;
+  createdAt: string;
+  updatedAt: string;
+  /** The body's opening paragraph, cut to {@link EXCERPT_MAX_CHARS}. Computed, not stored. */
+  excerpt: string | null;
+  /** A selected, live post-level image exists. */
+  hasImage: boolean;
+}
+
+/** The longest excerpt a card carries. */
+export const EXCERPT_MAX_CHARS = 240;
+
+/**
+ * A card's excerpt: the body up to its first blank line, at most
+ * {@link EXCERPT_MAX_CHARS} characters, ending in an ellipsis when cut.
+ *
+ * Shared by both adapters so the live and fixture lists agree on what a row
+ * shows. Null for an empty body.
+ */
+export function contentExcerpt(body: string | null | undefined): string | null {
+  if (!body) return null;
+  const first = body.trim().split(/\n\s*\n/)[0].trim();
+  if (!first) return null;
+  if (first.length <= EXCERPT_MAX_CHARS) return first;
+  return `${first.slice(0, EXCERPT_MAX_CHARS - 1).trimEnd()}…`;
+}
+
+/** Shapes the inbox list. Filtering is the adapter's, never the page's. */
+export interface ContentListOptions extends QueryOptions {
+  /** Only these statuses. Omitted or empty means every status. */
+  statuses?: ContentStatus[];
+}
+
+/** Item count per status, for the inbox's stage tabs. A status with no items is absent. */
+export type ContentStatusCounts = Partial<Record<ContentStatus, number>>;
+
+/** Another variant of the same story: the LinkedIn post beside the X one. */
+export interface ContentSibling {
+  id: string;
+  slug: string;
+  type: string;
   accountName: string | null;
   platform: string | null;
 }
@@ -138,6 +184,7 @@ export interface ContentImageRequest {
  */
 export interface ContentDetail {
   id: string;
+  slug: string;
   title: string | null;
   type: string;
   status: ContentStatus;
@@ -157,6 +204,16 @@ export interface ContentDetail {
   /** The other live candidates of the draft's current run, in brief order. */
   imageCandidates: ContentImage[];
   latestImageRequest: ContentImageRequest | null;
+  /** Who made it: 'charlie', 'manual', ... */
+  source: string | null;
+  accountName: string | null;
+  platform: string | null;
+  /** Lex's verdict ('pending', 'cleared', 'flagged') and its reason. */
+  complianceStatus: string | null;
+  complianceRationale: string | null;
+  newsItemId: string | null;
+  /** Other items written from the same story, oldest first. Empty with no story. */
+  siblings: ContentSibling[];
 }
 
 /** The copy-to-clipboard surface a social-draft email links to. */
@@ -182,8 +239,11 @@ export interface NewContentItem {
 }
 
 export interface ContentRepository {
-  /** The pipeline board, newest first. */
-  listCards(ctx: ReadContext, opts?: QueryOptions): Promise<Paginated<ContentCard>>;
+  /** The inbox list, newest first, optionally narrowed to some statuses. */
+  listCards(ctx: ReadContext, opts?: ContentListOptions): Promise<Paginated<ContentCard>>;
+
+  /** How many items sit in each status. One grouped read. */
+  countByStatus(ctx: ReadContext): Promise<ContentStatusCounts>;
 
   /**
    * One draft with everything its page renders, or null.

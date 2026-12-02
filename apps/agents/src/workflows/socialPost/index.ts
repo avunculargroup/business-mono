@@ -316,6 +316,7 @@ export async function runSocialPost(routine: RoutineInput): Promise<RoutineOutco
       const row = buildSocialPostRow({
         platform: account.platform,
         socialAccountId: account.id,
+        newsItemId: story.id,
         form,
         draft,
         verdict,
