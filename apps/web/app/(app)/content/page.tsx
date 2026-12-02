@@ -1,26 +1,77 @@
 import { createClient } from '@/lib/supabase/server';
 import { getRepositories } from '@/lib/repositories';
 import { resolveReadContext } from '@platform/data-supabase';
-import { PageHeader } from '@/components/app-shell/PageHeader';
-import { ContentBoard } from '@/components/content/ContentBoard';
+import { ContentInbox } from '@/components/content/ContentInbox';
+import { DraftPane } from '@/components/content/DraftPane';
+import { accountOwner, UNASSIGNED } from '@/lib/content/accountOwner';
+import { inboxHref, parseStage, stageOf } from '@/lib/content/inbox';
+import { groupIntoStories } from '@/lib/content/stories';
+import styles from './page.module.css';
 
-export default async function ContentPage() {
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || null;
+
+/**
+ * The content inbox: `/content?stage=draft&account=<owner>&item=<slug>`.
+ *
+ * Every piece of state is in the URL and rendered here, so a row is a link and
+ * the back button works. The list asks only for the stage being shown.
+ */
+export default async function ContentPage({ searchParams }: { searchParams: SearchParams }) {
+  const params = await searchParams;
+  const stage = parseStage(params.stage);
+  const account = first(params.account);
+  const itemParam = first(params.item);
+
   const repositories = await getRepositories();
+  const ctx = resolveReadContext();
 
   // `team_members` belongs to the settings vertical (4.11) and is still read on
   // the raw client here, as it is in the app layout. A page holding both is the
   // accepted intermediate state while the app is part-converted.
   const supabase = await createClient();
 
-  const [cards, { data: teamMembers }] = await Promise.all([
-    repositories.content.listCards(resolveReadContext()),
+  const [cards, counts, { data: teamMembers }] = await Promise.all([
+    repositories.content.listCards(ctx, { statuses: stageOf(stage).statuses }),
+    repositories.content.countByStatus(ctx),
     supabase.from('team_members').select('id, full_name'),
   ]);
 
+  // Owners come from the whole stage, so a filter never hides its own chip.
+  const owners = [...new Set(cards.items.map((c) => accountOwner(c.accountName)))].sort((a, b) =>
+    a === UNASSIGNED ? 1 : b === UNASSIGNED ? -1 : a.localeCompare(b),
+  );
+  const shown = account ? cards.items.filter((c) => accountOwner(c.accountName) === account) : cards.items;
+  const stories = groupIntoStories(shown);
+
+  // With no item chosen, the first story opens beside the list (desktop only:
+  // below 1024px the list shows until a row is tapped).
+  const selectedSlug = itemParam ?? stories[0]?.cards[0].slug ?? null;
+  const item = selectedSlug ? await repositories.content.getDetail(ctx, selectedSlug) : null;
+
+  const draft = item ? (
+    <DraftPane
+      item={item}
+      hrefFor={(slug) => inboxHref({ stage, account, item: slug })}
+      afterArchiveHref={inboxHref({ stage, account })}
+    />
+  ) : (
+    <p className={styles.quiet}>{itemParam ? 'This draft is no longer here.' : 'Nothing to show.'}</p>
+  );
+
   return (
-    <>
-      <PageHeader title="Content Pipeline" />
-      <ContentBoard items={cards.items} teamMembers={teamMembers || []} />
-    </>
+    <ContentInbox
+      stage={stage}
+      counts={counts}
+      owners={owners}
+      account={account}
+      stories={stories}
+      selectedSlug={item?.slug ?? null}
+      showDraft={itemParam !== null}
+      now={ctx.asOf.toISOString()}
+      teamMembers={teamMembers || []}
+      draft={draft}
+    />
   );
 }

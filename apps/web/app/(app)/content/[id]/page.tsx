@@ -2,10 +2,7 @@ import { notFound } from 'next/navigation';
 import { getRepositories } from '@/lib/repositories';
 import { resolveReadContext } from '@platform/data-supabase';
 import { PageHeader } from '@/components/app-shell/PageHeader';
-import { ContentEditor } from '@/components/content/ContentEditor';
-import { ImageSlot } from '@/components/content/ImageSlot';
-import { createClient } from '@/lib/supabase/server';
-import { hasImageSlot, loadImageSlotData } from '@/lib/content/imageSlot';
+import { DraftPane } from '@/components/content/DraftPane';
 
 export default async function ContentDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -17,31 +14,10 @@ export default async function ContentDetailPage({ params }: { params: Promise<{ 
   const item = await repositories.content.getDetail(resolveReadContext(), id);
   if (!item) notFound();
 
-  // The image slot needs a signed URL and the visual canon: storage and a
-  // singleton the content read model does not carry.
-  const slot = hasImageSlot(item.type) ? await loadImageSlotData(await createClient(), item.image, item.imageCandidates) : null;
-
   return (
     <>
       <PageHeader title={item.title || 'Untitled'} backHref="/content" />
-      <ContentEditor
-        item={item}
-        threadSegments={item.threadSegments}
-        priorFeedback={item.priorFeedback}
-        maxChars={item.maxChars}
-        imageSlot={
-          slot && (
-            <ImageSlot
-              contentItemId={item.id}
-              image={slot.image}
-              candidates={slot.candidates}
-              request={item.latestImageRequest}
-              canon={slot.canon}
-              postCopy={[item.title, item.body].filter((v) => typeof v === 'string' && v.trim()).join('\n\n')}
-            />
-          )
-        }
-      />
+      <DraftPane item={item} hrefFor={(slug) => `/content/${slug}`} />
     </>
   );
 }

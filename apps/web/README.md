@@ -72,7 +72,7 @@ Everything under `app/(app)/` sits inside the authenticated shell (sidebar + hea
 | `/crm` | Contacts, companies, and the discovery sub-sections: `personas`, `segments`, `interviews`, `champions`, `community` |
 | `/company` | Single-company view |
 | `/projects`, `/tasks` | PM surfaces — list, detail, kanban and table views |
-| `/content` | Content pipeline (kanban + editor) and the newsletter approval gates. A social draft's editor carries its image slot (choose between the run's candidates, download, regenerate, edit brief, alt text, style anchor); `/content/[id]/copy` offers the image download |
+| `/content` | Content inbox: stories (a news item's LinkedIn and X drafts as one row) by stage tab and account, with the draft editor beside the list on desktop and full screen on mobile, all state in the URL (`?stage=&account=&item=`); plus the newsletter approval gates. `/content/[id]` renders the same editor full width for links from email. A social draft's editor carries its image slot (choose between the run's candidates, download, regenerate, edit brief, alt text, style anchor); `/content/[id]/copy` offers the image download |
 | `/campaigns` | Campaign strategy, beats, and per-platform variants with compliance state |
 | `/news` | Research feed, `daily` digest, `sources` management, and `podcasts` (see below) |
 | `/market-reports` | Daily narrated market reports — published, held, or un-narrated |
