@@ -174,7 +174,7 @@ export async function runIndicatorPoll(
           is_current: true,
           is_revision: false,
           source: provider,
-          raw: (obs.raw ?? {}) as Json,
+          raw: (obs.raw ?? {}) as NonNullable<Json>,
         });
         if (insErr) { acc.failed.push(`${indicator.short_label} insert: ${insErr.message}`); continue; }
         acc.observations_inserted += 1;
@@ -193,7 +193,7 @@ export async function runIndicatorPoll(
           is_revision: true,
           superseded_value: existing.value,
           source: provider,
-          raw: (obs.raw ?? {}) as Json,
+          raw: (obs.raw ?? {}) as NonNullable<Json>,
         });
         if (revErr) { acc.failed.push(`${indicator.short_label} revision: ${revErr.message}`); continue; }
         acc.observations_superseded += 1;

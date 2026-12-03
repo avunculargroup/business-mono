@@ -53,7 +53,7 @@ export function createClientWriteRepository(
         // Fact[] is structurally JSON but TypeScript will not widen a typed
         // interface to the Json index signature. The cast is the assertion that
         // a Fact holds only strings, which its own type already guarantees.
-        fact_snapshot: input.factSnapshot as unknown as Json,
+        fact_snapshot: input.factSnapshot as unknown as NonNullable<Json>,
         event: input.event,
       });
 

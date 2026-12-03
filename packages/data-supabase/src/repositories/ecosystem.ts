@@ -99,7 +99,7 @@ function watchColumns(input: WatchEdit) {
   return {
     watch_type: input.watchType,
     label: input.label,
-    config: input.config as unknown as Json,
+    config: input.config as unknown as NonNullable<Json>,
     source_url: input.sourceUrl,
     check_frequency: input.checkFrequency,
     enabled: input.enabled,

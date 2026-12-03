@@ -147,7 +147,7 @@ export async function addSlide(
       deck_id: deckId,
       type,
       order_index: orderIndex,
-      content_json: defaultSlide.content as Json,
+      content_json: defaultSlide.content as NonNullable<Json>,
     })
     .select('*')
     .single();
@@ -179,7 +179,7 @@ export async function updateSlide(
 
   const { error } = await supabase
     .from('deck_slides')
-    .update({ content_json: merged as Json })
+    .update({ content_json: merged as NonNullable<Json> })
     .eq('id', slideId)
     .eq('deck_id', deckId);
 

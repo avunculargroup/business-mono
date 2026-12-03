@@ -163,7 +163,7 @@ async function persistChanges(
         entity_name: entityName,
         change_type: change.changeType,
         title: change.title,
-        payload: change.payload as Json,
+        payload: change.payload as NonNullable<Json>,
         dedup_key: change.dedupKey,
         occurred_at: change.occurredAt,
         external_url: change.externalUrl,

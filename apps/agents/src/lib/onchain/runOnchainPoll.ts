@@ -201,7 +201,7 @@ async function processIndicator(
         is_current: true,
         is_revision: false,
         source: indicator.provider as string,
-        raw: (obs.raw ?? {}) as Json,
+        raw: (obs.raw ?? {}) as NonNullable<Json>,
       });
       if (error) { acc.failed.push(`${indicator.short_label} insert: ${error.message}`); continue; }
       acc.observations_inserted += 1;
@@ -218,7 +218,7 @@ async function processIndicator(
         is_revision: true,
         superseded_value: existing.value,
         source: indicator.provider as string,
-        raw: (obs.raw ?? {}) as Json,
+        raw: (obs.raw ?? {}) as NonNullable<Json>,
       });
       if (error) { acc.failed.push(`${indicator.short_label} revision: ${error.message}`); continue; }
       acc.observations_superseded += 1;
