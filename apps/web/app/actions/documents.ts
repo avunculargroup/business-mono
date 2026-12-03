@@ -111,7 +111,7 @@ export async function createDocumentVersion(documentId: string, formData: FormDa
     document_id:    documentId,
     version_number: nextVersion,
     status:         'draft',
-    content:        content as Json,
+    content:        content as NonNullable<Json>,
     created_by:     user.id,
   });
 
@@ -131,7 +131,7 @@ export async function updateDocumentVersion(versionId: string, content: Record<s
   const { supabase } = auth;
 
   const { error } = await vers(supabase)
-    .update({ content: content as Json })
+    .update({ content: content as NonNullable<Json> })
     .eq('id', versionId)
     .eq('status', 'draft');
 

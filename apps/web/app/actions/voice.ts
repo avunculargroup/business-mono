@@ -156,7 +156,7 @@ export async function updateAccountVoice(formData: FormData) {
       display_name: parsed.data.display_name,
       handle: parsed.data.handle || null,
       profile_url: parsed.data.profile_url || null,
-      voice_profile: voice_profile as Json,
+      voice_profile: voice_profile as NonNullable<Json>,
     })
     .eq('id', parsed.data.id);
   if (error) return { error: humanizeError(error) };

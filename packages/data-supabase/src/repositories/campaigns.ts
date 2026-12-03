@@ -288,7 +288,7 @@ export function createCampaignRepository(
         status: campaign.status,
         // The workflow owns these payloads and writes them verbatim; the
         // adapter names the columns, it does not reshape them.
-        strategy: campaign.strategy as CampaignDetail['strategy'],
+        strategy: campaign.strategy as unknown as CampaignDetail['strategy'],
         schedulePlan: campaign.schedule_plan as CampaignDetail['schedulePlan'],
         gateState: campaign.gate_state as CampaignDetail['gateState'],
         pendingDecision: campaign.pending_decision,
@@ -436,7 +436,7 @@ export function createCampaignRepository(
         .insert({
           name: input.name,
           objective: input.objective,
-          audience_filter: input.audienceFilter as unknown as Json,
+          audience_filter: input.audienceFilter as unknown as NonNullable<Json>,
           audience_persona: input.audiencePersona,
           status: 'draft',
         })
@@ -452,7 +452,7 @@ export function createCampaignRepository(
         .from('campaigns')
         .update({
           posts_per_week: cadence.postsPerWeek,
-          post_slots: { slots: cadence.slots } as unknown as Json,
+          post_slots: { slots: cadence.slots } as unknown as NonNullable<Json>,
           duration_weeks: cadence.durationWeeks,
           start_date: cadence.startDate,
         })

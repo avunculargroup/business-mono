@@ -226,7 +226,7 @@ function normalizeTime(t: string): string {
   return /^\d{2}:\d{2}$/.test(t) ? `${t}:00` : t;
 }
 
-function buildActionConfig(input: z.infer<typeof createSchema>): Json {
+function buildActionConfig(input: z.infer<typeof createSchema>): NonNullable<Json> {
   switch (input.action_type) {
     case 'research_digest':
       return {

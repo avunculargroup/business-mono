@@ -116,7 +116,7 @@ export async function createTemplateVersion(templateId: string, formData: FormDa
     template_id:    templateId,
     version_number: nextVersion,
     status:         'draft',
-    content:        content as Json,
+    content:        content as NonNullable<Json>,
     created_by:     user.id,
   });
 
@@ -136,7 +136,7 @@ export async function updateTemplateVersion(versionId: string, content: Record<s
   const { supabase } = auth;
 
   const { error } = await ver(supabase)
-    .update({ content: content as Json })
+    .update({ content: content as NonNullable<Json> })
     .eq('id', versionId)
     .eq('status', 'draft');
 
