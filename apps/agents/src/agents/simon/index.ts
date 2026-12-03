@@ -221,6 +221,10 @@ export const simon = new Agent({
   name: 'simon',
   instructions: SYSTEM_PROMPT,
   model: dynamicModelFor('simon'),
+  // Nothing reconnects to or observes agent streams (callers are in-process
+  // generate() calls), so skip the resumable-stream pubsub + replay cache that
+  // core >= 1.83 turns on for every agent registered on Mastra.
+  durable: false,
   memory,
   agents: {
     charlie,
