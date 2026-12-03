@@ -1,44 +1,264 @@
-.layout {
-  display: grid;
-  grid-template-columns: 60fr 40fr;
-  height: calc(100vh - var(--header-height));
-}
-
-@media (max-width: 1023px) {
-  .layout { grid-template-columns: 1fr; }
-}
+/*
+ * The draft editor: a post card shaped like the feed, with its settings beside
+ * it. Used in the inbox's draft pane and full width on /content/[id].
+ *
+ * Desktop: a grid — title and actions on one row, variant tabs, then the card
+ * and a side column that wraps under it when the pane is narrow. A narrow pane
+ * (the inbox at 1024px) stacks the actions under the title via a container
+ * query. Phone: a flex column, so the action bar can be sticky (a sticky grid
+ * item cannot leave its own grid area).
+ */
 
 .editor {
-  display: flex;
-  flex-direction: column;
-  border-right: 1px solid var(--color-border);
+  container-type: inline-size;
 }
 
-.textarea {
-  flex: 1;
-  border: none;
-  padding: var(--space-6);
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'head actions'
+    'variants variants'
+    'body body';
+  column-gap: var(--space-4);
+  padding: var(--space-5) var(--space-6) var(--space-8);
+}
+
+@container (max-width: 560px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'head'
+      'actions'
+      'variants'
+      'body';
+  }
+
+  .actions {
+    justify-content: flex-start;
+    margin-top: var(--space-3);
+  }
+}
+
+.head {
+  grid-area: head;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  margin: var(--space-1) 0 0;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.actions {
+  grid-area: actions;
+  align-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* ── Variant tabs ── */
+
+.variants {
+  grid-area: variants;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: var(--space-4);
+}
+
+.variant {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border-radius: 16px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.variant[aria-current='page'] {
+  background: var(--color-text-primary);
+  border-color: var(--color-text-primary);
+  color: var(--color-bg);
+}
+
+/* ── Body: the card and the side column ── */
+
+.body {
+  grid-area: body;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-8);
+  margin-top: var(--space-5);
+  min-width: 0;
+}
+
+.main {
+  flex: 1 1 420px;
+  max-width: 600px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.post {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-bg);
+  padding: 18px var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.postHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.avatar {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.postWho {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+  min-width: 0;
+}
+
+.postAccount {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.postPlatform {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+/* The textarea and its mirror must share every property that moves a line
+   break, or the fold lands on the wrong line. */
+.textWrap {
+  position: relative;
+}
+
+.textarea,
+.mirror {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
   font-family: var(--font-body);
   font-size: var(--text-base);
   line-height: var(--leading-relaxed);
-  color: var(--color-text-primary);
+  letter-spacing: normal;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  tab-size: 4;
+}
+
+.textarea {
+  min-height: calc(var(--text-base) * 1.6 * 4);
   resize: none;
-  background: var(--color-bg);
+  overflow: hidden;
+  background: transparent;
+  color: var(--color-text-primary);
 }
 
 .textarea:focus {
   outline: none;
 }
 
+.textarea:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 6px;
+  border-radius: var(--radius-sm);
+}
+
+.mirror {
+  position: absolute;
+  inset: 0 0 auto 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.fold {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px dashed var(--color-text-tertiary);
+  pointer-events: none;
+}
+
+.foldLabel {
+  position: absolute;
+  right: 0;
+  top: 0;
+  transform: translateY(-50%);
+  padding: 0 6px;
+  background: var(--color-bg);
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.postImage {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+}
+
 .segments {
-  flex: 1;
   list-style: none;
   margin: 0;
-  padding: var(--space-6);
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  overflow-y: auto;
 }
 
 .segment {
@@ -59,6 +279,7 @@
   line-height: var(--leading-relaxed);
   color: var(--color-text-primary);
   white-space: pre-wrap;
+  overflow-wrap: break-word;
   margin: 0;
 }
 
@@ -66,45 +287,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-6);
-  font-size: var(--text-xs);
-  color: var(--color-text-tertiary);
-  border-top: 1px solid var(--color-border);
-  background: var(--color-surface);
-}
-
-.meta {
-  padding: var(--space-6);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  overflow-y: auto;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.label {
-  font-size: var(--text-xs);
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--color-text-tertiary);
-}
-
-.dateValue {
-  font-size: 14px;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  min-height: 28px;
+  font-family: var(--font-mono);
+  font-size: 12px;
   color: var(--color-text-secondary);
-}
-
-.countActions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
 }
 
 .overLimit {
@@ -112,55 +300,86 @@
   font-weight: 600;
 }
 
-.formatNotes {
+.saveState {
+  display: inline-flex;
+  align-items: center;
+}
+
+.notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+}
+
+.warning {
+  color: var(--color-destructive);
+}
+
+.quietNote {
+  color: var(--color-text-secondary);
+}
+
+/* ── Side column ── */
+
+.side {
+  flex: 1 1 240px;
+  max-width: 300px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.sideSection {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-6);
-  border-top: 1px solid var(--color-border);
-  background: var(--color-surface);
 }
 
-.formatWarning {
-  font-size: var(--text-xs);
-  color: var(--color-destructive);
+.sideTitle {
   margin: 0;
-}
-
-.formatNote {
+  font-family: var(--font-body);
   font-size: var(--text-xs);
-  color: var(--color-text-tertiary);
-  margin: 0;
-}
-
-.foldPreview {
-  display: block;
-  margin-top: var(--space-1);
-  padding-left: var(--space-3);
-  border-left: 2px solid var(--color-border);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--color-text-secondary);
-  white-space: pre-wrap;
 }
 
-.publishError {
-  font-size: var(--text-xs);
-  color: var(--color-destructive);
+.sideText {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+/* The phone's disclosure row; desktop shows the title and the body instead. */
+.disclosure {
+  display: none;
 }
 
 .schedulePanel {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+}
+
+.scheduleLabel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: 12px;
+  color: var(--color-text-secondary);
 }
 
 .datetimeInput {
-  padding: var(--space-2);
+  min-height: 36px;
+  padding: 0 var(--space-2);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   color: var(--color-text-primary);
@@ -174,5 +393,142 @@
 
 .scheduleActions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+/* ── Phone ── */
+
+@media (max-width: 767px) {
+  .layout {
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-3) var(--space-4) 0;
+  }
+
+  .variants {
+    margin-top: var(--space-3);
+  }
+
+  .variant {
+    flex: 1;
+    justify-content: center;
+    min-height: 44px;
+    border-radius: 22px;
+  }
+
+  .body {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: var(--space-4);
+    margin-top: var(--space-4);
+  }
+
+  .main,
+  .side {
+    flex: none;
+    max-width: none;
+  }
+
+  .post {
+    padding: 14px;
+  }
+
+  .side {
+    gap: 0;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .sideSection {
+    gap: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .sideTitle {
+    display: none;
+  }
+
+  .disclosure {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: 48px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: var(--font-body);
+    font-size: 14px;
+    color: var(--color-text-primary);
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .disclosure:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -2px;
+  }
+
+  .disclosureSummary {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: 12px;
+    color: var(--color-text-secondary);
+  }
+
+  .chevron {
+    transition: transform var(--duration-fast) var(--ease-default);
+  }
+
+  .sideSection[data-open] .chevron {
+    transform: rotate(180deg);
+  }
+
+  .sideBody {
+    display: none;
+  }
+
+  .sideSection[data-open] .sideBody {
+    display: block;
+    padding-bottom: var(--space-4);
+  }
+
+  .datetimeInput {
+    min-height: 44px;
+  }
+
+  /* The action bar: last in the column, sticky at the foot of the screen. */
+  .actions {
+    order: 10;
+    align-self: stretch;
+    position: sticky;
+    bottom: 0;
+    z-index: var(--z-raised);
+    flex-wrap: nowrap;
+    justify-content: stretch;
+    margin: var(--space-4) calc(-1 * var(--space-4)) 0;
+    padding: 10px var(--space-4) calc(10px + var(--safe-area-bottom));
+    background: var(--color-surface);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .actions button {
+    min-height: 48px;
+    height: 48px;
+    padding: 0 var(--space-3);
+    font-size: 14px;
+  }
+
+  /* The primary takes what is left; at 320px its label must still fit. */
+  .actions .primary {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  .copyWord {
+    display: none;
+  }
 }

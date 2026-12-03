@@ -23,6 +23,9 @@ export interface SocialPostRow {
   campaign_id: null;
   beat_id: null;
   social_account_id: string;
+  // The news story the post was drafted from. LinkedIn and X drafts of one story
+  // share it, which is how the /content inbox groups them.
+  news_item_id: string;
   // The editor-chosen form this post took — persisted so future runs can rotate
   // away from recently-used forms (see socialPost/history.ts).
   post_form: SocialPostForm;
@@ -40,13 +43,15 @@ export interface SocialPostRow {
 export function buildSocialPostRow(params: {
   platform: Platform;
   socialAccountId: string;
+  /** The news_items id of the story the post was drafted from. */
+  newsItemId: string;
   form: SocialPostForm;
   draft: CharlieVariant;
   verdict: LexVerdict;
   disclaimerSnippets: DisclaimerRef[];
   checkedAt: string;
 }): SocialPostRow {
-  const { platform, socialAccountId, form, draft, verdict, disclaimerSnippets, checkedAt } = params;
+  const { platform, socialAccountId, newsItemId, form, draft, verdict, disclaimerSnippets, checkedAt } = params;
   const thread = isThreadVariant(draft);
   return {
     title: draft.title || null,
@@ -57,6 +62,7 @@ export function buildSocialPostRow(params: {
     campaign_id: null,
     beat_id: null,
     social_account_id: socialAccountId,
+    news_item_id: newsItemId,
     post_form: form,
     is_thread: thread,
     char_count: thread ? null : charCountOf(draft.body),

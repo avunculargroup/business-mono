@@ -127,6 +127,21 @@ describe('ImageSlot', () => {
     expect(screen.queryByText(/alt text implies/i)).not.toBeInTheDocument();
   });
 
+  it('leaves the preview to the editor when told to, keeping every control', () => {
+    render(<ImageSlot contentItemId={ITEM} image={image()} request={null} canon={CANON} showPreview={false} />);
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Alt text')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download image' })).toBeInTheDocument();
+    expect(screen.getByText(PIER.tension)).toBeInTheDocument();
+  });
+
+  it('still says a missing file is missing with the preview off', () => {
+    render(
+      <ImageSlot contentItemId={ITEM} image={image({ url: null })} request={null} canon={CANON} showPreview={false} />,
+    );
+    expect(screen.getByText('The image file could not be loaded.')).toBeInTheDocument();
+  });
+
   it('shows Lex\'s chip and rationale when the alt text is not educational, and "checking" while it is pending', () => {
     const { rerender } = render(
       <ImageSlot

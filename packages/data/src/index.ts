@@ -112,13 +112,17 @@ export type {
   ContentImageRequest,
   ContentImageVerdict,
   ContentEditGuard,
+  ContentListOptions,
   ContentRepository,
+  ContentSibling,
+  ContentStatusCounts,
   DraftFeedbackEntry,
   NewContentItem,
   PublishGate,
   SocialDraftCopy,
   ThreadSegment,
 } from './repositories/content';
+export { contentExcerpt, EXCERPT_MAX_CHARS } from './repositories/content';
 export {
   ArchetypeMismatchError,
   measureTrackerClaim,

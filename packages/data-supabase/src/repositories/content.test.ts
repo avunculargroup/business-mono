@@ -25,8 +25,14 @@ function cardRow(overrides: Record<string, unknown> = {}) {
     scheduled_for: null,
     publish_error: null,
     created_by: null,
+    body: null,
+    source: 'charlie',
+    news_item_id: null,
+    created_at: '2026-11-30T19:40:00Z',
+    updated_at: '2026-11-30T19:40:00Z',
     campaigns: null,
     social_accounts: null,
+    content_images: [],
     ...overrides,
   };
 }
@@ -74,6 +80,71 @@ describe('listCards', () => {
     expect(card).toMatchObject({ campaignName: null, accountName: null, platform: null });
   });
 
+  it('narrows to the asked-for statuses in the query', async () => {
+    client.__setRows('content_items', [cardRow()]);
+
+    await content().listCards(ctx, { statuses: ['idea', 'draft'] });
+
+    expect(client.__buildersFor('content_items')[0].in).toHaveBeenCalledWith('status', ['idea', 'draft']);
+  });
+
+  it('asks for every status when none is given', async () => {
+    client.__setRows('content_items', [cardRow()]);
+
+    await content().listCards(ctx);
+    await content().listCards(ctx, { statuses: [] });
+
+    for (const builder of client.__buildersFor('content_items')) {
+      expect(builder.in).not.toHaveBeenCalled();
+    }
+  });
+
+  it('maps the story link, source and timestamps', async () => {
+    client.__setRows('content_items', [cardRow({ news_item_id: 'story-1' })]);
+
+    const [card] = (await content().listCards(ctx)).items;
+
+    expect(card).toMatchObject({
+      newsItemId: 'story-1',
+      source: 'charlie',
+      createdAt: '2026-11-30T19:40:00Z',
+      updatedAt: '2026-11-30T19:40:00Z',
+    });
+  });
+
+  it('cuts the excerpt from the body and does not hand the body on', async () => {
+    client.__setRows('content_items', [
+      cardRow({ body: 'Bhutan mined bitcoin with excess hydropower.\n\nThe second paragraph.' }),
+    ]);
+
+    const [card] = (await content().listCards(ctx)).items;
+
+    expect(card.excerpt).toBe('Bhutan mined bitcoin with excess hydropower.');
+    expect(card).not.toHaveProperty('body');
+  });
+
+  it('has an image only when a selected, live, post-level image exists', async () => {
+    client.__setRows('content_items', [
+      cardRow({ id: 'selected', content_images: [{ is_selected: true, review_outcome: null, thread_segment_id: null }] }),
+      cardRow({ id: 'none', content_images: [] }),
+      cardRow({ id: 'unselected', content_images: [{ is_selected: false, review_outcome: null, thread_segment_id: null }] }),
+      cardRow({ id: 'removed', content_images: [{ is_selected: true, review_outcome: 'removed', thread_segment_id: null }] }),
+      cardRow({ id: 'segment', content_images: [{ is_selected: true, review_outcome: null, thread_segment_id: 'seg-1' }] }),
+    ]);
+
+    const cards = (await content().listCards(ctx)).items;
+
+    expect(Object.fromEntries(cards.map((c) => [c.id, c.hasImage]))).toEqual({
+      selected: true,
+      none: false,
+      unselected: false,
+      removed: false,
+      segment: false,
+    });
+    // Embedded in the list read: no per-row image query.
+    expect(client.__buildersFor('content_images')).toHaveLength(0);
+  });
+
   it('orders newest first, in the query', async () => {
     client.__setRows('content_items', [cardRow()]);
 
@@ -82,6 +153,28 @@ describe('listCards', () => {
     expect(client.__buildersFor('content_items')[0].order).toHaveBeenCalledWith('created_at', {
       ascending: false,
     });
+  });
+});
+
+describe('countByStatus', () => {
+  it('reads the grouped counts in one call and keys them by status', async () => {
+    client.rpc.mockResolvedValueOnce({
+      data: [
+        { status: 'draft', count: 574 },
+        { status: 'review', count: '1' },
+      ],
+      error: null,
+    });
+
+    expect(await content().countByStatus(ctx)).toEqual({ draft: 574, review: 1 });
+    expect(client.rpc).toHaveBeenCalledTimes(1);
+    expect(client.rpc).toHaveBeenCalledWith('content_status_counts');
+  });
+
+  it('fails loudly rather than reporting empty stages', async () => {
+    client.rpc.mockResolvedValueOnce({ data: null, error: { message: 'denied' } });
+
+    await expect(content().countByStatus(ctx)).rejects.toMatchObject({ message: 'denied' });
   });
 });
 
@@ -358,6 +451,61 @@ describe('getDetail', () => {
       ...overrides,
     };
   }
+
+  it('carries the compliance verdict, the account and the story', async () => {
+    client.__setResponse('content_items', {
+      data: detailRow({
+        slug: 'bhutan',
+        source: 'charlie',
+        compliance_status: 'cleared',
+        compliance_rationale: 'Describes what happened.',
+        news_item_id: null,
+        social_accounts: { display_name: 'Chris (LinkedIn)', platform: 'linkedin' },
+      }),
+      error: null,
+    });
+
+    expect(await content().getDetail(ctx, 'bhutan')).toMatchObject({
+      slug: 'bhutan',
+      source: 'charlie',
+      complianceStatus: 'cleared',
+      complianceRationale: 'Describes what happened.',
+      accountName: 'Chris (LinkedIn)',
+      platform: 'linkedin',
+      newsItemId: null,
+      siblings: [],
+    });
+  });
+
+  it('reads no siblings for a draft with no story', async () => {
+    client.__setResponse('content_items', { data: detailRow({ news_item_id: null }), error: null });
+
+    await content().getDetail(ctx, 'c1');
+
+    // Only the item itself.
+    expect(client.__buildersFor('content_items')).toHaveLength(1);
+  });
+
+  it('reads the other variants of the same story, excluding itself', async () => {
+    client.__queueResponses('content_items', [
+      { data: detailRow({ news_item_id: 'story-1' }), error: null },
+      {
+        data: [
+          { id: 'c2', slug: 'bhutan-x', type: 'twitter_x', social_accounts: { display_name: 'Chris (X)', platform: 'twitter_x' } },
+        ],
+        error: null,
+      },
+    ]);
+
+    const detail = await content().getDetail(ctx, 'c1');
+
+    expect(detail?.siblings).toEqual([
+      { id: 'c2', slug: 'bhutan-x', type: 'twitter_x', accountName: 'Chris (X)', platform: 'twitter_x' },
+    ]);
+    const siblingRead = client.__buildersFor('content_items')[1];
+    expect(siblingRead.eq).toHaveBeenCalledWith('news_item_id', 'story-1');
+    expect(siblingRead.neq).toHaveBeenCalledWith('id', 'c1');
+  });
 
   it('matches by id when given a uuid and by slug otherwise', async () => {
     client.__setResponse('content_items', { data: detailRow(), error: null });

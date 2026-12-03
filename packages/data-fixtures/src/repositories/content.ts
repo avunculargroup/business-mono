@@ -2,10 +2,11 @@ import type {
   ContentCard,
   ContentDetail,
   ContentEditGuard,
+  ContentListOptions,
   ContentRepository,
+  ContentStatusCounts,
   Paginated,
   PublishGate,
-  QueryOptions,
   ReadContext,
   SocialDraftCopy,
 } from '@platform/data';
@@ -15,8 +16,18 @@ import { contentCards, contentDetails, publishGates } from '../fixtures';
 
 export function createContentRepository(): ContentRepository {
   return {
-    async listCards(ctx: ReadContext, opts?: QueryOptions): Promise<Paginated<ContentCard>> {
-      return paginate(contentCards(ctx.asOf), opts);
+    async listCards(ctx: ReadContext, opts?: ContentListOptions): Promise<Paginated<ContentCard>> {
+      const statuses = opts?.statuses;
+      const cards = contentCards(ctx.asOf).filter(
+        (card) => !statuses || statuses.length === 0 || statuses.includes(card.status),
+      );
+      return paginate(cards, opts);
+    },
+
+    async countByStatus(ctx: ReadContext): Promise<ContentStatusCounts> {
+      const counts: ContentStatusCounts = {};
+      for (const card of contentCards(ctx.asOf)) counts[card.status] = (counts[card.status] ?? 0) + 1;
+      return counts;
     },
 
     async getDetail(ctx: ReadContext, idOrSlug: string): Promise<ContentDetail | null> {

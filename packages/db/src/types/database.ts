@@ -2266,6 +2266,7 @@ export type Database = {
           id: string
           is_thread: boolean
           needs_disclaimer: boolean
+          news_item_id: string | null
           pain_point_id: string | null
           pending_decision: Json | null
           post_form: string | null
@@ -2310,6 +2311,7 @@ export type Database = {
           id?: string
           is_thread?: boolean
           needs_disclaimer?: boolean
+          news_item_id?: string | null
           pain_point_id?: string | null
           pending_decision?: Json | null
           post_form?: string | null
@@ -2354,6 +2356,7 @@ export type Database = {
           id?: string
           is_thread?: boolean
           needs_disclaimer?: boolean
+          news_item_id?: string | null
           pain_point_id?: string | null
           pending_decision?: Json | null
           post_form?: string | null
@@ -2433,6 +2436,13 @@ export type Database = {
             columns: ["disclaimer_snippet_id"]
             isOneToOne: false
             referencedRelation: "compliance_snippets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "content_items_news_item_id_fkey"
+            columns: ["news_item_id"]
+            isOneToOne: false
+            referencedRelation: "news_items"
             referencedColumns: ["id"]
           },
           {
@@ -10429,6 +10439,13 @@ export type Database = {
           policyname: string
           reason: string
           tablename: string
+        }[]
+      }
+      content_status_counts: {
+        Args: never
+        Returns: {
+          count: number
+          status: string
         }[]
       }
       client_invite_details: {

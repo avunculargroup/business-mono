@@ -1,4 +1,5 @@
 import type { ContentCard, ContentDetail, ContentImage, PublishGate } from '@platform/data';
+import { contentExcerpt } from '@platform/data';
 import { at } from './anchor';
 
 /**
@@ -29,9 +30,31 @@ import { at } from './anchor';
  * than an observation, because that is what makes the verdict legible.
  */
 
+/** Card fields a fixture states. Timestamps, the excerpt and the image flag are derived. */
+type FixtureCard = Omit<ContentCard, 'createdAt' | 'updatedAt' | 'excerpt' | 'hasImage'>;
+
+/** Detail fields a fixture states. Everything shared with the card or the gate is derived. */
+type FixtureDetail = Omit<
+  ContentDetail,
+  | 'id'
+  | 'slug'
+  | 'title'
+  | 'type'
+  | 'status'
+  | 'source'
+  | 'accountName'
+  | 'platform'
+  | 'newsItemId'
+  | 'complianceStatus'
+  | 'siblings'
+  | 'image'
+  | 'imageCandidates'
+  | 'latestImageRequest'
+>;
+
 interface ContentFixture {
-  card: ContentCard;
-  detail: Omit<ContentDetail, 'id' | 'title' | 'type' | 'status' | 'image' | 'imageCandidates' | 'latestImageRequest'>;
+  card: FixtureCard;
+  detail: FixtureDetail;
   gate: Omit<PublishGate, 'status' | 'type' | 'body' | 'isThread'>;
 }
 
@@ -51,8 +74,12 @@ function fixtures(anchor: Date): ContentFixture[] {
         campaignName: null,
         accountName: null,
         platform: 'linkedin',
+        // Shared with the X variant below: one story, two drafts.
+        newsItemId: 'news-custody-incident',
+        source: 'charlie',
       },
       detail: {
+        complianceRationale: null,
         body: [
           'A custody provider published a post-mortem this week describing a signing key that',
           'sat briefly on a machine outside its documented boundary during a scheduled rotation.',
@@ -84,6 +111,50 @@ function fixtures(anchor: Date): ContentFixture[] {
       },
     },
     {
+      // ── The custody story's second draft. Charlie writes LinkedIn and X from
+      // one story, so the inbox shows these two as one row with two variants.
+      card: {
+        id: 'cnt-custody-draft-x',
+        slug: 'custody-post-mortem-draft-x',
+        title: 'What a good custody post-mortem looks like',
+        type: 'twitter_x',
+        status: 'draft',
+        scheduledFor: null,
+        publishError: null,
+        createdBy: 'charlie',
+        campaignName: null,
+        accountName: null,
+        platform: 'twitter_x',
+        newsItemId: 'news-custody-incident',
+        source: 'charlie',
+      },
+      detail: {
+        complianceRationale: null,
+        body: [
+          'A custody provider published a post-mortem on a signing key that briefly sat outside',
+          'its documented boundary. No loss. The disclosure says more about their process than',
+          'a quiet year would.',
+        ].join(' '),
+        isThread: false,
+        socialAccountId: null,
+        scheduledFor: null,
+        publishedAt: null,
+        publishError: null,
+        createdAt: at(anchor, -1),
+        updatedAt: at(anchor, -1),
+        threadSegments: [],
+        priorFeedback: [],
+        maxChars: 280,
+      },
+      gate: {
+        approvedBy: null,
+        complianceStatus: 'pending',
+        socialAccountId: null,
+        credentialExpiresAt: null,
+        maxChars: 280,
+      },
+    },
+    {
       // ── The row that carries the surface. Written to fail, so the verdict
       // has something real to point at.
       card: {
@@ -98,8 +169,12 @@ function fixtures(anchor: Date): ContentFixture[] {
         campaignName: null,
         accountName: 'BTS',
         platform: 'linkedin',
+        newsItemId: null,
+        source: 'charlie',
       },
       detail: {
+        complianceRationale:
+          'Tells the reader what to do with operating cash and when. That is a recommendation, not an observation.',
         body: [
           'Trimmed-mean inflation eased for a third consecutive quarter. If your company is',
           'sitting on operating cash well beyond what the next twelve months need, now is the',
@@ -150,8 +225,11 @@ function fixtures(anchor: Date): ContentFixture[] {
         campaignName: null,
         accountName: 'BTS',
         platform: 'linkedin',
+        newsItemId: null,
+        source: 'charlie',
       },
       detail: {
+        complianceRationale: null,
         body: [
           'Our daily market report ran this morning, computed its findings, scored them, and',
           'told us nothing material happened. That is the correct output for most days.',
@@ -193,8 +271,11 @@ function fixtures(anchor: Date): ContentFixture[] {
         campaignName: null,
         accountName: null,
         platform: null,
+        newsItemId: null,
+        source: 'manual',
       },
       detail: {
+        complianceRationale: null,
         body: null,
         isThread: false,
         socialAccountId: null,
@@ -219,16 +300,42 @@ function fixtures(anchor: Date): ContentFixture[] {
 }
 
 export function contentCards(anchor: Date): ContentCard[] {
-  return fixtures(anchor).map((fixture) => fixture.card);
+  const images = contentImageRows(anchor);
+  return fixtures(anchor).map(({ card, detail }) => ({
+    ...card,
+    createdAt: detail.createdAt,
+    updatedAt: detail.updatedAt,
+    excerpt: contentExcerpt(detail.body),
+    // The same rule the detail's image uses, so the list and the page agree.
+    hasImage: selectDraftImages(images[card.id] ?? []).image !== null,
+  }));
 }
 
 export function contentDetails(anchor: Date): ContentDetail[] {
-  return fixtures(anchor).map(({ card, detail }) => ({
+  const all = fixtures(anchor);
+  return all.map(({ card, detail, gate }) => ({
     id: card.id,
+    slug: card.slug,
     title: card.title,
     type: card.type,
     status: card.status,
+    source: card.source,
+    accountName: card.accountName,
+    platform: card.platform,
+    newsItemId: card.newsItemId,
+    complianceStatus: gate.complianceStatus,
     ...detail,
+    siblings: card.newsItemId
+      ? all
+          .filter((other) => other.card.newsItemId === card.newsItemId && other.card.id !== card.id)
+          .map((other) => ({
+            id: other.card.id,
+            slug: other.card.slug,
+            type: other.card.type,
+            accountName: other.card.accountName,
+            platform: other.card.platform,
+          }))
+      : [],
     ...selectDraftImages(contentImageRows(anchor)[card.id] ?? []),
     latestImageRequest: null,
   }));

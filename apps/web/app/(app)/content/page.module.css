@@ -1,0 +1,6 @@
+.quiet {
+  margin: 0;
+  padding: var(--space-6);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}

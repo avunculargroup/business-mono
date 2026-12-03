@@ -540,6 +540,10 @@
   .bottomBar {
     display: flex;
   }
+  /* A page with its own bottom action bar (a full-screen draft) marks itself. */
+  :global(body:has([data-hide-app-nav])) .bottomBar {
+    display: none;
+  }
   .moreBackdrop {
     display: block;
   }

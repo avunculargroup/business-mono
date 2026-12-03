@@ -6,6 +6,21 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-02 — Content inbox: `content_items.news_item_id` and stage counts
+
+`20261202100000_content_items_news_item_id.sql` adds `content_items.news_item_id UUID NULL
+REFERENCES news_items(id) ON DELETE SET NULL` with a partial index, and backfills it from
+`agent_activity`: every `social_post_drafted` row carries the story in `proposed_actions[0].story_id`
+and the content item in `entity_id` (TEXT, so the join casts). 543 of 581 Charlie drafts matched on
+2 December; the rest, and every manual item, stay NULL. The social-post workflow now writes the
+column on insert (`buildSocialPostRow`). It also adds `content_status_counts()`, a SECURITY INVOKER
+function returning `(status, count)` so the inbox's stage tabs cost one grouped read; EXECUTE is
+revoked from `anon`.
+
+Why: `/content` was a six-column kanban with 574 drafts in one column. It is now an inbox of
+stories, and Charlie writes LinkedIn and X from the same story, so a list of stories is half the
+length of a list of drafts. The story link previously lived only in the activity log.
+
 ## 2026-11-20 — Social post images: headline cards (canon v1.4)
 
 `20261120100000_brand_visual_v1_4.sql` adds two columns to `brand_visual`: `card JSONB NOT NULL`

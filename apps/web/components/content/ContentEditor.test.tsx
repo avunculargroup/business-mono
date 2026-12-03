@@ -1,12 +1,13 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 
 import { ContentEditor } from './ContentEditor';
 import { fakeContentDetail } from '@/test/mocks/repositories';
 
 const updateContentBody = vi.fn((..._args: unknown[]) => Promise.resolve({}));
+const updateContentStatus = vi.fn((..._args: unknown[]) => Promise.resolve({}));
 vi.mock('@/app/actions/content', () => ({
-  updateContentStatus: vi.fn(async () => ({})),
+  updateContentStatus: (...args: unknown[]) => updateContentStatus(...args),
   updateContentBody: (...args: unknown[]) => updateContentBody(...args),
   scheduleContent: vi.fn(async () => ({})),
   postContentNow: vi.fn(async () => ({})),
@@ -14,6 +15,13 @@ vi.mock('@/app/actions/content', () => ({
 vi.mock('@platform/ui/ToastProvider', () => ({
   useToast: () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }),
 }));
+const router = { push: vi.fn(), refresh: vi.fn() };
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
+
+beforeEach(() => {
+  updateContentStatus.mockClear();
+  router.push.mockClear();
+});
 
 // Built from the shared read-model fake so a new field on ContentDetail lands
 // here with a sensible default rather than as a compile error in every case.
@@ -38,7 +46,7 @@ describe('ContentEditor', () => {
           { id: 's2', body: 'Second post in the thread.' },
           { id: 's3', body: 'Third post in the thread.' },
         ]}
-      />
+      />,
     );
 
     expect(screen.getByText('First post in the thread.')).toBeInTheDocument();
@@ -52,7 +60,7 @@ describe('ContentEditor', () => {
       <ContentEditor
         item={{ ...baseItem, type: 'linkedin', isThread: false, body: 'A single post body.' }}
         threadSegments={[]}
-      />
+      />,
     );
 
     expect(screen.getByPlaceholderText('Start writing...')).toHaveValue('A single post body.');
@@ -63,7 +71,7 @@ describe('ContentEditor', () => {
       <ContentEditor
         item={{ ...baseItem, type: 'linkedin', isThread: false, body: 'A single post body.' }}
         threadSegments={[]}
-      />
+      />,
     );
 
     expect(screen.getByRole('button', { name: 'Copy text' })).toBeInTheDocument();
@@ -74,7 +82,7 @@ describe('ContentEditor', () => {
       <ContentEditor
         item={{ ...baseItem, type: 'linkedin', isThread: false, body: 'Original.' }}
         threadSegments={[]}
-      />
+      />,
     );
 
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
@@ -92,10 +100,10 @@ describe('ContentEditor', () => {
         item={{ ...baseItem, type: 'linkedin', isThread: false, body: 'x'.repeat(120) }}
         threadSegments={[]}
         maxChars={100}
-      />
+      />,
     );
 
-    expect(screen.getByText('120 of 100 characters', { exact: false })).toBeInTheDocument();
+    expect(screen.getByText('120 / 100 chars', { exact: false })).toBeInTheDocument();
     expect(screen.getByText(/cannot be published until shortened/)).toBeInTheDocument();
   });
 
@@ -106,11 +114,41 @@ describe('ContentEditor', () => {
         item={{ ...baseItem, type: 'linkedin', isThread: false, body }}
         threadSegments={[]}
         maxChars={3000}
-      />
+      />,
     );
 
     expect(screen.getByText(/Markdown does not render on LinkedIn/)).toBeInTheDocument();
     expect(screen.getByText(/see\s?more/i, { exact: false })).toBeInTheDocument();
+  });
+
+  it('draws the fold over the text and never inserts it into the value', () => {
+    const body = `${'word '.repeat(50)}tail`;
+    render(
+      <ContentEditor
+        item={{ ...baseItem, type: 'linkedin', isThread: false, body }}
+        threadSegments={[]}
+        maxChars={3000}
+      />,
+    );
+
+    expect(screen.getByRole('textbox', { name: 'Post text' })).toHaveValue(body);
+    // Char 210 starts a word, so the fold breaks at the space before it.
+    expect(screen.getByText(/folds at 209/)).toBeInTheDocument();
+  });
+
+  it('draws no fold on a short post or an X post', () => {
+    const { rerender } = render(
+      <ContentEditor item={{ ...baseItem, type: 'linkedin', isThread: false, body: 'Short.' }} threadSegments={[]} />,
+    );
+    expect(screen.queryByText(/see more/i)).not.toBeInTheDocument();
+
+    rerender(
+      <ContentEditor
+        item={{ ...baseItem, type: 'twitter_x', isThread: false, body: 'y '.repeat(200) }}
+        threadSegments={[]}
+      />,
+    );
+    expect(screen.queryByText(/see more/i)).not.toBeInTheDocument();
   });
 
   it('offers Schedule and Post now for an approved LinkedIn post instead of the generic advance', () => {
@@ -118,7 +156,7 @@ describe('ContentEditor', () => {
       <ContentEditor
         item={{ ...baseItem, type: 'linkedin', isThread: false, body: 'Post.', status: 'approved' }}
         threadSegments={[]}
-      />
+      />,
     );
 
     expect(screen.getByRole('button', { name: 'Schedule' })).toBeInTheDocument();
@@ -131,7 +169,7 @@ describe('ContentEditor', () => {
       <ContentEditor
         item={{ ...baseItem, type: 'newsletter', isThread: false, body: 'Post.', status: 'approved' }}
         threadSegments={[]}
-      />
+      />,
     );
 
     expect(screen.getByRole('button', { name: 'Schedule' })).toBeInTheDocument();
@@ -150,7 +188,7 @@ describe('ContentEditor', () => {
           publishError: 'LinkedIn token has expired — reconnect it in Settings',
         }}
         threadSegments={[]}
-      />
+      />,
     );
 
     expect(screen.getByText(/token has expired/)).toBeInTheDocument();
@@ -161,7 +199,7 @@ describe('ContentEditor', () => {
       <ContentEditor
         item={{ ...baseItem, isThread: false, body: 'Post.', socialAccountId: 'acc-li' }}
         threadSegments={[]}
-      />
+      />,
     );
     expect(screen.getByRole('button', { name: 'Save feedback' })).toBeInTheDocument();
 
@@ -169,8 +207,175 @@ describe('ContentEditor', () => {
       <ContentEditor
         item={{ ...baseItem, isThread: false, body: 'Post.', socialAccountId: null }}
         threadSegments={[]}
-      />
+      />,
     );
     expect(screen.queryByRole('button', { name: 'Save feedback' })).not.toBeInTheDocument();
+  });
+
+  it('names who drafted it, when, and Lex’s verdict in one line', () => {
+    render(
+      <ContentEditor
+        item={{
+          ...baseItem,
+          isThread: false,
+          body: 'Post.',
+          source: 'charlie',
+          complianceStatus: 'cleared',
+          createdAt: '2026-11-29T19:40:00Z',
+        }}
+        threadSegments={[]}
+      />,
+    );
+
+    expect(screen.getByText(/Drafted by Charlie/)).toHaveTextContent(
+      'Drafted by Charlie · 30 Nov, 06:40 · Lex: cleared',
+    );
+  });
+
+  it('names the source in place of Charlie, and leaves Lex out when unchecked', () => {
+    render(
+      <ContentEditor
+        item={{ ...baseItem, isThread: false, body: 'Post.', source: 'manual', complianceStatus: null }}
+        threadSegments={[]}
+      />,
+    );
+
+    expect(screen.getByText(/Written by hand/)).not.toHaveTextContent('Lex');
+    expect(screen.queryByText(/Charlie/)).not.toBeInTheDocument();
+  });
+
+  it('says why Lex flagged a draft', () => {
+    render(
+      <ContentEditor
+        item={{
+          ...baseItem,
+          isThread: false,
+          body: 'Post.',
+          complianceStatus: 'flagged',
+          complianceRationale: 'Tells the reader what to do with cash.',
+        }}
+        threadSegments={[]}
+      />,
+    );
+
+    expect(screen.getByText(/Lex: flagged/)).toBeInTheDocument();
+    expect(screen.getByText('Lex flagged this: Tells the reader what to do with cash.')).toBeInTheDocument();
+  });
+
+  it('shows the post as the feed would: account, platform, then the text and the image', () => {
+    render(
+      <ContentEditor
+        item={{
+          ...baseItem,
+          type: 'linkedin',
+          isThread: false,
+          body: 'Post.',
+          accountName: 'Chris (LinkedIn)',
+          platform: 'linkedin',
+        }}
+        threadSegments={[]}
+        imagePreview={{ url: 'https://example.test/i.png', alt: 'A linocut of a pier.' }}
+      />,
+    );
+
+    expect(screen.getByText('Chris')).toBeInTheDocument();
+    expect(screen.getByText('LinkedIn')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'A linocut of a pier.' })).toHaveAttribute(
+      'src',
+      'https://example.test/i.png',
+    );
+  });
+
+  it('offers a tab per variant of the story, marking this one', () => {
+    render(
+      <ContentEditor
+        item={{ ...baseItem, slug: 'bhutan-li', isThread: false, body: 'Post.' }}
+        threadSegments={[]}
+        variants={[
+          { slug: 'bhutan-li', label: 'Chris · LinkedIn', href: '/content?item=bhutan-li' },
+          { slug: 'bhutan-x', label: 'Chris · X', href: '/content?item=bhutan-x' },
+        ]}
+      />,
+    );
+
+    const tabs = within(screen.getByRole('navigation', { name: 'Variant' }));
+    expect(tabs.getByRole('link', { name: 'Chris · LinkedIn' })).toHaveAttribute('aria-current', 'page');
+    expect(tabs.getByRole('link', { name: 'Chris · X' })).toHaveAttribute('href', '/content?item=bhutan-x');
+  });
+
+  it('hides the variant switch for a draft with no siblings', () => {
+    render(
+      <ContentEditor
+        item={{ ...baseItem, slug: 'solo', isThread: false, body: 'Post.' }}
+        threadSegments={[]}
+        variants={[{ slug: 'solo', label: 'Chris · LinkedIn', href: '/content?item=solo' }]}
+      />,
+    );
+
+    expect(screen.queryByRole('navigation', { name: 'Variant' })).not.toBeInTheDocument();
+  });
+
+  it('puts Archive, Copy and the primary action in the one action group the phone bar uses', () => {
+    render(
+      <ContentEditor
+        item={{ ...baseItem, type: 'linkedin', isThread: false, body: 'Post.', status: 'review' }}
+        threadSegments={[]}
+      />,
+    );
+
+    const bar = within(screen.getByRole('group', { name: 'Draft actions' }));
+    expect(bar.getByRole('button', { name: 'Archive' })).toBeInTheDocument();
+    expect(bar.getByRole('button', { name: /Copy/ })).toBeInTheDocument();
+    expect(bar.getByRole('button', { name: 'Approve' })).toBeInTheDocument();
+    // Rendered once, placed by CSS: never a second copy of each button.
+    expect(screen.getAllByRole('button', { name: 'Approve' })).toHaveLength(1);
+  });
+
+  it('archives the draft and returns to the list when told where', async () => {
+    render(
+      <ContentEditor
+        item={{ ...baseItem, isThread: false, body: 'Post.' }}
+        threadSegments={[]}
+        afterArchiveHref="/content?account=Chris"
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+
+    expect(updateContentStatus).toHaveBeenCalledWith('1', 'archived');
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/content?account=Chris'));
+  });
+
+  it('stays on the draft after archiving when there is nowhere to return to', async () => {
+    render(<ContentEditor item={{ ...baseItem, isThread: false, body: 'Post.' }} threadSegments={[]} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+
+    await waitFor(() => expect(updateContentStatus).toHaveBeenCalledWith('1', 'archived'));
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('offers Restore, not Archive, on an archived draft', () => {
+    render(
+      <ContentEditor item={{ ...baseItem, isThread: false, body: 'Post.', status: 'archived' }} threadSegments={[]} />,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+    expect(updateContentStatus).toHaveBeenCalledWith('1', 'draft');
+  });
+
+  it('folds the side column into closed disclosure rows that open on tap', () => {
+    render(
+      <ContentEditor
+        item={{ ...baseItem, isThread: false, body: 'Post.', socialAccountId: 'acc-li' }}
+        threadSegments={[]}
+      />,
+    );
+
+    const row = screen.getByRole('button', { name: /Feedback for Charlie/ });
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(row);
+    expect(row).toHaveAttribute('aria-expanded', 'true');
   });
 });

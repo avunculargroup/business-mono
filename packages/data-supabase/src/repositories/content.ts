@@ -5,27 +5,32 @@ import type {
   ContentEditGuard,
   ContentImage,
   ContentImageRequest,
+  ContentListOptions,
   ContentRepository,
+  ContentSibling,
+  ContentStatusCounts,
   NewContentItem,
   Paginated,
   DraftFeedbackEntry,
   PublishGate,
-  QueryOptions,
   ReadContext,
   SocialDraftCopy,
   ThreadSegment,
 } from '@platform/data';
+import { contentExcerpt } from '@platform/data';
 import { readStoredBrief } from '@platform/shared';
 import type { SupabaseAdapterContext } from '../adapterContext';
 
 /**
- * The board's columns, with the campaign and account names embedded.
+ * The inbox's columns, with the campaign and account names embedded, and the
+ * draft's post-level image rows embedded too so `hasImage` costs no second read.
+ * The body is read only to cut the excerpt from; it never leaves the adapter.
  *
  * One unbroken literal — see the note in `research.ts` about `supabase-js`
  * parsing this at the type level.
  */
 const CARD_COLUMNS =
-  'id, slug, title, type, status, scheduled_for, publish_error, created_by, campaign_id, social_account_id, campaigns(name), social_accounts(display_name, platform)' as const;
+  'id, slug, title, type, status, body, source, news_item_id, created_at, updated_at, scheduled_for, publish_error, created_by, campaign_id, social_account_id, campaigns(name), social_accounts(display_name, platform), content_images(is_selected, review_outcome, thread_segment_id)' as const;
 
 const GATE_COLUMNS =
   'status, type, body, approved_by, compliance_status, is_thread, social_account_id' as const;
@@ -34,7 +39,7 @@ const EDIT_GUARD_COLUMNS =
   'status, is_thread, campaign_id, social_account_id, publish_locked_at' as const;
 
 const DETAIL_COLUMNS =
-  'id, title, type, status, body, is_thread, social_account_id, scheduled_for, published_at, publish_error, created_at, updated_at' as const;
+  'id, slug, title, type, status, body, source, is_thread, social_account_id, scheduled_for, published_at, publish_error, created_at, updated_at, compliance_status, compliance_rationale, news_item_id, social_accounts(display_name, platform)' as const;
 
 /** The excerpt the distiller reads. Long enough to judge, short enough to store. */
 const EXCERPT_MAX = 500;
@@ -134,7 +139,7 @@ interface DraftImages {
   candidates: ContentImage[];
 }
 
-const isLive = (r: ImageRow) => r.review_outcome !== 'removed' && r.review_outcome !== 'regenerated';
+const isLive = (r: Pick<ImageRow, 'review_outcome'>) => r.review_outcome !== 'removed' && r.review_outcome !== 'regenerated';
 
 /**
  * Split a draft's post-level image rows (newest first) into the selected image
@@ -227,7 +232,34 @@ async function readDraftFeedback(
   }));
 }
 
-/** The board has never paged; it renders every card in six columns. */
+async function readSiblings(
+  client: SupabaseAdapterContext['client'],
+  item: { id: string; news_item_id: string | null },
+): Promise<ContentSibling[]> {
+  if (!item.news_item_id) return [];
+  const { data, error } = await client
+    .from('content_items')
+    .select('id, slug, type, social_accounts(display_name, platform)')
+    .eq('news_item_id', item.news_item_id)
+    .neq('id', item.id)
+    .order('created_at', { ascending: true });
+
+  if (error) throw error;
+  return ((data ?? []) as unknown as Array<{
+    id: string;
+    slug: string;
+    type: string;
+    social_accounts: { display_name: string | null; platform: string | null } | null;
+  }>).map((row) => ({
+    id: row.id,
+    slug: row.slug,
+    type: row.type,
+    accountName: row.social_accounts?.display_name ?? null,
+    platform: row.social_accounts?.platform ?? null,
+  }));
+}
+
+/** The list has never paged; one stage of the inbox renders whole. */
 const CARD_LIMIT = 500;
 
 type CardRow = {
@@ -239,9 +271,22 @@ type CardRow = {
   scheduled_for: string | null;
   publish_error: string | null;
   created_by: string | null;
+  body: string | null;
+  source: string | null;
+  news_item_id: string | null;
+  created_at: string;
+  updated_at: string;
   campaigns: { name: string } | null;
   social_accounts: { display_name: string | null; platform: string | null } | null;
+  content_images: Array<Pick<ImageRow, 'is_selected' | 'review_outcome'> & { thread_segment_id: string | null }> | null;
 };
+
+/** The same rule `splitDraftImages` applies: a selected, live, post-level image. */
+function hasSelectedImage(rows: CardRow['content_images']): boolean {
+  return (rows ?? []).some(
+    (r) => r.thread_segment_id === null && r.is_selected !== false && isLive(r),
+  );
+}
 
 function toCard(row: CardRow): ContentCard {
   return {
@@ -256,6 +301,12 @@ function toCard(row: CardRow): ContentCard {
     campaignName: row.campaigns?.name ?? null,
     accountName: row.social_accounts?.display_name ?? null,
     platform: row.social_accounts?.platform ?? null,
+    newsItemId: row.news_item_id,
+    source: row.source,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    excerpt: contentExcerpt(row.body),
+    hasImage: hasSelectedImage(row.content_images),
   };
 }
 
@@ -263,13 +314,14 @@ export function createContentRepository(adapter: SupabaseAdapterContext): Conten
   const { client, principal } = adapter;
 
   return {
-    async listCards(_ctx: ReadContext, opts?: QueryOptions): Promise<Paginated<ContentCard>> {
+    async listCards(_ctx: ReadContext, opts?: ContentListOptions): Promise<Paginated<ContentCard>> {
       const limit = opts?.limit ?? CARD_LIMIT;
       const offset = opts?.offset ?? 0;
 
-      const { data, count, error } = await client
-        .from('content_items')
-        .select(CARD_COLUMNS, { count: 'exact' })
+      let query = client.from('content_items').select(CARD_COLUMNS, { count: 'exact' });
+      if (opts?.statuses && opts.statuses.length > 0) query = query.in('status', opts.statuses);
+
+      const { data, count, error } = await query
         .order('created_at', { ascending: false })
         .range(offset, offset + limit - 1);
 
@@ -279,6 +331,15 @@ export function createContentRepository(adapter: SupabaseAdapterContext): Conten
       const total = count ?? items.length;
 
       return { items, total, hasMore: offset + items.length < total };
+    },
+
+    async countByStatus(): Promise<ContentStatusCounts> {
+      const { data, error } = await client.rpc('content_status_counts');
+      if (error) throw error;
+
+      const counts: ContentStatusCounts = {};
+      for (const row of data ?? []) counts[row.status as ContentStatus] = Number(row.count);
+      return counts;
     },
 
     async getDetail(_ctx: ReadContext, idOrSlug: string): Promise<ContentDetail | null> {
@@ -295,16 +356,20 @@ export function createContentRepository(adapter: SupabaseAdapterContext): Conten
 
       // Three reads that each depend on what the item turned out to be, and on
       // nothing else — so they go together rather than in sequence.
-      const [segments, feedback, spec, image, imageRequest] = await Promise.all([
+      const [segments, feedback, spec, image, imageRequest, siblings] = await Promise.all([
         item.is_thread ? readThreadSegments(client, item.id) : Promise.resolve([]),
         item.social_account_id ? readDraftFeedback(client, item.id) : Promise.resolve([]),
         client.from('platform_specs').select('max_chars').eq('platform', item.type).maybeSingle(),
         readDraftImages(client, item.id),
         readLatestImageRequest(client, item.id),
+        readSiblings(client, item),
       ]);
+
+      const account = (item as unknown as { social_accounts: CardRow['social_accounts'] }).social_accounts;
 
       return {
         id: item.id,
+        slug: item.slug,
         title: item.title,
         type: item.type,
         status: item.status as ContentStatus,
@@ -322,6 +387,13 @@ export function createContentRepository(adapter: SupabaseAdapterContext): Conten
         image: image.image,
         imageCandidates: image.candidates,
         latestImageRequest: imageRequest,
+        source: item.source,
+        accountName: account?.display_name ?? null,
+        platform: account?.platform ?? null,
+        complianceStatus: item.compliance_status,
+        complianceRationale: item.compliance_rationale,
+        newsItemId: item.news_item_id,
+        siblings,
       };
     },
 
