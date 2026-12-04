@@ -119,8 +119,8 @@ describe('getDashboard', () => {
 
   it('returns deltas as signed numbers and nothing more', async () => {
     // The compliance rule this surface exists to hold: no direction, no colour,
-    // no sentiment in the data layer. An AR must not imply a recommendation,
-    // and "green up, red down" is that implication. Turning a sign into an
+    // no sentiment in the data layer. Colour tells a reader which way is good,
+    // and "green up, red down" is that conclusion. Turning a sign into an
     // arrow is presentation and stays in lib/indicators/format.ts.
     const { macroLatest, onchainLatest } = await indicators().getDashboard(ctx);
 

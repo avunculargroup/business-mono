@@ -27,7 +27,7 @@
       "id": "listener-added",
       "when": ["apps/agents/src/listeners/*.ts"],
       "on": ["A", "D"],
-      "exclude": ["apps/agents/src/listeners/*.test.ts", "apps/agents/src/listeners/types.ts"],
+      "exclude": ["apps/agents/src/listeners/*.test.ts", "apps/agents/src/listeners/types.ts", "apps/agents/src/listeners/newsletterGate.ts"],
       "check": ["apps/agents/README.md"],
       "why": "The per-app README owns the listener inventory. The Aug 2026 review found 8 listeners missing from every doc."
     },
@@ -153,7 +153,7 @@
   "inventories": [
     { "id": "agents", "source": "agents:apps/agents/src/agents", "doc": "README.md", "match": "word" },
     { "id": "agents-claude", "source": "agents:apps/agents/src/agents", "doc": "CLAUDE.md", "match": "word" },
-    { "id": "listeners", "source": "files:apps/agents/src/listeners/*.ts", "exclude": ["*.test.ts", "types.ts"], "doc": "apps/agents/README.md", "match": "word" },
+    { "id": "listeners", "source": "files:apps/agents/src/listeners/*.ts", "exclude": ["*.test.ts", "types.ts", "newsletterGate.ts"], "doc": "apps/agents/README.md", "match": "word" },
     { "id": "registered-workflows", "source": "mastra-workflows:apps/agents/src/mastra/index.ts", "doc": "apps/agents/README.md", "match": "word" },
     { "id": "packages-root", "source": "dirs:packages", "doc": "README.md", "match": "package" },
     { "id": "packages-claude", "source": "dirs:packages", "doc": "CLAUDE.md", "match": "package" },

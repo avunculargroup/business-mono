@@ -6,8 +6,8 @@ import type { ReadContext } from '../context';
  * **No direction, colour or sentiment.** The model carries signed numbers —
  * `changeSincePrior`, `pctChangeSincePrior`, `yoyChange` — and stops there.
  * Whether a rise is rendered with an up arrow is presentation, and whether it
- * is *good* is not this platform's to say: an AR must not imply a
- * recommendation, so "green up, red down" is a compliance decision rather than
+ * is *good* is not this platform's to say: BTS states facts and never
+ * conclusions, so "green up, red down" is a compliance decision rather than
  * a style preference. Keeping the sentiment out of the data layer is what stops
  * a future component quietly reintroducing it. See
  * `repository-contract.md` § Repository interfaces.

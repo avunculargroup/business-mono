@@ -82,10 +82,10 @@ ${question}
 ${sourcesBlock}`;
 }
 
-/** Lex's review of a synthesised answer. Lex's system prompt carries the AFSL/AR
+/** Lex's review of a synthesised answer. Lex's system prompt carries the
  *  persona; this supplies the material. */
 export function buildAnswerLexPrompt(question: string, answer: string): string {
-  return `Review this answer for advice risk under AFSL/AR.
+  return `Review this answer for advice risk.
 
 The answer synthesises what THIRD-PARTY podcast guests said, in response to a director's question. It must read as neutral description of what speakers said, never as BTS recommending action or predicting price. Flag any phrase that reads as a buy/sell/accumulate/time-the-market signal, a price prediction, or a "cheap/expensive/undervalued/overvalued" framing presented as BTS's own view rather than as reported speech.
 

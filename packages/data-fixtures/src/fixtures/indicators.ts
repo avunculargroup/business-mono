@@ -6,8 +6,8 @@ import { onDate } from './anchor';
  *
  * Staged for one claim: **neutral delta colour.** The set carries deltas of
  * both signs, of similar magnitude, and they render identically — no green-up,
- * no red-down, no arrows. An Authorised Representative must not imply a
- * recommendation, and colouring a sign is that implication.
+ * no red-down, no arrows. Colouring a sign tells a reader which way is good,
+ * and that is a conclusion: BTS states facts and leaves conclusions to the reader.
  *
  * That is why the set is deliberately mixed rather than convenient. A dashboard
  * where everything moved the same way cannot show the rule being followed; it

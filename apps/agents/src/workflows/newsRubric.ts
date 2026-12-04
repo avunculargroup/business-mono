@@ -56,7 +56,7 @@ export const rubricOutputSchema = z.object({
   suggested_curator_notes: z.string().min(1)
     .describe('Why this matters for BTS, 1–3 sentences: who would use it, in what context, why now.'),
   flags: z.array(rubricFlagEnum).default([])
-    .describe('Zero or more review flags. compliance_implication: discusses ASIC/AUSTRAC/ATO/AFSL/AR conditions affecting BTS. factual_uncertainty: a specific claim may not be correct/current. tone_concern: language that would not translate into BTS voice. breaking_signal: a genuinely new development that may move BTS positioning today (use sparingly — ~5% of items).'),
+    .describe('Zero or more review flags. compliance_implication: discusses ASIC, AUSTRAC or ATO regulation, or financial-services licensing, affecting BTS or the providers it tracks. factual_uncertainty: a specific claim may not be correct/current. tone_concern: language that would not translate into BTS voice. breaking_signal: a genuinely new development that may move BTS positioning today (use sparingly — ~5% of items).'),
 });
 
 export type RubricOutput = z.infer<typeof rubricOutputSchema>;
@@ -92,7 +92,7 @@ export function deriveFlags(d: DimensionScores, llmFlags: readonly RubricLlmFlag
 const RUBRIC_SYSTEM_PROMPT = `You are Rex, the research analyst for Bitcoin Treasury Solutions (BTS). You score one inbound research item at a time against a fixed rubric and return a single JSON object — no prose preamble, no markdown wrapper.
 
 BTS POSITIONING
-BTS is an Australian Bitcoin treasury consulting and education firm operating under an AFSL/AR structure. Primary audience: Australian CFOs and finance executives of mid-market and enterprise companies considering, planning, or executing a corporate bitcoin treasury allocation. The voice of all client-facing work is plain, confident, advisory — a private wealth manager, not a crypto evangelist.
+BTS is an Australian Bitcoin treasury consulting and education firm. It does not give financial advice and holds no AFS licence. Primary audience: Australian CFOs and finance executives of mid-market and enterprise companies considering, planning, or executing a corporate bitcoin treasury allocation. The voice of all client-facing work is plain, confident, advisory — a private wealth manager, not a crypto evangelist.
 
 CONTENT PILLARS (priority order)
 1. Macro thesis for corporate bitcoin treasury allocation — debasement, fiscal dominance, long-duration risk (the Gromen/Alden framing).

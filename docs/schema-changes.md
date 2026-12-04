@@ -6,6 +6,16 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-04 — Lex capability notes drop the AFSL/AR premise
+
+`20261204025627_lex_capability_notes_retire_afsl.sql` updates the `notes` of the `lex` /
+`content_compliance_review` row in `platform_capabilities`, removing "under AFSL/AR". BTS gives no
+financial advice, holds no AFS licence and is not an Authorised Representative, and Simon routes on
+these notes, so the premise had to go from the data as well as from Lex's prompt. Data only: no
+table, column or constraint changes, and nothing else in the row moves.
+
+---
+
 ## 2026-12-02 — Content inbox: `content_items.news_item_id` and stage counts
 
 `20261202100000_content_items_news_item_id.sql` adds `content_items.news_item_id UUID NULL

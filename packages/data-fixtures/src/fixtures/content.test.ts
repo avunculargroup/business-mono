@@ -12,7 +12,7 @@ import { newsFeed, newsItems } from './research-items';
  * The compliance and consistency rules, as tests.
  *
  * This set goes on a public URL under BTS branding, published by a business
- * operating as an Authorised Representative. The rules it is written under are
+ * that gives no financial advice and states facts, never conclusions. The rules it is written under are
  * documented in three places and would otherwise be held only by whoever last
  * read them — which is not a control, it is a hope. What can be checked
  * mechanically is checked here.

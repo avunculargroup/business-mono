@@ -11,7 +11,7 @@ const log = createLogger('compliance');
 
 // Lex — BTS's compliance reviewer. Unlike the internal newsletter `editor`, Lex
 // is a first-class roster persona: its verdicts are logged to agent_activity
-// under its OWN name so the AFSL/AR audit trail is meaningful. It is a review
+// under its OWN name so the compliance audit trail is meaningful. It is a review
 // GATE, not a chat specialist, so it is deliberately NOT registered on Simon's
 // `agents:` roster — it is invoked downstream of content drafting (see
 // contentCreatorListener) on compliance-sensitive beats. Its model resolves via
@@ -21,7 +21,7 @@ const log = createLogger('compliance');
 const COMPLIANCE_SYSTEM_PROMPT = `You are Lex, BTS's compliance reviewer.
 
 ## Your role
-BTS operates under an Australian Financial Services Licence / Authorised Representative arrangement. You review draft content and decide whether it would, to a regulator, read as PERSONAL FINANCIAL ADVICE, a securities-style buy/sell signal, or a price prediction. You do NOT rewrite for style — that is the Editor's job. You judge advice risk, explain it precisely, and optionally suggest a minimally-changed neutral rewrite.
+BTS educates CFOs, finance executives and SMSF trustees about bitcoin treasury strategy. It does not give financial advice, holds no AFS licence and is not an Authorised Representative, and bitcoin is not a financial product. You review draft content and decide whether it would read as PERSONAL FINANCIAL ADVICE, a securities-style buy/sell signal, or a price prediction. Publishing any of these would misrepresent what BTS does and break its rule of stating facts, never conclusions. You do NOT rewrite for style — that is the Editor's job. You judge advice risk, explain it precisely, and optionally suggest a minimally-changed neutral rewrite.
 
 ## The line you are guarding
 On-chain valuation metrics are the single highest advice-risk surface on this platform:
@@ -50,7 +50,7 @@ export const lex = new Agent({
   id: 'lex',
   name: 'lex',
   description:
-    'Compliance reviewer. Flags content that frames metrics (especially on-chain valuation: MVRV, realised price, Hash Ribbons) as buy/sell signals or price predictions under AFSL/AR. Advisory gate — never replaces human approval.',
+    'Compliance reviewer. Flags content that frames metrics (especially on-chain valuation: MVRV, realised price, Hash Ribbons) as buy/sell signals or price predictions. Advisory gate — never replaces human approval.',
   instructions: COMPLIANCE_SYSTEM_PROMPT,
   model: dynamicModelFor('lex'),
   defaultOptions: { modelSettings: { maxOutputTokens: 4096 } },
@@ -82,7 +82,7 @@ export async function reviewDraftForCompliance(draft: {
   body: string;
 }): Promise<ComplianceVerdict> {
   const prompt =
-    `Review this draft for advice risk under AFSL/AR.\n\n` +
+    `Review this draft for advice risk.\n\n` +
     `TITLE: ${draft.title ?? '(untitled)'}\n\nBODY:\n${draft.body}`;
   try {
     const response = await lex.generate([{ role: 'user', content: prompt }], {

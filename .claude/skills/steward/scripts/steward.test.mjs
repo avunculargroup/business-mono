@@ -58,6 +58,15 @@ test('a listener test file or a plain edit triggers nothing', () => {
   assert.equal(computeObligations(changes, map.rules).filter((o) => o.rule === 'listener-added').length, 0);
 });
 
+test('newsletterGate.ts is a routing helper, not a listener: no obligation and no inventory item', () => {
+  const ob = computeObligations([{ path: 'apps/agents/src/listeners/newsletterGate.ts', status: 'A' }], map.rules)
+    .filter((o) => o.rule === 'listener-added');
+  assert.equal(ob.length, 0);
+  const inv = map.inventories.find((i) => i.id === 'listeners');
+  assert.ok(matchesAny('newsletterGate.ts', inv.exclude));
+  assert.ok(!matchesAny('newsletterGateWeb.ts', inv.exclude));
+});
+
 test('a migration asks for schema.sql, the changelog and regenerated types', () => {
   const docs = computeObligations([{ path: 'supabase/migrations/20261204000000_x.sql', status: 'A' }], map.rules)
     .filter((o) => o.rule === 'migration').map((o) => o.doc);

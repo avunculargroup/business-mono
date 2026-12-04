@@ -10,7 +10,7 @@ export default async function DashboardPage() {
   return (
     <Page
       title="Dashboard"
-      lede="Indicators the platform tracks daily. Deltas are shown as signed numbers with no direction, colour or sentiment attached — an Authorised Representative must not imply a recommendation, and green-up/red-down is that implication."
+      lede="Indicators the platform tracks daily. Deltas are shown as signed numbers with no direction, colour or sentiment attached. The platform states facts and leaves conclusions to the reader, and green-up/red-down is a conclusion."
     >
       <div className={styles.grid}>
         {[...macroLatest, ...onchainLatest].map((indicator, index) => (

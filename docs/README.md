@@ -58,7 +58,7 @@ relevant one before touching that agent.
 | [`agents/researcher-agent-spec.md`](./agents/researcher-agent-spec.md) | Researcher (`rex`) — web research, verification, relevance rubric |
 | [`agents/relationship-manager.md`](./agents/relationship-manager.md) | Della — CRM. **Its approval-gate table is the source of truth for CRM gates.** |
 | [`agents/margot.md`](./agents/margot.md) | Margot — campaign strategy |
-| [`agents/compliance.md`](./agents/compliance.md) | Lex — AFSL/AR compliance review |
+| [`agents/compliance.md`](./agents/compliance.md) | Lex — compliance review |
 | [`agents/editorial.md`](./agents/editorial.md) | The internal editorial agent used inside the newsletter workflow |
 
 The other two internal agents — `marketAnalyst` and `newsVerifier` — have no spec file; their
