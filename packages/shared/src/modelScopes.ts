@@ -56,7 +56,7 @@ export const MODEL_SCOPES: readonly ModelScope[] = [
     key: 'lex',
     type: 'agent',
     label: 'Lex',
-    description: 'Compliance reviewer — flags advice-framed content (AFSL/AR) on draft persistence',
+    description: 'Compliance reviewer — flags advice-framed content on draft persistence',
   },
   {
     key: 'marketAnalyst',

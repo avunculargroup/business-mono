@@ -8,7 +8,7 @@ import { at } from './anchor';
  * Staged around the publish gate: a draft on one side, a published item on the
  * other, and — the row that carries the most weight — one held by a compliance
  * verdict with a stated reason. Compliance being a gate with a reason rather
- * than a checkbox is, for a business operating as an Authorised Representative,
+ * than a checkbox is, for a business that states facts and never conclusions,
  * the whole point.
  *
  * ## Where the flagged verdict shows

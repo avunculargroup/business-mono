@@ -55,8 +55,8 @@ export const ANNOTATIONS: Annotation[] = [
     body: [
       'Every change is a signed number and nothing else. There is no green for up, no red for down,',
       'and no arrow — the same treatment whichever way a series moved.',
-      'This is a compliance constraint rather than a style preference: BTS operates as an Authorised',
-      'Representative and must not imply a recommendation, and colouring a sign is that implication.',
+      'This is a compliance constraint rather than a style preference: BTS states facts and leaves',
+      'conclusions to the reader, and colouring a sign is a conclusion about which way is good.',
       'The data layer enforces it structurally — the read model has no field a colour could be',
       'derived from, and a test fails if one is added.',
     ].join(' '),
@@ -318,7 +318,7 @@ export const PRINCIPLES: {
     title: 'Neutral delta colour',
     body: [
       'Indicator changes render as signed numbers with no colour, no arrow, and no direction language. A fall and a rise of the same size look the same.',
-      'BTS operates as an Authorised Representative under an AFSL, and an AR must not imply a recommendation. Green-up and red-down is that implication — it tells a reader which way is good, which is a view about what they should want.',
+      'BTS states facts and leaves the conclusions to the reader. Green-up and red-down is a conclusion: it tells a reader which way is good, a judgement that is theirs to make.',
       'The rule is held in the data layer rather than in a style guide. The read models carry a signed magnitude and nothing from which a sentiment could be derived, and a test asserts they have no direction, colour, or trend field. Turning a sign into a glyph is presentation, and it stays there.',
     ],
   },

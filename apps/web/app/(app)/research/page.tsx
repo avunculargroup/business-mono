@@ -11,10 +11,10 @@ import styles from './research.module.css';
  *
  * Deliberately not a leaderboard. The genre default — ranked holdings, a large
  * headline number — is the artefact this section was designed to avoid, and for
- * an Authorised Representative it is also the fastest route to publishing
- * something that reads as a view on a listed security. No quantity appears on
- * this page at all: totals live on a company page where a basis chip and a
- * provenance rail can travel with them.
+ * a business that states facts and never conclusions it is also the fastest
+ * route to publishing something that reads as a view on a listed security. No
+ * quantity appears on this page at all: totals live on a company page where a
+ * basis chip and a provenance rail can travel with them.
  *
  * Tiers are unequal in depth and non-comparable, so they are separate lists
  * rather than a sortable column.

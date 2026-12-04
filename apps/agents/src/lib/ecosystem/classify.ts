@@ -62,7 +62,7 @@ export function applyFloor(changeType: string, classified: ComplianceClass): Com
   return RANK[classified] >= RANK[floor] ? classified : floor;
 }
 
-const PREAMBLE = `Classify one ecosystem change for compliance risk under Australian AFSL/AR obligations.
+const PREAMBLE = `Classify one ecosystem change for compliance risk.
 
 The change is a factual observation about a third-party product or service that BTS features. It will appear on an INTERNAL feed now, and may later be promoted to a client-facing surface. Your classification decides whether that promotion needs a human compliance review.
 

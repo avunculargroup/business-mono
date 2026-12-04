@@ -27,7 +27,7 @@ const FAILSAFE_VERDICT: ComplianceVerdict = {
   suggested_rewrite: null,
 };
 
-const REVIEW_PREAMBLE = `Review this daily market-report narration for advice risk under AFSL/AR.
+const REVIEW_PREAMBLE = `Review this daily market-report narration for advice risk.
 
 The narration was generated ONLY from the findings JSON below; mechanical checks (spelling, exclamation marks, number provenance) have already passed — do not re-do them. Judge FRAMING, especially of the findings marked compliance_class = "valuation_sensitive" (MVRV, Mayer Multiple, RSI, moving-average crosses, Hash Ribbons).
 

@@ -123,7 +123,7 @@ describe('listFeed', () => {
   it('carries no judgement about the change', async () => {
     // Same rule as the indicator deltas: a release is an event, not good news.
     // `severity` is the publisher's own word, which is a fact; anything the data
-    // layer added on top of it would be an opinion the AR cannot make.
+    // layer added on top of it would be an opinion, and the platform states facts only.
     const [change] = await ecosystem().listFeed(ctx);
 
     for (const forbidden of ['direction', 'sentiment', 'colour', 'color', 'good', 'risk']) {

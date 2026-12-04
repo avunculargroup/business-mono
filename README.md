@@ -433,7 +433,7 @@ Full specifications are in `docs/agents/`. Agent names in code use a persona (ca
 | **Researcher** (`rex`) | Workflow + Agent | Acquires, verifies, and structures web information. Handles fact verification, deep research, URL ingestion, and topic monitoring. Feeds the Archivist knowledge base. Scores ingested research (RSS/podcast/YouTube/email newsletters) against the relevance rubric for the `/news` feed. |
 | **Della (RM)** (`della`) | Agent | CRM management, customer understanding, relationship health, pipeline advice. Analyses Fastmail email via JMAP polling. |
 | **Margot (Marketer)** (`margot`) | Agent | Campaign strategist above Content Creator. Turns an objective into a structured strategy and an ordered set of scheduled beats, powering the Campaign Strategy workflow. |
-| **Lex (Compliance)** (`lex`) | Agent | Reviews advice-framed content drafts for AFSL/AR compliance. Logs verdicts; never auto-approves. Re-runs when a campaign variant's copy is edited. Unlike the others, Lex is not one of Simon's subagents — it is triggered by the compliance listener and the variant workflow. |
+| **Lex (Compliance)** (`lex`) | Agent | Reviews advice-framed content drafts for advice risk. Logs verdicts; never auto-approves. Re-runs when a campaign variant's copy is edited. Unlike the others, Lex is not one of Simon's subagents — it is triggered by the compliance listener and the variant workflow. |
 
 ### Approval philosophy
 

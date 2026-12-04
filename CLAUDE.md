@@ -243,7 +243,8 @@ Simon checks for gaps before routing any directive: no agent for the task, missi
 |Content Creator|Agent           |`docs/agents/content-creator.md`             |Content drafting, iteration, brand consistency                         |
 |Researcher     |Workflow + Agent|`docs/agents/researcher-agent-spec.md`       |Web research, fact verification, URL ingestion, topic monitoring       |
 |Della (RM)     |Agent           |`docs/agents/relationship-manager.md`        |CRM management, relationship health, pipeline advice                   |
-|Lex            |Agent           |`docs/agents/compliance.md`                  |Compliance review (AFSL/AR) — flags advice-framed content drafts; logs verdicts, never auto-approves|
+|Margot         |Agent           |`docs/agents/margot.md`                      |Campaign strategy — turns an objective into a structured strategy and an ordered beat plan (Campaign Strategy workflow)|
+|Lex            |Agent           |`docs/agents/compliance.md`                  |Compliance review — flags advice-framed content drafts; logs verdicts, never auto-approves|
 
 **Agent vs Workflow**: Use Agent for open-ended judgment tasks; Workflow for deterministic pipelines; Hybrid where a pipeline has reasoning steps.
 
@@ -371,6 +372,7 @@ Read the relevant docs BEFORE writing code.
 |Adding an agent, workflow, listener or workspace package |`apps/agents/README.md` (agents/workflows/listeners), `apps/web/README.md` (routes), root `README.md` (packages, subsystems)|**Update the README in the same PR.** These inventories drift within weeks otherwise — a README review in Aug 2026 found 3 undocumented agents, 2 unregistered workflows, 8 missing listeners and a whole workspace package (`@platform/voice`) absent from every doc. Keep inventories next to the code they describe: per-app READMEs own their own lists, the root README links to them|
 |Adding or moving a doc that others link to             |`node scripts/check-doc-links.mjs`                           |Relative links **and their `#section` anchors** in the entry-point and build-progress docs are CI-gated. Run the checker locally before pushing — it is offline and takes under a second|
 |Citing another doc from a doc                          |`node scripts/check-doc-links.mjs`                           |Link to a section anchor (`./file.md#the-section-heading`), never a line number. Line numbers rot silently and cannot be checked; a renamed or deleted heading goes red. See `docs/features/demo-app/build-progress.md` for the house style|
+|Finishing any change — before reporting it done, committing or opening a PR|Invoke the `steward` skill                              |It runs `.claude/skills/steward/scripts/steward.mjs` to list the docs this change obliges you to update, the inventory gaps it introduced and any retired framing in docs it touched, then you fix them in the same PR. If nothing is due it says so in one line. `/steward --all` audits the whole repo|
 
 **If in doubt, read `docs/brand-voice.md`.** It's the most commonly needed reference after this file.
 

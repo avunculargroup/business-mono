@@ -6,11 +6,11 @@
 
 ## Purpose
 
-Lex is BTS's compliance reviewer. BTS operates under an AFSL/AR, and on-chain valuation metrics (MVRV, realised price, Hash Ribbons) are the platform's highest advice-risk surface. Lex reviews content drafts and decides whether they would, to a regulator, read as personal financial advice, a securities-style buy/sell signal, or a price prediction. It does **not** rewrite for style (that is the Editor's job) — it judges advice risk, explains it, and optionally suggests a minimally-changed neutral rewrite.
+Lex is BTS's compliance reviewer. BTS educates CFOs, finance executives and SMSF trustees about bitcoin treasury strategy. It does not give financial advice, holds no AFS licence and is not an Authorised Representative, and bitcoin is not a financial product. On-chain valuation metrics (MVRV, realised price, Hash Ribbons) are the platform's highest advice-risk surface. Lex reviews content drafts and decides whether they would read as personal financial advice, a securities-style buy/sell signal, or a price prediction. It does **not** rewrite for style (that is the Editor's job) — it judges advice risk, explains it, and optionally suggests a minimally-changed neutral rewrite.
 
 ## Why it is a roster persona (and why it is still a gate)
 
-- **In the `agent_activity.agent_name` CHECK** (migration `20260621170002`): a compliance verdict must be auditable under Lex's own name. Logging it as `charlie` would make the AFSL/AR audit trail meaningless. This is the deliberate difference from the internal newsletter `editor` (which logs under `charlie`).
+- **In the `agent_activity.agent_name` CHECK** (migration `20260621170002`): a compliance verdict must be auditable under Lex's own name. Logging it as `charlie` would make the compliance audit trail meaningless. This is the deliberate difference from the internal newsletter `editor` (which logs under `charlie`).
 - **NOT registered on Simon's `agents:` roster**: Lex is a review gate, not a delegable chat specialist. It never talks to humans directly.
 - **Advisory, never autonomous**: Lex adds a compliance signal; a human still approves every piece. The gate fails *safe* — if the review itself errors, the verdict is `passes:false` ("route to a human"), never a silent pass.
 

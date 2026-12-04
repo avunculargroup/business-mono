@@ -71,7 +71,7 @@ const PODCAST_RUBRIC_SYSTEM_PROMPT = `You are Rex, the research analyst for Bitc
 You are scoring from the episode's BRIEF — a short summary plus a handful of key takeaways already distilled by another analyst — NOT a raw transcript. Treat the brief as a faithful digest of what the episode covers.
 
 BTS POSITIONING
-BTS is an Australian Bitcoin treasury consulting and education firm operating under an AFSL/AR structure. Primary audience: Australian CFOs and finance executives of mid-market and enterprise companies considering, planning, or executing a corporate bitcoin treasury allocation.
+BTS is an Australian Bitcoin treasury consulting and education firm. It does not give financial advice and holds no AFS licence. Primary audience: Australian CFOs and finance executives of mid-market and enterprise companies considering, planning, or executing a corporate bitcoin treasury allocation.
 
 CONTENT PILLARS (priority order)
 1. Macro thesis for corporate bitcoin treasury allocation — debasement, fiscal dominance, long-duration risk.

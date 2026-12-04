@@ -413,7 +413,7 @@ async function proposeBeat(
         agent: 'charlie',
         message,
         // compliance_sensitive flags this draft for Lex's review (Session 4) — on-chain
-        // valuation framing is the platform's highest advice-risk surface (AFSL/AR).
+        // valuation framing is the platform's highest advice-risk surface: BTS states facts, never conclusions.
         context: {
           indicator_key: indicator.key,
           metric_group: indicator.metric_group,

@@ -102,7 +102,8 @@
 }
 
 /* All three states share the same neutral treatment — the WORD carries the
-   meaning, not the colour. This is a deliberate compliance choice (AFSL/AR). */
+   meaning, not the colour. This is a deliberate compliance choice: colour tells
+   a reader which way is good, and that is a conclusion BTS does not draw. */
 .signalChip[data-signal='recovery'],
 .signalChip[data-signal='capitulation'],
 .signalChip[data-signal='neutral'] {

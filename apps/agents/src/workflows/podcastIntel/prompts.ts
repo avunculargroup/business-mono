@@ -94,7 +94,7 @@ ${transcriptText}`;
 }
 
 /** Lex's review of the proposed brief (summary + takeaways). Lex's own system
- *  prompt carries the AFSL/AR persona and verdict rules; this just supplies the
+ *  prompt carries the persona and verdict rules; this just supplies the
  *  material. Both the summary and the takeaways are client-visible prose, so both
  *  are reviewed in one pass. */
 export function buildSummaryLexPrompt(
@@ -105,7 +105,7 @@ export function buildSummaryLexPrompt(
   const takeawayBlock = takeaways.length
     ? `\n\nTAKEAWAYS:\n${takeaways.map((t) => `- ${t}`).join('\n')}`
     : '';
-  return `Review this podcast-episode brief for advice risk under AFSL/AR.
+  return `Review this podcast-episode brief for advice risk.
 
 The brief describes a THIRD PARTY's podcast — the summary and every takeaway should read as neutral description of what the speakers said, never as BTS recommending action or predicting price. Flag any phrase that reads as a buy/sell/accumulate/time-the-market signal, a price prediction, or a "cheap/expensive/undervalued/overvalued" framing presented as BTS's own view rather than as reported speech.
 
