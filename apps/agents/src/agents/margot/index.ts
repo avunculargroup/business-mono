@@ -48,6 +48,10 @@ export const margot = new Agent({
     "Marketing strategist. Turns a campaign objective into a structured strategy and an ordered beat plan scheduled across slots. Sits above Charlie (who writes copy) and is read by the campaign strategy workflow. Input: objective, audience, accounts, cadence, prior-campaign learnings. Output: a structured strategy object and ordered campaign beats.",
   instructions: SYSTEM_PROMPT,
   model: dynamicModelFor('margot'),
+  // Nothing reconnects to or observes agent streams (callers are in-process
+  // generate() calls), so skip the resumable-stream pubsub + replay cache that
+  // core >= 1.83 turns on for every agent registered on Mastra.
+  durable: false,
   defaultOptions: { modelSettings: { maxOutputTokens: 8192 } },
   tools: {
     supabase_query: supabaseQuery,
