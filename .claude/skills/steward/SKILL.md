@@ -65,8 +65,11 @@ is why the platform states facts and never conclusions. When you rewrite a line:
 - Never "fix" a stale premise in agent prompts, code or seeded database rows from here. Changing
   a prompt changes behaviour, so it's its own change. Flag it in the report instead.
 
-**Guarded doc.** `docs/schema-changes.md`, `build-progress.md` and `changelog.md` files take
-dated entries at the end. Reviews and `docs/DESIGN_BRIEF.md` are never edited.
+**Guarded doc.** Logs take new entries and never have old ones rewritten.
+`docs/schema-changes.md` and `changelog.md` files are newest first, so a dated entry goes at
+the top, under the file's preamble. `build-progress.md` files are arranged by topic, not date,
+so an entry goes in the section it belongs to. Reviews and `docs/DESIGN_BRIEF.md` are never
+edited.
 
 ## Rules for doc edits
 
