@@ -1,0 +1,208 @@
+{
+  "$comment": "Rules the steward script reads. A rule fires when a changed file matches `when` (and its git status is in `on`, default any). Each path in `check` is then an obligation: satisfied if the same change also touched it, open otherwise. Add a rule whenever a CLAUDE.md 'When Working On' row creates a new doc obligation. Globs: * matches within a path segment, ** across segments.",
+
+  "rules": [
+    {
+      "id": "migration",
+      "when": ["supabase/migrations/*.sql"],
+      "on": ["A", "M"],
+      "check": ["schema.sql", "docs/schema-changes.md", "packages/db/src/types/database.ts"],
+      "why": "packages/db/MIGRATIONS.md steps 2 and 3: schema.sql is the readable consolidated state, schema-changes.md the dated why. Regenerate types with `pnpm db:generate-types` once the migration is applied."
+    },
+    {
+      "id": "agent-added",
+      "when": ["apps/agents/src/agents/*/index.ts"],
+      "on": ["A"],
+      "check": ["apps/agents/README.md", "docs/agents/*.md", "packages/shared/src/modelScopes.ts", "apps/agents/evals/simon-routing/fixtures.json", "README.md"],
+      "why": "apps/agents/README.md 'Adding things': spec, MODEL_SCOPES, routing fixture, and the inventories. Also the agent_activity.agent_name CHECK if it writes activity rows, and a platform_capabilities row if Simon routes to it."
+    },
+    {
+      "id": "agent-changed",
+      "when": ["apps/agents/src/agents/*/tools.ts", "apps/agents/src/agents/*/index.ts", "apps/agents/src/agents/*/instructions.ts"],
+      "on": ["M"],
+      "check": ["docs/agents/*.md"],
+      "why": "Agent specs are a maintained genre: triggers, tools, schema deps and approval gates must match the code."
+    },
+    {
+      "id": "listener-added",
+      "when": ["apps/agents/src/listeners/*.ts"],
+      "on": ["A", "D"],
+      "exclude": ["apps/agents/src/listeners/*.test.ts", "apps/agents/src/listeners/types.ts"],
+      "check": ["apps/agents/README.md"],
+      "why": "The per-app README owns the listener inventory. The Aug 2026 review found 8 listeners missing from every doc."
+    },
+    {
+      "id": "workflow-added",
+      "when": ["apps/agents/src/workflows/*.ts", "apps/agents/src/workflows/*/index.ts"],
+      "on": ["A", "D"],
+      "exclude": ["apps/agents/src/workflows/*.test.ts"],
+      "check": ["apps/agents/README.md"],
+      "why": "apps/agents/README.md lists registered and unregistered workflow modules separately; a new module belongs in one list."
+    },
+    {
+      "id": "mastra-registration",
+      "when": ["apps/agents/src/mastra/index.ts"],
+      "on": ["M"],
+      "check": ["apps/agents/README.md"],
+      "why": "Registered workflows and Simon's specialists are enumerated in the agents README."
+    },
+    {
+      "id": "webhook",
+      "when": ["apps/agents/src/webhooks/**"],
+      "exclude": ["apps/agents/src/webhooks/**/*.test.ts"],
+      "check": ["docs/webhooks.md"],
+      "why": "docs/webhooks.md is a source-of-truth doc for payloads, auth and handler logic."
+    },
+    {
+      "id": "web-route-added",
+      "when": ["apps/web/app/(app)/**/page.tsx"],
+      "on": ["A", "D"],
+      "check": ["apps/web/README.md"],
+      "why": "apps/web/README.md owns the route inventory."
+    },
+    {
+      "id": "podcast-pages",
+      "when": ["apps/web/app/(app)/news/podcasts/**"],
+      "exclude": ["apps/web/app/(app)/news/podcasts/README.md", "apps/web/app/(app)/news/podcasts/**/*.test.ts", "apps/web/app/(app)/news/podcasts/**/*.test.tsx"],
+      "check": ["apps/web/app/(app)/news/podcasts/README.md"],
+      "why": "A current-state, file-mapped reference that sits next to the code it describes."
+    },
+    {
+      "id": "client-route-added",
+      "when": ["apps/client/app/**/page.tsx"],
+      "on": ["A", "D"],
+      "check": ["apps/client/README.md"],
+      "why": "apps/client/README.md owns Minute's route table."
+    },
+    {
+      "id": "client-build",
+      "when": ["apps/client/**", "packages/shared/src/prepare.ts", "packages/shared/src/complianceDocument.ts"],
+      "exclude": ["apps/client/README.md", "apps/client/**/*.test.ts", "apps/client/**/*.test.tsx"],
+      "check": ["docs/features/client-app/build-progress.md"],
+      "kind": "log",
+      "why": "Append a dated entry if this change moves the Minute build on. Append only."
+    },
+    {
+      "id": "research-build",
+      "when": ["apps/agents/src/workflows/researchIngest/**", "apps/web/app/(app)/research/**"],
+      "exclude": ["**/*.test.ts", "**/*.test.tsx"],
+      "check": ["docs/features/corporate-holdings/build-progress.md"],
+      "kind": "log",
+      "why": "Build-progress records every name that moved from the spec. Append only."
+    },
+    {
+      "id": "data-contract",
+      "when": ["packages/data/src/**"],
+      "exclude": ["packages/data/src/**/*.test.ts"],
+      "check": ["docs/features/demo-app/repository-contract.md", "packages/data/README.md"],
+      "why": "Repository interfaces are specified in the contract doc; both adapters are held to it."
+    },
+    {
+      "id": "package-added",
+      "when": ["packages/*/package.json", "apps/*/package.json"],
+      "on": ["A"],
+      "check": ["README.md", "CLAUDE.md", "packages/*/README.md"],
+      "why": "Root README owns packages and the dependency graph; CLAUDE.md owns package naming and import rules. A new package gets its own README."
+    },
+    {
+      "id": "package-deps",
+      "when": ["packages/*/package.json", "apps/*/package.json"],
+      "on": ["M"],
+      "check": ["CLAUDE.md"],
+      "kind": "reference",
+      "why": "If a workspace dependency was added, the CLAUDE.md import rules (and any boundary test) must still be true."
+    },
+    {
+      "id": "root-scripts",
+      "when": ["package.json", "turbo.json"],
+      "on": ["M"],
+      "check": ["README.md"],
+      "kind": "reference",
+      "why": "Root README 'Scripts' section lists the root commands."
+    },
+    {
+      "id": "env",
+      "when": ["**/.env.example", "**/.env.local.example"],
+      "check": ["README.md", "apps/*/README.md"],
+      "why": "Root README 'Environment variables' and the per-app READMEs list required variables."
+    },
+    {
+      "id": "doc-moved",
+      "when": ["docs/**/*.md"],
+      "on": ["A", "D"],
+      "exclude": ["docs/README.md"],
+      "check": ["docs/README.md"],
+      "why": "docs/README.md indexes every doc by genre with its maintained status."
+    },
+    {
+      "id": "tokens",
+      "when": ["packages/ui/src/tokens.css", ".claude/skills/bts-design/colors_and_type.css"],
+      "check": ["packages/ui/src/tokens.css", ".claude/skills/bts-design/colors_and_type.css"],
+      "why": "Deliberate copy, asserted identical by apps/web/app/globals.test.ts. Change both in the same commit."
+    },
+    {
+      "id": "brand-voice",
+      "when": ["docs/brand-voice.md"],
+      "on": ["M"],
+      "check": [],
+      "note": "Edits reach the agents only after `pnpm --filter @platform/db seed:brand-voice` runs against the live database. Say so in the PR.",
+      "why": "brand-voice.md is seeded into brand_assets."
+    }
+  ],
+
+  "inventories": [
+    { "id": "agents", "source": "agents:apps/agents/src/agents", "doc": "README.md", "match": "word" },
+    { "id": "agents-claude", "source": "agents:apps/agents/src/agents", "doc": "CLAUDE.md", "match": "word" },
+    { "id": "listeners", "source": "files:apps/agents/src/listeners/*.ts", "exclude": ["*.test.ts", "types.ts"], "doc": "apps/agents/README.md", "match": "word" },
+    { "id": "registered-workflows", "source": "mastra-workflows:apps/agents/src/mastra/index.ts", "doc": "apps/agents/README.md", "match": "word" },
+    { "id": "packages-root", "source": "dirs:packages", "doc": "README.md", "match": "package" },
+    { "id": "packages-claude", "source": "dirs:packages", "doc": "CLAUDE.md", "match": "package" },
+    { "id": "web-routes", "source": "routes:apps/web/app/(app)", "doc": "apps/web/README.md", "match": "route" },
+    { "id": "client-routes", "source": "routes:apps/client/app/(app)", "doc": "apps/client/README.md", "match": "route" }
+  ],
+
+  "maintainedDocs": [
+    "CLAUDE.md",
+    "README.md",
+    "apps/*/README.md",
+    "packages/*/README.md",
+    "packages/db/MIGRATIONS.md",
+    "infra/*/README.md",
+    "docs/README.md",
+    "docs/agents/*.md",
+    "docs/brand-voice.md",
+    "docs/webhooks.md",
+    "docs/agent-naming-spec.md",
+    "docs/features/*/README.md",
+    "apps/web/app/(app)/news/podcasts/README.md",
+    ".claude/skills/*/SKILL.md",
+    ".claude/skills/bts-design/README.md",
+    ".claude/skills/bts-design/references/*.md"
+  ],
+
+  "appendOnly": [
+    "docs/schema-changes.md",
+    "docs/**/build-progress.md",
+    "docs/*-build-progress.md",
+    "docs/**/changelog.md"
+  ],
+
+  "pointInTime": [
+    "docs/reviews/**",
+    "docs/DESIGN_BRIEF.md",
+    "docs/CAMPAIGNS_*.md",
+    "docs/*_spec.md",
+    "docs/*-spec.md",
+    "docs/features/**/*spec*.md"
+  ],
+
+  "stalePremises": [
+    {
+      "id": "licensing",
+      "pattern": "\\bAFSL?\\b|\\bAFS (licen[cs]e|authori[sz]ation)|Authori[sz]ed Representative|\\bAR\\b (structure|constraint|position|model|authori[sz]ation)|general advice warning|\\bFSG\\b|licensee",
+      "flags": "i",
+      "correctedIf": "\\b(no|not|never|neither|nor|without|removed|retired|stale|wrong|rejects?|restricted|isn't|doesn't|does not)\\b",
+      "why": "BTS gives no financial advice, holds no AFSL and is not an Authorised Representative. Bitcoin is not a financial product. Facts-not-conclusions follows from that, not from a licence."
+    }
+  ]
+}
