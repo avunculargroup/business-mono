@@ -5012,6 +5012,13 @@ export type Database = {
             referencedRelation: "onchain_indicators"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "onchain_observations_indicator_id_fkey"
+            columns: ["indicator_id"]
+            isOneToOne: false
+            referencedRelation: "v_onchain_sparkline"
+            referencedColumns: ["indicator_id"]
+          },
         ]
       }
       pain_point_log: {
@@ -9905,6 +9912,32 @@ export type Database = {
           },
         ]
       }
+      v_indicator_sparkline: {
+        Row: {
+          indicator_id: string | null
+          period_date: string[] | null
+          released_at: string[] | null
+          short_label: string | null
+          value: number[] | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "indicator_observations_indicator_id_fkey"
+            columns: ["indicator_id"]
+            isOneToOne: false
+            referencedRelation: "economic_indicators"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "indicator_observations_indicator_id_fkey"
+            columns: ["indicator_id"]
+            isOneToOne: false
+            referencedRelation: "v_indicator_latest"
+            referencedColumns: ["indicator_id"]
+          },
+        ]
+      }
       v_licence_audit: {
         Row: {
           file_id: string | null
@@ -10071,7 +10104,25 @@ export type Database = {
             referencedRelation: "onchain_indicators"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "onchain_observations_indicator_id_fkey"
+            columns: ["indicator_id"]
+            isOneToOne: false
+            referencedRelation: "v_onchain_sparkline"
+            referencedColumns: ["indicator_id"]
+          },
         ]
+      }
+      v_onchain_sparkline: {
+        Row: {
+          indicator_id: string | null
+          key: string | null
+          observed_at: string[] | null
+          short_label: string | null
+          value: number[] | null
+        }
+        ComputedFields: never
+        Relationships: []
       }
       v_open_tasks: {
         Row: {

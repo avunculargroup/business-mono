@@ -39,6 +39,25 @@ rule (`apps/web/lib/content/ownership.ts`); the trigger is the structural gate b
 
 ---
 
+## 2026-12-05 — Dashboard sparkline views
+
+`20261205000000_dashboard_sparkline_views.sql` adds `v_onchain_sparkline` and
+`v_indicator_sparkline`, both `security_invoker`. Each returns one row per indicator with its
+series aggregated into parallel arrays, oldest → newest: the on-chain view keeps the last 365
+current observations, the macro view the full current history.
+
+Why: the dashboard read `v_onchain_series` whole. It held 11,196 rows on 5 December, PostgREST
+caps a response at `max_rows = 1000`, and ordered by `indicator_id` the first 1,000 rows were all
+`supply`, which is not on the dashboard, so every on-chain sparkline drew nothing.
+`v_indicator_series` (843 rows) was heading the same way. One row per key keeps the response at
+the number of indicators however long history grows. The Supabase adapter flattens the arrays back
+into the existing point shapes, so the `@platform/data` contract is unchanged.
+`v_onchain_series` and `v_indicator_series` stay as they are for their filtered readers (findings
+engine, MVRV and ETF views, BTC price fallback). Spec:
+[`features/web-progressive-loading/spec.md`](./features/web-progressive-loading/spec.md#3-the-landmine-on-chain-sparklines-are-empty).
+
+---
+
 ## 2026-12-04 — Lex capability notes drop the AFSL/AR premise
 
 `20261204025627_lex_capability_notes_retire_afsl.sql` updates the `notes` of the `lex` /

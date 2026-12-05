@@ -104,11 +104,16 @@ export function createIndicatorsRepository(
     async getDashboard(_ctx: ReadContext): Promise<DashboardIndicators> {
       // Four independent reads for one block of the page. They went in parallel
       // when the page issued them and they still do.
+      //
+      // The series come from the *_sparkline views, one row per indicator with
+      // the points aggregated into arrays. The flat *_series views run to ~11k
+      // rows and PostgREST caps a response at 1,000, which left every on-chain
+      // sparkline empty. See docs/features/web-progressive-loading/spec.md §3.
       const [macroLatest, macroSeries, onchainLatest, onchainSeries] = await Promise.all([
         client.from('v_indicator_latest').select('*'),
-        client.from('v_indicator_series').select('*'),
+        client.from('v_indicator_sparkline').select('*'),
         client.from('v_onchain_dashboard').select('*'),
-        client.from('v_onchain_series').select('*'),
+        client.from('v_onchain_sparkline').select('*'),
       ]);
 
       const failure =
@@ -117,38 +122,43 @@ export function createIndicatorsRepository(
 
       return {
         macroLatest: ((macroLatest.data ?? []) as MacroLatestRow[]).map(toMacroLatest),
-        macroSeries: ((macroSeries.data ?? []) as IndicatorSeriesRow[]).map((row) => ({
-          indicatorId: row.indicator_id,
-          shortLabel: row.short_label,
-          periodDate: row.period_date,
-          releasedAt: row.released_at,
-          value: row.value,
-        })),
+        macroSeries: ((macroSeries.data ?? []) as IndicatorSparklineRow[]).flatMap((row) =>
+          (row.period_date ?? []).map((periodDate, i) => ({
+            indicatorId: row.indicator_id,
+            shortLabel: row.short_label,
+            periodDate,
+            releasedAt: row.released_at?.[i] ?? null,
+            value: row.value?.[i] ?? null,
+          })),
+        ),
         onchainLatest: ((onchainLatest.data ?? []) as OnchainLatestRow[]).map(toOnchainLatest),
-        onchainSeries: ((onchainSeries.data ?? []) as OnchainSeriesRow[]).map((row) => ({
-          indicatorId: row.indicator_id,
-          key: row.key,
-          shortLabel: row.short_label,
-          observedAt: row.observed_at,
-          value: row.value,
-        })),
+        onchainSeries: ((onchainSeries.data ?? []) as OnchainSparklineRow[]).flatMap((row) =>
+          (row.observed_at ?? []).map((observedAt, i) => ({
+            indicatorId: row.indicator_id,
+            key: row.key,
+            shortLabel: row.short_label,
+            observedAt,
+            value: row.value?.[i] ?? null,
+          })),
+        ),
       };
     },
   };
 }
 
-type IndicatorSeriesRow = {
+// One row per indicator; the arrays are parallel and ordered oldest → newest.
+type IndicatorSparklineRow = {
   indicator_id: string | null;
   short_label: string | null;
-  period_date: string | null;
-  released_at: string | null;
-  value: number | null;
+  period_date: string[] | null;
+  released_at: (string | null)[] | null;
+  value: number[] | null;
 };
 
-type OnchainSeriesRow = {
+type OnchainSparklineRow = {
   indicator_id: string | null;
   key: string | null;
   short_label: string | null;
-  observed_at: string | null;
-  value: number | null;
+  observed_at: string[] | null;
+  value: number[] | null;
 };

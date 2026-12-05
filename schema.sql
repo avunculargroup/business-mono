@@ -2514,6 +2514,10 @@ CREATE TABLE indicator_observations (
 -- Views:
 --   v_indicator_series — current-vintage observations for an indicator, oldest→newest
 --     (sparklines + Rex). Columns: indicator_id, short_label, period_date, value, released_at.
+--   v_indicator_sparkline — one row per indicator, full current history aggregated into
+--     parallel arrays (period_date[], value[], released_at[]), oldest→newest. The dashboard
+--     reads this rather than v_indicator_series so the response is one row per key and
+--     PostgREST's max_rows cap cannot truncate it (migration 20261205000000).
 --   v_indicator_latest — one row per active indicator: current value, change-since-prior,
 --     YoY (via a calendar-year period_date join — frequency-agnostic, gap-tolerant),
 --     and a computed cadence (median gap between PERIODS → expected_next_release).
@@ -2625,6 +2629,10 @@ CREATE TABLE onchain_observations (
 -- Views:
 --   v_onchain_series — current observations per indicator, oldest→newest (sparklines + Rex).
 --     Columns: indicator_id, key, short_label, observed_at, value.
+--   v_onchain_sparkline — one row per indicator, its last 365 current observations
+--     aggregated into parallel arrays (observed_at[], value[]), oldest→newest. The dashboard
+--     reads this: v_onchain_series runs to ~11k rows and a capped read returned only
+--     `supply`, blanking every sparkline (migration 20261205000000).
 --   v_hash_ribbons — 30d/60d MA of hash_rate, spread_pct, and signal
 --     (capitulation/recovery/neutral). NB: ROWS BETWEEN N PRECEDING counts ROWS not
 --     calendar days — assumes daily-contiguous hash_rate rows (a polling gap shortens
