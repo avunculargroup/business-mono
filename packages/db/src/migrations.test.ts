@@ -268,6 +268,13 @@ describe('content lifecycle and ownership migration', () => {
     expect(fn).toMatch(/WHERE id = OLD\.social_account_id/);
   });
 
+  it('leaves no view or count keyed on the retired statuses', () => {
+    const views = sql.slice(0, sql.indexOf('CREATE OR REPLACE FUNCTION'));
+    const afterMove = views.slice(views.indexOf('ADD CONSTRAINT'));
+    expect(afterMove).not.toMatch(/'approved'|'review'/);
+    expect(afterMove).toMatch(/AS scheduled_count/);
+  });
+
   it('fires before update on content_items', () => {
     expect(sql).toMatch(/BEFORE UPDATE ON content_items\s+FOR EACH ROW EXECUTE FUNCTION content_items_enforce_owner\(\)/);
   });

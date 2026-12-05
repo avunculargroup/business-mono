@@ -34,13 +34,22 @@ ALTER TABLE content_items
 
 
 -- ------------------------------------------------------------
--- 2. Campaign overview: pending is every draft. Column list and order are
---    unchanged (CREATE OR REPLACE VIEW cannot drop or reorder), and
---    approved_count stays as it was so the campaigns repository keeps reading
---    it; with no 'approved' status left it is always zero.
---    security_invoker is restated because CREATE OR REPLACE drops it.
+-- 2. Campaign views.
+--
+-- v_campaign_overview: approved_count becomes scheduled_count, and pending is
+-- every draft. A column rename is not something CREATE OR REPLACE VIEW can do,
+-- so the view is dropped and recreated; nothing depends on it.
+--
+-- v_ready_to_post: a campaign variant is ready to copy out once it has left
+-- Gate 3 (gate_state cleared) as a draft with a clear or overridden Lex
+-- verdict. Marking it posted is the sign-off (campaigns.markVariantPosted
+-- stamps approved_by), as scheduling is in the inbox. Same columns, so
+-- CREATE OR REPLACE is enough.
+--
+-- security_invoker is stated on both, because CREATE drops it.
 -- ------------------------------------------------------------
-CREATE OR REPLACE VIEW v_campaign_overview
+DROP VIEW IF EXISTS v_campaign_overview;
+CREATE VIEW v_campaign_overview
 WITH (security_invoker = true) AS
   SELECT
     c.id,
@@ -53,7 +62,7 @@ WITH (security_invoker = true) AS
     ((c.start_date + (c.duration_weeks * 7)) - CURRENT_DATE) AS days_remaining,
     COUNT(ci.id)                                           AS total_variants,
     COUNT(ci.id) FILTER (WHERE ci.status = 'published')    AS published_count,
-    COUNT(ci.id) FILTER (WHERE ci.status = 'approved')     AS approved_count,
+    COUNT(ci.id) FILTER (WHERE ci.status = 'scheduled')    AS scheduled_count,
     COUNT(ci.id) FILTER (WHERE ci.status = 'draft')        AS pending_count,
     COUNT(ci.id) FILTER (WHERE ci.compliance_status = 'flagged') AS flagged_count,
     c.slug
@@ -61,6 +70,29 @@ WITH (security_invoker = true) AS
   LEFT JOIN content_items ci ON ci.campaign_id = c.id
   GROUP BY c.id
   ORDER BY c.start_date DESC;
+
+CREATE OR REPLACE VIEW v_ready_to_post
+WITH (security_invoker = true) AS
+  SELECT
+    ci.id,
+    ci.campaign_id,
+    ci.title,
+    ci.body,
+    ci.type,
+    ci.is_thread,
+    ci.scheduled_for,
+    sa.display_name AS account_name,
+    sa.platform,
+    sa.profile_url,
+    cs.body         AS disclaimer_text
+  FROM content_items ci
+  JOIN social_accounts sa        ON sa.id = ci.social_account_id
+  LEFT JOIN compliance_snippets cs ON cs.id = ci.disclaimer_snippet_id
+  WHERE ci.status = 'draft'
+    AND ci.campaign_id IS NOT NULL
+    AND ci.gate_state IS NULL
+    AND ci.compliance_status IN ('cleared', 'overridden')
+  ORDER BY ci.scheduled_for ASC NULLS LAST;
 
 
 -- ------------------------------------------------------------

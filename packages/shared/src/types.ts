@@ -708,15 +708,19 @@ export interface FeedbackEntry {
 // ============================================================
 // The pipeline reuses content_items filtered to type='linkedin'.
 // These stage labels map content_items status values to Kanban column names.
+// Only idea ↔ draft is moved on the board: scheduling is the owner's sign-off
+// and happens on /content, so Scheduled and Posted are shown, never dropped into.
 
 export const INSIGHT_PIPELINE_STAGE_LABELS: Record<string, string> = {
   idea:      'Ideas',
   draft:     'Committed',
-  review:    'In Progress',
-  approved:  'Ready to Publish',
+  scheduled: 'Scheduled',
   published: 'Posted',
   archived:  'Archived',
 };
+
+/** The pipeline stages a person can move an item between by hand. */
+export const INSIGHT_PIPELINE_MOVABLE_STAGES = ['idea', 'draft'] as const;
 
 // Contact CRM pipeline stage (distinct from the content INSIGHT pipeline above).
 export const PIPELINE_STAGE_LABELS: Record<PipelineStage, string> = {

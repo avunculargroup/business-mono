@@ -2247,6 +2247,7 @@ CREATE TABLE post_metrics (
 CREATE INDEX idx_post_metrics_item ON post_metrics(content_item_id);
 
 -- Views: campaign progress, the variant matrix, and the ready-to-post queue.
+-- The queue is variants out of Gate 3 as cleared drafts; marking one posted is the sign-off.
 CREATE VIEW v_campaign_overview AS
   SELECT
     c.id, c.name, c.objective, c.status, c.start_date, c.duration_weeks,
@@ -2254,7 +2255,7 @@ CREATE VIEW v_campaign_overview AS
     ((c.start_date + (c.duration_weeks * 7)) - CURRENT_DATE) AS days_remaining,
     COUNT(ci.id)                                            AS total_variants,
     COUNT(ci.id) FILTER (WHERE ci.status = 'published')     AS published_count,
-    COUNT(ci.id) FILTER (WHERE ci.status = 'approved')      AS approved_count,
+    COUNT(ci.id) FILTER (WHERE ci.status = 'scheduled')     AS scheduled_count,
     COUNT(ci.id) FILTER (WHERE ci.status = 'draft')         AS pending_count,
     COUNT(ci.id) FILTER (WHERE ci.compliance_status = 'flagged') AS flagged_count,
     c.slug
@@ -2285,7 +2286,8 @@ CREATE VIEW v_ready_to_post AS
   FROM content_items ci
   JOIN social_accounts sa          ON sa.id = ci.social_account_id
   LEFT JOIN compliance_snippets cs ON cs.id = ci.disclaimer_snippet_id
-  WHERE ci.status = 'approved' AND ci.campaign_id IS NOT NULL
+  WHERE ci.status = 'draft' AND ci.campaign_id IS NOT NULL
+    AND ci.gate_state IS NULL AND ci.compliance_status IN ('cleared', 'overridden')
   ORDER BY ci.scheduled_for ASC NULLS LAST;
 
 -- RLS: authenticated OR service_role, consistent with the rest of the platform.

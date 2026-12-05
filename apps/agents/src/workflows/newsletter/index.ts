@@ -679,7 +679,10 @@ const persistStep = createStep({
         title,
         body: markdown,
         type: 'newsletter',
-        status: 'approved',
+        // A draft until a director sends it and marks it posted: content_items
+        // has no 'approved' status. The two gates above are the newsletter's
+        // own sign-off, recorded on agent_activity below.
+        status: 'draft',
         topic_tags: ['newsletter', input.timeRange],
         source: 'content_agent',
         assigned_to: input.requestedBy ?? null,

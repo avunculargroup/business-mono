@@ -83,7 +83,7 @@ export function CampaignsList({ initialCampaigns }: { initialCampaigns: Campaign
             <div className={styles.cardMeta}>
               <span>{c.totalVariants} variants</span>
               <span>{c.publishedCount} published</span>
-              <span>{c.approvedCount} approved</span>
+              <span>{c.scheduledCount} scheduled</span>
               {c.flaggedCount > 0 && (
                 <span className={styles.flagged}>{c.flaggedCount} flagged</span>
               )}

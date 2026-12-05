@@ -161,12 +161,12 @@ describe('countByStatus', () => {
     client.rpc.mockResolvedValueOnce({
       data: [
         { status: 'draft', count: 574 },
-        { status: 'review', count: '1' },
+        { status: 'scheduled', count: '1' },
       ],
       error: null,
     });
 
-    expect(await content().countByStatus(ctx)).toEqual({ draft: 574, review: 1 });
+    expect(await content().countByStatus(ctx)).toEqual({ draft: 574, scheduled: 1 });
     expect(client.rpc).toHaveBeenCalledTimes(1);
     expect(client.rpc).toHaveBeenCalledWith('content_status_counts');
   });
@@ -181,7 +181,7 @@ describe('countByStatus', () => {
 describe('getPublishGate', () => {
   function gateRow(overrides: Record<string, unknown> = {}) {
     return {
-      status: 'approved',
+      status: 'draft',
       type: 'linkedin',
       body: 'A post body.',
       approved_by: 'director-1',
@@ -201,7 +201,7 @@ describe('getPublishGate', () => {
     client.__setResponse('platform_specs', { data: { max_chars: 3000 }, error: null });
 
     expect(await content().getPublishGate(ctx, 'c1')).toEqual({
-      status: 'approved',
+      status: 'draft',
       type: 'linkedin',
       body: 'A post body.',
       isThread: false,

@@ -6,7 +6,8 @@ import { createLogger } from '../lib/logger.js';
 const log = createLogger('content-embeddings');
 
 // Keeps the content_embeddings RAG store in sync with its source rows. Embeds:
-//   - content_items when they reach status 'approved' or 'published'
+//   - content_items when they reach status 'published' (a post is a draft
+//     until it is scheduled or posted; there is no 'approved' status)
 //   - interactions when they carry a non-null summary
 // This is the spec's "embed-on-write handled by a Mastra tool in the app layer,
 // not a DB trigger". A bounded backfill runs on startup so existing rows are
@@ -14,7 +15,7 @@ const log = createLogger('content-embeddings');
 
 const realtime = createRealtimeClient();
 
-const EMBEDDABLE_CONTENT_STATUSES = new Set(['approved', 'published']);
+const EMBEDDABLE_CONTENT_STATUSES = new Set(['published']);
 
 // Backfill is bounded so a cold start can't trigger an unbounded embedding bill.
 const BACKFILL_LIMIT = 200;
