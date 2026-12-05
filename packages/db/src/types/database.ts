@@ -5012,6 +5012,13 @@ export type Database = {
             referencedRelation: "onchain_indicators"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "onchain_observations_indicator_id_fkey"
+            columns: ["indicator_id"]
+            isOneToOne: false
+            referencedRelation: "v_onchain_sparkline"
+            referencedColumns: ["indicator_id"]
+          },
         ]
       }
       pain_point_log: {
@@ -9914,7 +9921,22 @@ export type Database = {
           value: number[] | null
         }
         ComputedFields: never
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "indicator_observations_indicator_id_fkey"
+            columns: ["indicator_id"]
+            isOneToOne: false
+            referencedRelation: "economic_indicators"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "indicator_observations_indicator_id_fkey"
+            columns: ["indicator_id"]
+            isOneToOne: false
+            referencedRelation: "v_indicator_latest"
+            referencedColumns: ["indicator_id"]
+          },
+        ]
       }
       v_licence_audit: {
         Row: {
@@ -10081,6 +10103,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "onchain_indicators"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "onchain_observations_indicator_id_fkey"
+            columns: ["indicator_id"]
+            isOneToOne: false
+            referencedRelation: "v_onchain_sparkline"
+            referencedColumns: ["indicator_id"]
           },
         ]
       }
