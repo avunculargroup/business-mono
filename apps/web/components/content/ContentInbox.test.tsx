@@ -61,7 +61,7 @@ const older = fakeContentCard({
 function renderInbox(overrides: Partial<ContentInboxProps> = {}) {
   const props: ContentInboxProps = {
     stage: 'draft',
-    counts: { idea: 1, draft: 574, review: 1, approved: 1, archived: 78 },
+    counts: { idea: 1, draft: 574, scheduled: 1, archived: 78 },
     owners: ['Chris', 'Unassigned'],
     account: null,
     stories: groupIntoStories([bhutanLi, bhutanX, fed, older]),
@@ -80,38 +80,60 @@ beforeEach(() => {
 });
 
 describe('ContentInbox stage tabs', () => {
-  it('links every stage with its count, ideas counted with drafts and approved with scheduled', () => {
+  it('links every stage with its count, ideas counted with drafts', () => {
     renderInbox();
     const tabs = within(screen.getByRole('navigation', { name: 'Stage' }));
 
     expect(tabs.getByRole('link', { name: 'Drafts 575' })).toHaveAttribute('href', '/content');
-    expect(tabs.getByRole('link', { name: 'Review 1' })).toHaveAttribute('href', '/content?stage=review');
     expect(tabs.getByRole('link', { name: 'Scheduled 1' })).toHaveAttribute('href', '/content?stage=scheduled');
     expect(tabs.getByRole('link', { name: 'Published 0' })).toBeInTheDocument();
     expect(tabs.getByRole('link', { name: 'Archive 78' })).toBeInTheDocument();
   });
 
-  it('marks the current stage and keeps the owner filter across tabs', () => {
-    renderInbox({ stage: 'review', account: 'Chris' });
+  it('has no Review tab', () => {
+    renderInbox();
     const tabs = within(screen.getByRole('navigation', { name: 'Stage' }));
 
-    expect(tabs.getByRole('link', { name: /Review/ })).toHaveAttribute('aria-current', 'page');
+    expect(tabs.getAllByRole('link').map((l) => l.textContent?.replace(/\s*\d+$/, ''))).toEqual([
+      'Drafts',
+      'Scheduled',
+      'Published',
+      'Archive',
+    ]);
+  });
+
+  it('marks the current stage and keeps the owner filter across tabs', () => {
+    renderInbox({ stage: 'scheduled', account: 'Chris' });
+    const tabs = within(screen.getByRole('navigation', { name: 'Stage' }));
+
+    expect(tabs.getByRole('link', { name: /Scheduled/ })).toHaveAttribute('aria-current', 'page');
     expect(tabs.getByRole('link', { name: /Drafts/ })).not.toHaveAttribute('aria-current');
     expect(tabs.getByRole('link', { name: /Archive/ })).toHaveAttribute('href', '/content?stage=archive&account=Chris');
   });
 });
 
 describe('ContentInbox owner filter', () => {
-  it('offers All and one chip per owner, linking with the stage kept', () => {
-    renderInbox({ stage: 'review' });
+  it('defaults to Mine, then one chip per other owner, then All, linking with the stage kept', () => {
+    renderInbox({ stage: 'scheduled' });
     const owners = within(screen.getByRole('navigation', { name: 'Account' }));
 
-    expect(owners.getByRole('link', { name: 'All' })).toHaveAttribute('aria-current', 'true');
-    expect(owners.getByRole('link', { name: 'Chris' })).toHaveAttribute('href', '/content?stage=review&account=Chris');
+    expect(owners.getAllByRole('link').map((l) => l.textContent)).toEqual(['Mine', 'Chris', 'Unassigned', 'All']);
+    expect(owners.getByRole('link', { name: 'Mine' })).toHaveAttribute('aria-current', 'true');
+    expect(owners.getByRole('link', { name: 'Mine' })).toHaveAttribute('href', '/content?stage=scheduled');
+    expect(owners.getByRole('link', { name: 'Chris' })).toHaveAttribute('href', '/content?stage=scheduled&account=Chris');
     expect(owners.getByRole('link', { name: 'Unassigned' })).toHaveAttribute(
       'href',
-      '/content?stage=review&account=Unassigned',
+      '/content?stage=scheduled&account=Unassigned',
     );
+    expect(owners.getByRole('link', { name: 'All' })).toHaveAttribute('href', '/content?stage=scheduled&account=all');
+  });
+
+  it('marks All when every account is shown', () => {
+    renderInbox({ account: 'all' });
+
+    expect(
+      within(screen.getByRole('navigation', { name: 'Account' })).getByRole('link', { name: 'All' }),
+    ).toHaveAttribute('aria-current', 'true');
   });
 
   it('marks the active owner and carries it into row links', () => {
@@ -172,14 +194,14 @@ describe('ContentInbox stories', () => {
   });
 
   it('renders the draft pane with a back link that drops the item', () => {
-    renderInbox({ stage: 'review', account: 'Chris', showDraft: true });
+    renderInbox({ stage: 'scheduled', account: 'Chris', showDraft: true });
 
     expect(screen.getByTestId('draft-pane')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Review' })).toHaveAttribute('href', '/content?stage=review&account=Chris');
+    expect(screen.getByRole('link', { name: 'Scheduled' })).toHaveAttribute('href', '/content?stage=scheduled&account=Chris');
   });
 
   it('shows a quiet line for an empty stage', () => {
-    renderInbox({ stage: 'scheduled', stories: [], owners: [] });
+    renderInbox({ stage: 'scheduled', stories: [], owners: [], counts: { draft: 3 } });
 
     expect(screen.getByText('Nothing scheduled.')).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Account' })).not.toBeInTheDocument();

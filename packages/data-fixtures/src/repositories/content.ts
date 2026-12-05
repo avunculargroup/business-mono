@@ -75,6 +75,8 @@ export function createContentRepository(): ContentRepository {
         status: detail.status,
         isThread: detail.isThread,
         isPublishLocked: false,
+        ownerTeamMemberId: detail.ownerTeamMemberId,
+        ownerName: detail.ownerName,
       };
     },
 
@@ -92,6 +94,14 @@ export function createContentRepository(): ContentRepository {
 
     async schedule(): Promise<void> {
       return blocked('schedule', 'content_items');
+    },
+
+    async unschedule(): Promise<void> {
+      return blocked('unschedule', 'content_items');
+    },
+
+    async markPosted(): Promise<void> {
+      return blocked('markPosted', 'content_items');
     },
 
     async addDraftFeedback(): Promise<boolean> {

@@ -238,3 +238,37 @@ describe('brand_visual v1.3 canon migration', () => {
     expect(sql).toMatch(/prohibited_block = prohibited_block \|\| E'\\n' \|\| /);
   });
 });
+
+/**
+ * The content ownership gate. Its behaviour is asserted against a real
+ * database by `supabase/tests/content_ownership.sql`; these cases pin the
+ * shape that keeps it safe, so a later edit that drops one goes red here.
+ */
+describe('content lifecycle and ownership migration', () => {
+  const sql = readFileSync(`${MIGRATIONS}/20261205100000_content_lifecycle_ownership.sql`, 'utf8');
+  const fn = sql.slice(sql.indexOf('CREATE OR REPLACE FUNCTION content_items_enforce_owner'));
+
+  it('moves review and approved to draft before narrowing the CHECK', () => {
+    const move = sql.indexOf("WHERE status IN ('review', 'approved')");
+    const check = sql.indexOf("CHECK (status IN ('idea', 'draft', 'scheduled', 'published', 'archived'))");
+    expect(move).toBeGreaterThan(-1);
+    expect(check).toBeGreaterThan(move);
+  });
+
+  it('pins search_path and skips callers with no auth.uid()', () => {
+    expect(fn).toMatch(/SET search_path = public/);
+    expect(fn).toMatch(/IF v_uid IS NULL THEN\s+RETURN NEW;/);
+    expect(fn).not.toMatch(/SECURITY DEFINER/);
+  });
+
+  it('checks every signed-off column and reads ownership from the OLD row', () => {
+    for (const column of ['title', 'body', 'status', 'scheduled_for', 'approved_by', 'approved_at', 'social_account_id']) {
+      expect(fn).toContain(`NEW.${column}`);
+    }
+    expect(fn).toMatch(/WHERE id = OLD\.social_account_id/);
+  });
+
+  it('fires before update on content_items', () => {
+    expect(sql).toMatch(/BEFORE UPDATE ON content_items\s+FOR EACH ROW EXECUTE FUNCTION content_items_enforce_owner\(\)/);
+  });
+});

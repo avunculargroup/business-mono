@@ -210,6 +210,32 @@ describe('getPublishGate', () => {
       socialAccountId: 'acct-1',
       credentialExpiresAt: '2027-01-01T00:00:00Z',
       maxChars: 3000,
+      ownerTeamMemberId: null,
+      ownerName: null,
+    });
+  });
+
+  it('reads the owner through the account, never from a display name', async () => {
+    client.__setResponse('content_items', {
+      data: gateRow({ social_accounts: { team_member_id: 'tm-2', owner: { full_name: 'Sam Lee' } } }),
+      error: null,
+    });
+
+    expect(await content().getPublishGate(ctx, 'c1')).toMatchObject({
+      ownerTeamMemberId: 'tm-2',
+      ownerName: 'Sam Lee',
+    });
+  });
+
+  it('treats an account with no owner (the company account) as shared', async () => {
+    client.__setResponse('content_items', {
+      data: gateRow({ social_accounts: { team_member_id: null, owner: null } }),
+      error: null,
+    });
+
+    expect(await content().getPublishGate(ctx, 'c1')).toMatchObject({
+      ownerTeamMemberId: null,
+      ownerName: null,
     });
   });
 
@@ -273,6 +299,27 @@ describe('getEditGuard', () => {
       status: 'draft',
       isThread: false,
       isPublishLocked: true,
+      ownerTeamMemberId: null,
+      ownerName: null,
+    });
+  });
+
+  it('carries the account owner', async () => {
+    client.__setResponse('content_items', {
+      data: {
+        status: 'draft',
+        is_thread: false,
+        campaign_id: null,
+        social_account_id: 'acc-1',
+        publish_locked_at: null,
+        social_accounts: { team_member_id: 'tm-2', owner: { full_name: 'Sam Lee' } },
+      },
+      error: null,
+    });
+
+    expect(await content().getEditGuard(ctx, 'c1')).toMatchObject({
+      ownerTeamMemberId: 'tm-2',
+      ownerName: 'Sam Lee',
     });
   });
 
@@ -384,7 +431,7 @@ describe('updateBody', () => {
 });
 
 describe('schedule', () => {
-  it('queues the post and clears the previous failure', async () => {
+  it('queues the post, signs it off as the caller and clears the previous failure', async () => {
     client.__setResponse('content_items', { data: null, error: null });
 
     await content().schedule('c1', new Date('2026-09-01T09:00:00Z'));
@@ -392,6 +439,9 @@ describe('schedule', () => {
     expect(client.__buildersFor('content_items')[0].update).toHaveBeenCalledWith({
       status: 'scheduled',
       scheduled_for: '2026-09-01T09:00:00.000Z',
+      // Scheduling is the sign-off, stamped with the bound principal.
+      approved_by: 'director-1',
+      approved_at: expect.any(String),
       // A re-schedule that left publish_error set would keep showing an error
       // for an attempt that is no longer pending.
       publish_error: null,
@@ -406,6 +456,36 @@ describe('schedule', () => {
     await expect(content().schedule('c1', new Date())).rejects.toMatchObject({
       message: 'nope',
     });
+  });
+});
+
+describe('unschedule', () => {
+  it('returns the post to draft and clears the time and the sign-off', async () => {
+    client.__setResponse('content_items', { data: null, error: null });
+
+    await content().unschedule('c1');
+
+    const builder = client.__buildersFor('content_items')[0];
+    // Compliance is left alone: an edit resets it through updateBody.
+    expect(builder.update).toHaveBeenCalledWith({
+      status: 'draft',
+      scheduled_for: null,
+      approved_by: null,
+      approved_at: null,
+    });
+    expect(builder.eq).toHaveBeenCalledWith('id', 'c1');
+  });
+});
+
+describe('markPosted', () => {
+  it('publishes the item, signed off by the caller', async () => {
+    client.__setResponse('content_items', { data: null, error: null });
+
+    await content().markPosted('c1');
+
+    const [update] = client.__buildersFor('content_items')[0].update.mock.calls[0] as [Record<string, string>];
+    expect(update).toMatchObject({ status: 'published', approved_by: 'director-1' });
+    expect(update.approved_at).toBe(update.published_at);
   });
 });
 
@@ -474,6 +554,32 @@ describe('getDetail', () => {
       platform: 'linkedin',
       newsItemId: null,
       siblings: [],
+    });
+  });
+
+  it('carries the owner and who signed it off', async () => {
+    client.__setResponse('content_items', {
+      data: detailRow({
+        news_item_id: null,
+        approved_by: 'tm-2',
+        approved_at: '2026-12-01T00:00:00Z',
+        approver: { full_name: 'Sam Lee' },
+        social_accounts: {
+          display_name: 'Sam (LinkedIn)',
+          platform: 'linkedin',
+          team_member_id: 'tm-2',
+          owner: { full_name: 'Sam Lee' },
+        },
+      }),
+      error: null,
+    });
+
+    expect(await content().getDetail(ctx, 'c1')).toMatchObject({
+      ownerTeamMemberId: 'tm-2',
+      ownerName: 'Sam Lee',
+      approvedBy: 'tm-2',
+      approvedByName: 'Sam Lee',
+      approvedAt: '2026-12-01T00:00:00Z',
     });
   });
 
@@ -846,10 +952,10 @@ describe('createItem and setStatus', () => {
   it('moves an item between columns', async () => {
     client.__setResponse('content_items', { data: null, error: null });
 
-    await content().setStatus('c1', 'review');
+    await content().setStatus('c1', 'archived');
 
     const builder = client.__buildersFor('content_items')[0];
-    expect(builder.update).toHaveBeenCalledWith({ status: 'review' });
+    expect(builder.update).toHaveBeenCalledWith({ status: 'archived' });
     expect(builder.eq).toHaveBeenCalledWith('id', 'c1');
   });
 });

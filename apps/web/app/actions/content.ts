@@ -6,12 +6,16 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { humanizeError } from '@/lib/errors';
 import type { ContentStatus } from '@platform/shared';
+import type { ContentOwnership } from '@platform/data';
+import { canActOn, ownerRefusal } from '@/lib/content/ownership';
 
 const contentSchema = z.object({
   title: z.string().min(1, 'Title is required'),
   type: z.string().min(1),
   body: z.string().optional(),
-  status: z.string().default('idea'),
+  // A new item starts as an idea or a draft. Scheduled and published are
+  // reached only through the gates below, which stamp the sign-off.
+  status: z.enum(['idea', 'draft']).default('idea'),
   scheduled_for: z.string().optional(),
   author_id: z.string().uuid().optional().or(z.literal('')),
 });
@@ -30,7 +34,7 @@ export async function createContent(formData: FormData) {
       title: data.title,
       type: data.type,
       body: data.body || null,
-      status: data.status as ContentStatus,
+      status: data.status,
       scheduledFor: data.scheduled_for || null,
       authorId: data.author_id || null,
     });
@@ -43,11 +47,23 @@ export async function createContent(formData: FormData) {
   return { success: true };
 }
 
-const UNEDITABLE_STATUSES = ['published', 'archived'];
+/** The only states a body can be edited in. Must agree with the editor's EDITABLE_STATUSES. */
+const EDITABLE_STATUSES: readonly ContentStatus[] = ['idea', 'draft'];
+
+/** The owner refusal, or null when the signed-in user may act. */
+function refuseNonOwner(item: ContentOwnership, userId: string): string | null {
+  return canActOn({ ownerId: item.ownerTeamMemberId, userId }) ? null : ownerRefusal(item.ownerName);
+}
+
+function revalidateItem(id: string) {
+  revalidatePath('/content');
+  revalidatePath(`/content/${id}`);
+}
 
 /**
- * Persist a manual edit to a draft's title/body. Blocked once published or
- * while the publish poller holds the row.
+ * Persist a manual edit to a draft's title/body. Only ideas and drafts are
+ * editable: a scheduled post is read-only until it is unscheduled, and only
+ * the owner (or anyone, on a shared post) may edit.
  *
  * The compliance reset that used to live here — an edit to an account- or
  * campaign-linked draft returns it to pending so the recheck listener re-runs
@@ -62,7 +78,12 @@ export async function updateContentBody(id: string, input: { title?: string; bod
   try {
     const guard = await content.getEditGuard(resolveReadContext(), id);
     if (!guard) return { error: 'Content item not found.' };
-    if (UNEDITABLE_STATUSES.includes(guard.status)) {
+    const refusal = refuseNonOwner(guard, auth.user.id);
+    if (refusal) return { error: refusal };
+    if (guard.status === 'scheduled') {
+      return { error: 'Unschedule the post before editing it.' };
+    }
+    if (!EDITABLE_STATUSES.includes(guard.status)) {
       return { error: 'Published content can no longer be edited.' };
     }
     if (guard.isPublishLocked) {
@@ -77,15 +98,16 @@ export async function updateContentBody(id: string, input: { title?: string; bod
     return { error: humanizeError(err) };
   }
 
-  revalidatePath('/content');
-  revalidatePath(`/content/${id}`);
+  revalidateItem(id);
   return { success: true };
 }
 
 /**
- * Schedule an approved LinkedIn post for API publishing (or re-schedule one).
- * The publish poller enforces the same gates again at post time; failing early
- * here gives the human an actionable error instead of a held card.
+ * Schedule a LinkedIn draft for API publishing (or re-schedule one). Scheduling
+ * is the sign-off: the repository stamps approved_by with the caller and
+ * approved_at with now in the same update. The publish poller enforces the
+ * same gates again at post time; failing early here gives the human an
+ * actionable error instead of a held card.
  */
 export async function scheduleContent(id: string, scheduledFor: string) {
   const when = new Date(scheduledFor);
@@ -102,14 +124,13 @@ export async function scheduleContent(id: string, scheduledFor: string) {
     const gate = await content.getPublishGate(resolveReadContext(), id);
     if (!gate) return { error: 'Content item not found.' };
 
+    const refusal = refuseNonOwner(gate, auth.user.id);
+    if (refusal) return { error: refusal };
     if (gate.type !== 'linkedin') {
       return { error: 'Only LinkedIn posts can be scheduled for API publishing.' };
     }
-    if (gate.status !== 'approved' && gate.status !== 'scheduled') {
-      return { error: 'Approve the post before scheduling it.' };
-    }
-    if (!gate.approvedBy) {
-      return { error: 'Posts must be approved by a person before scheduling.' };
+    if (gate.status !== 'draft' && gate.status !== 'scheduled') {
+      return { error: 'Only a draft can be scheduled.' };
     }
     if (gate.complianceStatus !== 'cleared' && gate.complianceStatus !== 'overridden') {
       return { error: 'Compliance review has not cleared this post.' };
@@ -144,8 +165,7 @@ export async function scheduleContent(id: string, scheduledFor: string) {
     return { error: humanizeError(err) };
   }
 
-  revalidatePath('/content');
-  revalidatePath(`/content/${id}`);
+  revalidateItem(id);
   return { success: true };
 }
 
@@ -154,16 +174,100 @@ export async function postContentNow(id: string) {
   return scheduleContent(id, new Date().toISOString());
 }
 
-export async function updateContentStatus(id: string, status: string) {
+/**
+ * Take a scheduled post back to draft so it can be edited. Clears the time and
+ * the sign-off; compliance stays as it is (an edit resets it).
+ */
+export async function unscheduleContent(id: string) {
   const auth = await getAuthedRepositories();
   if (!auth.ok) return { error: auth.error };
+  const { content } = auth.repositories;
 
   try {
-    await auth.repositories.content.setStatus(id, status as ContentStatus);
+    const guard = await content.getEditGuard(resolveReadContext(), id);
+    if (!guard) return { error: 'Content item not found.' };
+    const refusal = refuseNonOwner(guard, auth.user.id);
+    if (refusal) return { error: refusal };
+    if (guard.status !== 'scheduled') return { error: 'This post is not scheduled.' };
+    if (guard.isPublishLocked) {
+      return { error: 'This post is being published right now and cannot be unscheduled.' };
+    }
+
+    await content.unschedule(id);
   } catch (err) {
     return { error: humanizeError(err) };
   }
 
-  revalidatePath('/content');
+  revalidateItem(id);
+  return { success: true };
+}
+
+/**
+ * Record a draft published by hand — an X post, newsletter, email or blog,
+ * none of which the poller publishes. Marking it posted is the sign-off, so
+ * the same Lex gate as scheduling applies.
+ */
+export async function markContentPosted(id: string) {
+  const auth = await getAuthedRepositories();
+  if (!auth.ok) return { error: auth.error };
+  const { content } = auth.repositories;
+
+  try {
+    const gate = await content.getPublishGate(resolveReadContext(), id);
+    if (!gate) return { error: 'Content item not found.' };
+
+    const refusal = refuseNonOwner(gate, auth.user.id);
+    if (refusal) return { error: refusal };
+    if (gate.type === 'linkedin') {
+      return { error: 'LinkedIn posts are published by scheduling them.' };
+    }
+    if (gate.status !== 'draft') {
+      return { error: 'Only a draft can be marked posted.' };
+    }
+    if (gate.complianceStatus !== 'cleared' && gate.complianceStatus !== 'overridden') {
+      return { error: 'Compliance review has not cleared this post.' };
+    }
+
+    await content.markPosted(id);
+  } catch (err) {
+    return { error: humanizeError(err) };
+  }
+
+  revalidateItem(id);
+  return { success: true };
+}
+
+/**
+ * Archive, restore, or start an idea as a draft. Every other move goes
+ * through a gate above: scheduling and marking posted are the sign-off, and
+ * unscheduling clears it.
+ */
+export async function updateContentStatus(id: string, status: string) {
+  if (status !== 'archived' && status !== 'draft') {
+    return { error: 'Schedule or mark the post as posted to move it on.' };
+  }
+
+  const auth = await getAuthedRepositories();
+  if (!auth.ok) return { error: auth.error };
+  const { content } = auth.repositories;
+
+  try {
+    const guard = await content.getEditGuard(resolveReadContext(), id);
+    if (!guard) return { error: 'Content item not found.' };
+    const refusal = refuseNonOwner(guard, auth.user.id);
+    if (refusal) return { error: refusal };
+    if (status === 'archived' && guard.status === 'published') {
+      return { error: 'Published content cannot be archived.' };
+    }
+    if (status === 'draft' && guard.status !== 'archived' && guard.status !== 'idea') {
+      return { error: 'Only an idea or an archived post can be moved to drafts.' };
+    }
+
+    await content.setStatus(id, status);
+  } catch (err) {
+    return { error: humanizeError(err) };
+  }
+
+  revalidateItem(id);
   return { success: true };
 }

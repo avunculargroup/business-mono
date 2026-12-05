@@ -6,6 +6,33 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-05 — Content lifecycle: draft until scheduled, and per-owner edit rights
+
+`20261205100000_content_lifecycle_ownership.sql` does three things.
+
+- **Lifecycle.** Moves every `content_items` row in `review` or `approved` to `draft` (one of each
+  on 5 December, both founder-owned LinkedIn posts with no `approved_by`), keeping any
+  `approved_by`/`approved_at` already set, then narrows `content_items_status_check` to
+  `idea, draft, scheduled, published, archived`. Approval now happens when the owner schedules: the
+  repository's `schedule()` stamps `approved_by` (the bound principal) and `approved_at` in the same
+  update, `unschedule()` clears both, and `markPosted()` stamps them with `published_at` for posts
+  published by hand.
+- **`v_campaign_overview`.** `pending_count` counts `status = 'draft'`. `approved_count` keeps its
+  definition so the column list is unchanged; it is now always zero. `security_invoker` restated.
+- **Ownership trigger.** `content_items_enforce_owner()` (SECURITY INVOKER, `search_path` pinned),
+  BEFORE UPDATE. When `auth.uid()` is set and title, body, status, scheduled_for, approved_by,
+  approved_at or social_account_id changes, it raises `42501` unless the OLD row's account has no
+  owner or is owned by the caller. Agents and the service role (`auth.uid()` null) are unaffected.
+  `thread_segments` is not gated: nothing in the web app updates a segment.
+
+Why: the review/approved stages were unused (590 drafts against one row each), and the web Approve
+button never set `approved_by`, so nothing approved there could be scheduled. Either founder can
+still read everything; only a post's owner can edit or sign it off. The web actions check the same
+rule (`apps/web/lib/content/ownership.ts`); the trigger is the structural gate behind them.
+`supabase/tests/content_ownership.sql` asserts it against a database.
+
+---
+
 ## 2026-12-04 — Lex capability notes drop the AFSL/AR premise
 
 `20261204025627_lex_capability_notes_retire_afsl.sql` updates the `notes` of the `lex` /

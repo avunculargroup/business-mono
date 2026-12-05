@@ -11,7 +11,7 @@ import { PageHeader } from '@/components/app-shell/PageHeader';
 import { updateContentStatus } from '@/app/actions/content';
 import { variantLabel } from '@/lib/content/accountOwner';
 import { ageLabel, dayLabel, isToday } from '@/lib/content/dayLabel';
-import { INBOX_STAGES, inboxHref, stageOf, type InboxStage } from '@/lib/content/inbox';
+import { ALL_ACCOUNTS, INBOX_STAGES, inboxHref, stageOf, type InboxStage } from '@/lib/content/inbox';
 import type { ContentStory } from '@/lib/content/stories';
 import { ContentForm } from './ContentForm';
 import { NewsletterRunStatus } from './NewsletterRunStatus';
@@ -21,9 +21,9 @@ import styles from './ContentInbox.module.css';
 export interface ContentInboxProps {
   stage: InboxStage;
   counts: ContentStatusCounts;
-  /** Every account owner with an item in this stage, for the filter chips. */
+  /** Every other account owner with an item in this stage, for the filter chips. */
   owners: string[];
-  /** The owner filter, or null for all. */
+  /** The owner filter: null for the signed-in founder's own ("Mine"), {@link ALL_ACCOUNTS}, or an owner. */
   account: string | null;
   stories: ContentStory[];
   /** The slug the draft pane shows, or null. */
@@ -134,19 +134,20 @@ export function ContentInbox({
 
       <div className={styles.panes}>
         <section className={styles.list} aria-label={current.label}>
-          {owners.length > 0 && (
-            <nav className={styles.owners} aria-label="Account">
-              {[null, ...owners].map((owner) => (
-                <Link
-                  key={owner ?? 'all'}
-                  href={inboxHref({ stage, account: owner })}
-                  className={styles.owner}
-                  aria-current={owner === account ? 'true' : undefined}
-                >
-                  {owner ?? 'All'}
-                </Link>
-              ))}
-            </nav>
+          {/* Nothing to filter in an empty stage. */}
+          {stageCount(current.statuses) > 0 && (
+          <nav className={styles.owners} aria-label="Account">
+            {[null, ...owners, ALL_ACCOUNTS].map((owner) => (
+              <Link
+                key={owner ?? 'mine'}
+                href={inboxHref({ stage, account: owner })}
+                className={styles.owner}
+                aria-current={owner === account ? 'true' : undefined}
+              >
+                {owner === null ? 'Mine' : owner === ALL_ACCOUNTS ? 'All' : owner}
+              </Link>
+            ))}
+          </nav>
           )}
 
           {visible.length === 0 ? (
@@ -182,7 +183,6 @@ export function ContentInbox({
                                 <StatusChip key={card.id} label={variantLabel(card)} />
                               ))}
                               {story.cards.some((c) => c.status === 'idea') && <StatusChip label="Idea" />}
-                              {story.cards.some((c) => c.status === 'approved') && <StatusChip label="Approved" />}
                             </span>
                           </span>
                           <span className={styles.rowSide}>

@@ -48,8 +48,6 @@ export type ProjectStatus = (typeof ProjectStatus)[keyof typeof ProjectStatus];
 export const ContentStatus = {
   IDEA: 'idea',
   DRAFT: 'draft',
-  REVIEW: 'review',
-  APPROVED: 'approved',
   SCHEDULED: 'scheduled',
   PUBLISHED: 'published',
   ARCHIVED: 'archived',
