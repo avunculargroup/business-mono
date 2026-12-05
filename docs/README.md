@@ -107,6 +107,12 @@ behaviour is documented in the header comment of their own `index.ts`.
 | [`sops-spec.md`](./sops-spec.md) | Standard operating procedures |
 | [`slides-spec`](./slides-spec) | Slide builder MVP spec. No file extension — an 866-line plain-text doc. |
 
+### Web platform
+
+| Doc | Feature |
+|---|---|
+| [`features/web-progressive-loading/README.md`](./features/web-progressive-loading/README.md) | Streaming page loads in `apps/web` — Suspense per block, one auth round trip, and the on-chain sparkline row-cap fix |
+
 ### UI reference (current state, not intent)
 
 Two docs describe what the UI does *today* rather than what it was meant to do. Both are
