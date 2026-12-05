@@ -1,0 +1,16 @@
+/* Matches the card's title + value + scale stack so the row holds its height. */
+.banner {
+  min-height: 88px;
+}
+
+/* Same box as the indicator panels' .panel. */
+.panel {
+  max-width: var(--content-max-width);
+  padding: var(--space-6) var(--space-6) 0;
+}
+
+@media (max-width: 767px) {
+  .panel {
+    padding: var(--space-4) var(--space-4) 0;
+  }
+}

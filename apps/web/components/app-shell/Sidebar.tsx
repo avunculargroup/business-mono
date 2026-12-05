@@ -2,7 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { Suspense, use, useEffect, useState } from 'react';
 import {
   LayoutDashboard,
   Bot,
@@ -38,7 +38,8 @@ import { BtsLogo } from './BtsLogo';
 import styles from './Sidebar.module.css';
 
 interface SidebarProps {
-  pendingCount: number;
+  /** Pending approvals. A promise so the nav paints before the count lands. */
+  pendingCount: Promise<number>;
 }
 
 const workNav = [
@@ -168,6 +169,12 @@ const moreNav: MoreNavSection[] = [
   },
 ];
 
+/** The approvals count, once its promise resolves. Nothing while pending or at zero. */
+function PendingBadge({ count, className }: { count: Promise<number>; className: string }) {
+  const n = use(count);
+  return n > 0 ? <span className={className}>{n}</span> : null;
+}
+
 export function Sidebar({ pendingCount }: SidebarProps) {
   const pathname = usePathname();
   const user = useCurrentUser();
@@ -243,8 +250,10 @@ export function Sidebar({ pendingCount }: SidebarProps) {
                 >
                   <item.icon size={18} strokeWidth={1.5} />
                   <span className={styles.navLabel}>{item.label}</span>
-                  {item.badge && pendingCount > 0 && (
-                    <span className={styles.badge}>{pendingCount}</span>
+                  {item.badge && (
+                    <Suspense fallback={null}>
+                      <PendingBadge count={pendingCount} className={styles.badge} />
+                    </Suspense>
                   )}
                 </Link>
                 {item.children && isActive(item.href) && (
@@ -308,7 +317,9 @@ export function Sidebar({ pendingCount }: SidebarProps) {
         <Link href="/simon" className={`${styles.tab} ${isActive('/simon') ? styles.tabActive : ''}`}>
           <Bot size={20} strokeWidth={1.5} />
           <span>Simon</span>
-          {pendingCount > 0 && <span className={styles.tabBadge}>{pendingCount}</span>}
+          <Suspense fallback={null}>
+            <PendingBadge count={pendingCount} className={styles.tabBadge} />
+          </Suspense>
         </Link>
         <button
           type="button"

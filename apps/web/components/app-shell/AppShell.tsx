@@ -6,7 +6,8 @@ import { PullToRefresh } from './PullToRefresh';
 import styles from './AppShell.module.css';
 
 interface AppShellProps {
-  pendingCount: number;
+  /** Pending approvals. A promise so the shell can paint before it resolves. */
+  pendingCount: Promise<number>;
   children: React.ReactNode;
 }
 
