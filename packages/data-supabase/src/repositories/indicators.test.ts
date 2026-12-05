@@ -59,27 +59,27 @@ const onchainRow = {
 beforeEach(() => {
   client = createFakeSupabase();
   client.__setResponse('v_indicator_latest', { data: [macroRow], error: null });
-  client.__setResponse('v_indicator_series', {
+  client.__setResponse('v_indicator_sparkline', {
     data: [
       {
         indicator_id: 'i1',
         short_label: 'CPI',
-        period_date: '2026-03-31',
-        released_at: '2026-04-30',
-        value: 3.6,
+        period_date: ['2026-03-31'],
+        released_at: ['2026-04-30'],
+        value: [3.6],
       },
     ],
     error: null,
   });
   client.__setResponse('v_onchain_dashboard', { data: [onchainRow], error: null });
-  client.__setResponse('v_onchain_series', {
+  client.__setResponse('v_onchain_sparkline', {
     data: [
       {
         indicator_id: 'i9',
         key: 'hash_rate',
         short_label: 'Hash',
-        observed_at: '2026-07-17',
-        value: 782,
+        observed_at: ['2026-07-17'],
+        value: [782],
       },
     ],
     error: null,
@@ -164,18 +164,99 @@ describe('getDashboard', () => {
     });
   });
 
+  it('flattens each sparkline row into points, oldest first', async () => {
+    client.__setResponse('v_onchain_sparkline', {
+      data: [
+        {
+          indicator_id: 'i9',
+          key: 'hash_rate',
+          short_label: 'Hash',
+          observed_at: ['2026-07-15', '2026-07-16', '2026-07-17'],
+          value: [700, 760, 782],
+        },
+        {
+          indicator_id: 'i10',
+          key: 'block_height',
+          short_label: 'Height',
+          observed_at: ['2026-07-17'],
+          value: [905000],
+        },
+      ],
+      error: null,
+    });
+    client.__setResponse('v_indicator_sparkline', {
+      data: [
+        {
+          indicator_id: 'i1',
+          short_label: 'CPI',
+          period_date: ['2025-12-31', '2026-03-31'],
+          released_at: ['2026-01-28', '2026-04-30'],
+          value: [3.8, 3.6],
+        },
+      ],
+      error: null,
+    });
+
+    const { macroSeries, onchainSeries } = await indicators().getDashboard(ctx);
+
+    expect(onchainSeries.map((p) => [p.key, p.observedAt, p.value])).toEqual([
+      ['hash_rate', '2026-07-15', 700],
+      ['hash_rate', '2026-07-16', 760],
+      ['hash_rate', '2026-07-17', 782],
+      ['block_height', '2026-07-17', 905000],
+    ]);
+    expect(macroSeries).toEqual([
+      { indicatorId: 'i1', shortLabel: 'CPI', periodDate: '2025-12-31', releasedAt: '2026-01-28', value: 3.8 },
+      { indicatorId: 'i1', shortLabel: 'CPI', periodDate: '2026-03-31', releasedAt: '2026-04-30', value: 3.6 },
+    ]);
+  });
+
+  it('yields no points for a key with an empty series', async () => {
+    client.__setResponse('v_onchain_sparkline', {
+      data: [
+        { indicator_id: 'i9', key: 'hash_rate', short_label: 'Hash', observed_at: [], value: [] },
+        { indicator_id: 'i11', key: 'supply', short_label: 'Supply', observed_at: null, value: null },
+      ],
+      error: null,
+    });
+
+    const { onchainSeries } = await indicators().getDashboard(ctx);
+
+    expect(onchainSeries).toEqual([]);
+  });
+
+  it('never reads the flat series views the row cap truncates', async () => {
+    // v_onchain_series runs to ~11k rows; PostgREST returns the first 1,000,
+    // all of them `supply`. Reading it here is what blanked the sparklines.
+    await indicators().getDashboard(ctx);
+
+    expect(client.__buildersFor('v_onchain_series')).toHaveLength(0);
+    expect(client.__buildersFor('v_indicator_series')).toHaveLength(0);
+  });
+
   it('reads the four views in one pass', async () => {
     await indicators().getDashboard(ctx);
 
     for (const view of [
       'v_indicator_latest',
-      'v_indicator_series',
+      'v_indicator_sparkline',
       'v_onchain_dashboard',
-      'v_onchain_series',
+      'v_onchain_sparkline',
     ]) {
       expect(client.__buildersFor(view)).toHaveLength(1);
     }
   });
+
+  it.each(['v_onchain_sparkline', 'v_indicator_sparkline'])(
+    'throws when %s fails',
+    async (view) => {
+      client.__setResponse(view, { data: null, error: { message: 'series down' } });
+
+      await expect(indicators().getDashboard(ctx)).rejects.toMatchObject({
+        message: 'series down',
+      });
+    },
+  );
 
   it('throws when any one of the four fails', async () => {
     // A dashboard missing its on-chain block silently would read as "nothing
@@ -188,9 +269,9 @@ describe('getDashboard', () => {
   it('reads empty views as empty blocks', async () => {
     for (const view of [
       'v_indicator_latest',
-      'v_indicator_series',
+      'v_indicator_sparkline',
       'v_onchain_dashboard',
-      'v_onchain_series',
+      'v_onchain_sparkline',
     ]) {
       client.__setResponse(view, { data: [], error: null });
     }

@@ -9905,6 +9905,17 @@ export type Database = {
           },
         ]
       }
+      v_indicator_sparkline: {
+        Row: {
+          indicator_id: string | null
+          period_date: string[] | null
+          released_at: string[] | null
+          short_label: string | null
+          value: number[] | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       v_licence_audit: {
         Row: {
           file_id: string | null
@@ -10072,6 +10083,17 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      v_onchain_sparkline: {
+        Row: {
+          indicator_id: string | null
+          key: string | null
+          observed_at: string[] | null
+          short_label: string | null
+          value: number[] | null
+        }
+        ComputedFields: never
+        Relationships: []
       }
       v_open_tasks: {
         Row: {
