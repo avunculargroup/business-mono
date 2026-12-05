@@ -11,23 +11,33 @@ import { DEFAULT_TIMEZONE } from '@platform/shared';
 import type { ContentDetail, DraftFeedbackEntry, ThreadSegment } from '@platform/data';
 import type { ContentStatus } from '@platform/shared';
 import { DraftFeedback } from './DraftFeedback';
-import { updateContentStatus, updateContentBody, scheduleContent, postContentNow } from '@/app/actions/content';
+import {
+  updateContentStatus,
+  updateContentBody,
+  scheduleContent,
+  postContentNow,
+  unscheduleContent,
+  markContentPosted,
+} from '@/app/actions/content';
 import { accountOwner, platformLabel } from '@/lib/content/accountOwner';
+import { canActOn, ownerFirstName } from '@/lib/content/ownership';
 import { foldIndex } from '@/lib/content/fold';
 import { formatDate } from '@/lib/utils';
 import styles from './ContentEditor.module.css';
 
+/**
+ * Everything is a draft until it is scheduled, published or archived. The
+ * only plain status move left is starting an idea; scheduling, marking posted
+ * and unscheduling are the sign-off and go through their own actions.
+ */
 const statusFlow: Record<string, { next: ContentStatus; label: string }> = {
   idea: { next: 'draft', label: 'Start draft' },
-  draft: { next: 'review', label: 'Submit for review' },
-  review: { next: 'approved', label: 'Approve' },
-  approved: { next: 'scheduled', label: 'Schedule' },
-  scheduled: { next: 'published', label: 'Mark published' },
 };
 
 const MARKDOWN_PATTERN = /(\*\*|__|^#{1,6}\s|\[.+\]\(.+\))/m;
 
-const EDITABLE_STATUSES = new Set(['idea', 'draft', 'review', 'approved', 'scheduled']);
+/** Must agree with the server guard in `updateContentBody`. A scheduled post is read-only. */
+const EDITABLE_STATUSES = new Set<ContentStatus>(['idea', 'draft']);
 
 const LEX_LABELS: Record<string, string> = {
   pending: 'checking',
@@ -90,6 +100,8 @@ interface ContentEditorProps {
   variants?: EditorVariant[];
   /** Where to go once the draft is archived. Omitted, the editor stays on it. */
   afterArchiveHref?: string;
+  /** The signed-in team member. Only the owner of an owned post gets its controls. */
+  currentUserId?: string | null;
 }
 
 /**
@@ -143,6 +155,7 @@ export function ContentEditor({
   imagePreview = null,
   variants = [],
   afterArchiveHref,
+  currentUserId = null,
 }: ContentEditorProps) {
   const router = useRouter();
   const [body, setBody] = useState(item.body || '');
@@ -158,16 +171,24 @@ export function ContentEditor({
   const copyText = item.isThread ? threadSegments.map((s, i) => `${i + 1}/ ${s.body}`).join('\n\n') : body;
 
   const isLinkedIn = item.type === 'linkedin';
+  // The owner, or anyone on a shared post (no account, or the company's). A
+  // non-owner reads and copies; their controls are hidden, not disabled.
+  const canAct = canActOn({ ownerId: item.ownerTeamMemberId, userId: currentUserId });
+  const ownerFirst = ownerFirstName(item.ownerName);
   const isDirty = !item.isThread && body !== savedBody;
-  const isEditable = !item.isThread && EDITABLE_STATUSES.has(optimisticStatus);
+  const isEditable = canAct && !item.isThread && EDITABLE_STATUSES.has(optimisticStatus);
   const overLimit = maxChars !== null && !item.isThread && body.length > maxChars;
   const hasMarkdown = isLinkedIn && !item.isThread && MARKDOWN_PATTERN.test(body);
   const isArchived = optimisticStatus === 'archived';
-  const canSchedule = isLinkedIn && (optimisticStatus === 'approved' || optimisticStatus === 'scheduled');
+  const isScheduled = optimisticStatus === 'scheduled';
+  const isPublished = optimisticStatus === 'published';
+  // LinkedIn drafts move to scheduled through the schedule panel, which is the
+  // sign-off; the publish poller takes them to published.
+  const canSchedule = canAct && isLinkedIn && (optimisticStatus === 'draft' || isScheduled);
+  // Everything else is published by hand and recorded with Mark posted.
+  const canMarkPosted = canAct && !isLinkedIn && optimisticStatus === 'draft';
 
-  // LinkedIn posts move approved → scheduled → published through the schedule
-  // panel + publish poller, not the generic advance button.
-  const nextStep = canSchedule ? undefined : statusFlow[optimisticStatus];
+  const nextStep = canAct ? statusFlow[optimisticStatus] : undefined;
 
   // ── The LinkedIn fold, measured, never inserted. A hidden mirror with the
   // textarea's exact typography holds the text up to the cut; the marker at its
@@ -218,6 +239,26 @@ export function ContentEditor({
         return updateContentStatus(item.id, nextStep.next);
       },
       () => success(`Moved to ${nextStep.next}`),
+    );
+  };
+
+  const handleMarkPosted = () => {
+    run(
+      async () => {
+        setOptimisticStatus('published');
+        return markContentPosted(item.id);
+      },
+      () => success('Marked posted'),
+    );
+  };
+
+  const handleUnschedule = () => {
+    run(
+      async () => {
+        setOptimisticStatus('draft');
+        return unscheduleContent(item.id);
+      },
+      () => success('Moved back to drafts'),
     );
   };
 
@@ -288,19 +329,28 @@ export function ContentEditor({
     );
   };
 
-  const primary = isArchived
-    ? { label: 'Restore', onClick: handleRestore }
-    : nextStep
-      ? { label: nextStep.label, onClick: handleAdvance }
-      : null;
+  const primary = !canAct
+    ? null
+    : isArchived
+      ? { label: 'Restore', onClick: handleRestore }
+      : canMarkPosted
+        ? { label: 'Mark posted', onClick: handleMarkPosted }
+        : nextStep
+          ? { label: nextStep.label, onClick: handleAdvance }
+          : null;
 
   // One set of actions. CSS places it top right on desktop and as a sticky
   // bar at the foot of the screen on a phone, so nothing is rendered twice.
   const actions = (
     <div className={styles.actions} role="group" aria-label="Draft actions">
-      {!isArchived && (
+      {canAct && !isArchived && !isPublished && (
         <Button variant="secondary" size="sm" onClick={handleArchive} disabled={isPending}>
           Archive
+        </Button>
+      )}
+      {canAct && isScheduled && (
+        <Button variant="secondary" size="sm" onClick={handleUnschedule} disabled={isPending}>
+          Unschedule
         </Button>
       )}
       <Button variant="secondary" size="sm" onClick={handleCopy}>
@@ -356,6 +406,9 @@ export function ContentEditor({
   }
 
   const showSchedule = canSchedule || item.scheduledFor !== null;
+  const signedOff = item.approvedBy
+    ? { name: item.approvedByName ?? 'a director', at: item.approvedAt }
+    : null;
   const scheduleSummary = item.scheduledFor ? formatStamp(item.scheduledFor) : 'Not set';
   const imageSummary = item.image ? (item.image.altText ? 'Ready' : 'No alt text') : 'None';
   const feedbackSummary = priorFeedback.length > 0 ? `${priorFeedback.length} left` : 'None yet';
@@ -372,7 +425,24 @@ export function ContentEditor({
               {draftedBy(item.source)} · <span className={styles.mono}>{formatStamp(item.createdAt)}</span>
               {lex && <> · Lex: {lex}</>}
               {isArchived && <> · Archived</>}
+              {signedOff && (
+                <>
+                  {' '}
+                  · Signed off by {signedOff.name}
+                  {signedOff.at && (
+                    <>
+                      {' '}
+                      · <span className={styles.mono}>{formatStamp(signedOff.at)}</span>
+                    </>
+                  )}
+                </>
+              )}
             </p>
+            {!canAct && (
+              <p className={styles.ownerNote}>
+                {ownerFirst}&rsquo;s post. You can read and copy it; only {ownerFirst} can edit or schedule it.
+              </p>
+            )}
           </div>
         </header>
         {actions}
@@ -487,7 +557,7 @@ export function ContentEditor({
                 {canSchedule ? (
                   <div className={styles.schedulePanel}>
                     <label className={styles.scheduleLabel}>
-                      {optimisticStatus === 'scheduled' ? 'Reschedule to LinkedIn' : 'Schedule to LinkedIn'}
+                      {isScheduled ? 'Reschedule to LinkedIn' : 'Schedule to LinkedIn'}
                       <input
                         type="datetime-local"
                         className={styles.datetimeInput}
@@ -497,7 +567,7 @@ export function ContentEditor({
                     </label>
                     <div className={styles.scheduleActions}>
                       <Button variant="primary" size="sm" onClick={handleSchedule} loading={isPending}>
-                        {optimisticStatus === 'scheduled' ? 'Reschedule' : 'Schedule'}
+                        {isScheduled ? 'Reschedule' : 'Schedule'}
                       </Button>
                       <Button variant="secondary" size="sm" onClick={handlePostNow} loading={isPending}>
                         Post now
@@ -510,7 +580,7 @@ export function ContentEditor({
               </SideSection>
             )}
 
-            {imageSlot && (
+            {canAct && imageSlot && (
               <SideSection
                 id={`image-${item.id}`}
                 title="Image and alt text"
@@ -521,7 +591,7 @@ export function ContentEditor({
               </SideSection>
             )}
 
-            {item.socialAccountId && (
+            {canAct && item.socialAccountId && (
               <SideSection id={`feedback-${item.id}`} title="Feedback for Charlie" summary={feedbackSummary}>
                 <DraftFeedback contentItemId={item.id} priorFeedback={priorFeedback} />
               </SideSection>

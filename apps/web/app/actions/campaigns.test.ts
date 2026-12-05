@@ -206,6 +206,20 @@ describe('markVariantPosted', () => {
       error: 'Paste the live post URL.',
     });
   });
+  it("refuses the other founder's variant: marking it posted is the sign-off", async () => {
+    repositories.content.getEditGuard.mockResolvedValueOnce({
+      status: 'draft',
+      isThread: false,
+      isPublishLocked: false,
+      ownerTeamMemberId: 'tm-other',
+      ownerName: 'Sam Lee',
+    });
+
+    expect(await markVariantPosted('ci-1', 'camp-1', { url: 'https://li.test/posts/1' })).toEqual({
+      error: 'Only Sam can change this post.',
+    });
+    expect(repositories.campaigns.markVariantPosted).not.toHaveBeenCalled();
+  });
 });
 
 describe('editVariantCopy', () => {

@@ -4,8 +4,8 @@ import { resolveReadContext } from '@platform/data-supabase';
 import { PageHeader } from '@/components/app-shell/PageHeader';
 import { ReadyToPostQueue } from '@/components/campaigns/ReadyToPostQueue';
 
-// Phase 1's payoff — approved, scheduled variants ready to copy out and post by
-// hand (v_ready_to_post), with thread segments attached per row. Copy-out,
+// Phase 1's payoff — variants out of Gate 3 with a clear Lex verdict, ready to
+// copy out and post by hand (v_ready_to_post), with thread segments attached per row. Copy-out,
 // copy-by-segment for threads, the attached disclaimer, then mark-as-posted with
 // the live URL.
 

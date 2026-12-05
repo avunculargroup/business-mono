@@ -5,6 +5,7 @@ import { resolveReadContext } from '@platform/data-supabase';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { humanizeError } from '@/lib/errors';
+import { contentOwnerRefusal } from '@/lib/content/ownerGuard';
 
 // Server actions for the Social Campaigns feature.
 //
@@ -209,9 +210,10 @@ const markPostedSchema = z.object({
   url: z.string().trim().url('Paste the live post URL.').max(2000),
 });
 
-/** Mark an approved variant as posted: record the live URL and advance it to
- *  published. Guarded to approved variants so a double-submit can't clobber a
- *  row that already moved on. */
+/** Mark a ready variant as posted: record the live URL and advance it to
+ *  published. That is the sign-off, so only the post's owner (or anyone, on a
+ *  shared account) may do it. Guarded in the write to cleared drafts out of
+ *  their gate, so a double-submit can't clobber a row that already moved on. */
 export async function markVariantPosted(
   contentItemId: string,
   campaignId: string,
@@ -224,6 +226,9 @@ export async function markVariantPosted(
   if (!auth.ok) return { error: auth.error };
 
   try {
+    const refusal = await contentOwnerRefusal(auth.repositories.content, contentItemId, auth.user.id);
+    if (refusal) return { error: refusal };
+
     const applied = await auth.repositories.campaigns.markVariantPosted(
       contentItemId,
       parsed.data.url,

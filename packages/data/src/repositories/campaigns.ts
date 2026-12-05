@@ -80,7 +80,7 @@ export interface CampaignOverview {
   daysRemaining: number | null;
   totalVariants: number;
   publishedCount: number;
-  approvedCount: number;
+  scheduledCount: number;
   pendingCount: number;
   flaggedCount: number;
 }
@@ -282,9 +282,10 @@ export interface CampaignRepository {
   saveCadenceAndLaunch(id: string, cadence: CampaignCadence): Promise<void>;
 
   /**
-   * Record a variant as posted. Returns false when it was no longer approved,
-   * so a double submit cannot clobber a row that has already moved on — the
-   * check is part of the write, not a read before it.
+   * Record a variant as posted by hand: published, with the live URL, signed
+   * off by the bound principal. Returns false unless it was still a cleared
+   * draft out of its gate, so a double submit cannot clobber a row that has
+   * already moved on — the check is part of the write, not a read before it.
    */
   markVariantPosted(contentItemId: string, url: string): Promise<boolean>;
 

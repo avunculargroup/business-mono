@@ -5,7 +5,7 @@
 
 ## Purpose
 
-Transforms ideas and research into polished content drafts. Works the `content_items` pipeline from 'idea' through 'draft' and 'review'. Directors provide creative direction and make all publishing decisions — the agent proposes, they dispose.
+Transforms ideas and research into polished content drafts. Works the `content_items` pipeline from 'idea' to 'draft'; a draft's owner signs it off by scheduling it or marking it posted. Directors provide creative direction and make all publishing decisions — the agent proposes, they dispose.
 
 Initial focus: email communications and newsletter drafts. Social media (LinkedIn, Twitter/X) added in Phase 4.
 
@@ -14,7 +14,7 @@ Initial focus: email communications and newsletter drafts. Social media (LinkedI
 - Archivist creates `content_items` record with status 'idea'
 - Director instructs Simon: "Write a LinkedIn post about EU MiCA regulation"
 - Director provides feedback on draft: "make it shorter" / "add a stat" / "love it, schedule it"
-- Content item moved to 'review' status → notify director
+- Draft ready → notify director (status stays 'draft' until its owner schedules it or marks it posted)
 - Scheduled: weekly content calendar review
 
 ## Capabilities
@@ -25,7 +25,7 @@ Initial focus: email communications and newsletter drafts. Social media (LinkedI
 4. **Research integration**: Query Archivist's knowledge base for data, stats, references. Use graph queries for evidence chains.
 5. **Brand consistency**: Every draft checked against active `tone_of_voice` and `style_guide` in `brand_assets`. Flag deviations.
 6. **Multi-format adaptation** (Phase 4): Blog → LinkedIn summary, newsletter → tweet thread. Each adaptation is a separate `content_items` record.
-7. **Publishing preparation**: On director approval, move to 'approved'/'scheduled', set `scheduled_for` timestamp.
+7. **Publishing preparation**: The draft stays a draft. Its owner signs it off in the web app by scheduling it (LinkedIn) or marking it posted (everything else); Charlie never changes the status.
 
 ## Iteration Loop (Mastra suspend/resume)
 

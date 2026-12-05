@@ -4,7 +4,7 @@ import { resolveReadContext } from '@platform/data-supabase';
 import { ContentInbox } from '@/components/content/ContentInbox';
 import { DraftPane } from '@/components/content/DraftPane';
 import { accountOwner, UNASSIGNED } from '@/lib/content/accountOwner';
-import { inboxHref, parseStage, stageOf } from '@/lib/content/inbox';
+import { ALL_ACCOUNTS, inboxHref, parseStage, stageOf } from '@/lib/content/inbox';
 import { groupIntoStories } from '@/lib/content/stories';
 import styles from './page.module.css';
 
@@ -14,6 +14,9 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 
 /**
  * The content inbox: `/content?stage=draft&account=<owner>&item=<slug>`.
+ *
+ * With no `account` the list is the signed-in founder's own posts ("Mine");
+ * `account=all` shows everyone's, and an owner label shows that owner's.
  *
  * Every piece of state is in the URL and rendered here, so a row is a link and
  * the back button works. The list asks only for the stage being shown.
@@ -32,17 +35,29 @@ export default async function ContentPage({ searchParams }: { searchParams: Sear
   // accepted intermediate state while the app is part-converted.
   const supabase = await createClient();
 
-  const [cards, counts, { data: teamMembers }] = await Promise.all([
+  const [cards, counts, { data: teamMembers }, { data: { user } }] = await Promise.all([
     repositories.content.listCards(ctx, { statuses: stageOf(stage).statuses }),
     repositories.content.countByStatus(ctx),
     supabase.from('team_members').select('id, full_name'),
+    supabase.auth.getUser(),
   ]);
 
+  // "Mine" is by owner id, from the account join; labels are only for the chips.
+  const userId = user?.id ?? null;
+  const isMine = (c: (typeof cards.items)[number]) => userId !== null && c.ownerTeamMemberId === userId;
+  const mineLabels = new Set(cards.items.filter(isMine).map((c) => accountOwner(c.accountName)));
+
   // Owners come from the whole stage, so a filter never hides its own chip.
-  const owners = [...new Set(cards.items.map((c) => accountOwner(c.accountName)))].sort((a, b) =>
-    a === UNASSIGNED ? 1 : b === UNASSIGNED ? -1 : a.localeCompare(b),
-  );
-  const shown = account ? cards.items.filter((c) => accountOwner(c.accountName) === account) : cards.items;
+  // The signed-in founder's own label is the "Mine" chip, not a second one.
+  const owners = [...new Set(cards.items.map((c) => accountOwner(c.accountName)))]
+    .filter((label) => !mineLabels.has(label))
+    .sort((a, b) => (a === UNASSIGNED ? 1 : b === UNASSIGNED ? -1 : a.localeCompare(b)));
+  const shown =
+    account === ALL_ACCOUNTS
+      ? cards.items
+      : account
+        ? cards.items.filter((c) => accountOwner(c.accountName) === account)
+        : cards.items.filter(isMine);
   const stories = groupIntoStories(shown);
 
   // With no item chosen, the first story opens beside the list (desktop only:

@@ -79,4 +79,19 @@ describe('submitDraftFeedback', () => {
     });
     expect(repositories.content.addDraftFeedback).not.toHaveBeenCalled();
   });
+
+  it("refuses feedback on the other founder's post", async () => {
+    repositories.content.getEditGuard.mockResolvedValueOnce({
+      status: 'draft',
+      isThread: false,
+      isPublishLocked: false,
+      ownerTeamMemberId: 'tm-other',
+      ownerName: 'Sam Lee',
+    });
+
+    expect(await submitDraftFeedback({ contentItemId: ITEM_ID, feedback: 'Too long.' })).toEqual({
+      error: 'Only Sam can change this post.',
+    });
+    expect(repositories.content.addDraftFeedback).not.toHaveBeenCalled();
+  });
 });

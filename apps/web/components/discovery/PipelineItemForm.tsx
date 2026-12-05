@@ -5,7 +5,7 @@ import { createPipelineItem, updatePipelineItem, overrideValidation } from '@/ap
 import { useToast } from '@platform/ui/ToastProvider';
 import { X, Plus, CheckCircle, AlertCircle } from 'lucide-react';
 import type { PipelineItemRow, PainPointOption, TeamMember } from './PipelineBoard';
-import { INSIGHT_PIPELINE_STAGE_LABELS } from '@platform/shared';
+import { INSIGHT_PIPELINE_MOVABLE_STAGES, INSIGHT_PIPELINE_STAGE_LABELS } from '@platform/shared';
 import styles from './DiscoveryForm.module.css';
 
 interface PipelineItemFormProps {
@@ -112,13 +112,16 @@ export function PipelineItemForm({
       <div className={styles.row}>
         <label className={styles.field}>
           <span className={styles.label}>Stage</span>
-          <select name="status" defaultValue={defaultValues?.status ?? 'idea'} className={styles.select}>
-            {Object.entries(INSIGHT_PIPELINE_STAGE_LABELS)
-              .filter(([s]) => s !== 'archived')
-              .map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
+          {/* Only idea and draft are set here; a scheduled or posted item shows its stage and keeps it. */}
+          {!defaultValues?.status || (INSIGHT_PIPELINE_MOVABLE_STAGES as readonly string[]).includes(defaultValues.status) ? (
+            <select name="status" defaultValue={defaultValues?.status ?? 'idea'} className={styles.select}>
+              {INSIGHT_PIPELINE_MOVABLE_STAGES.map((value) => (
+                <option key={value} value={value}>{INSIGHT_PIPELINE_STAGE_LABELS[value]}</option>
               ))}
-          </select>
+            </select>
+          ) : (
+            <span className={styles.select}>{INSIGHT_PIPELINE_STAGE_LABELS[defaultValues.status] ?? defaultValues.status}</span>
+          )}
         </label>
         <label className={styles.field}>
           <span className={styles.label}>Score (0–100)</span>
