@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 
 import { Sidebar } from './Sidebar';
 
@@ -27,7 +27,7 @@ const hrefsWithin = (el: HTMLElement) =>
   Array.from(el.querySelectorAll('a[href]')).map((a) => a.getAttribute('href')!);
 
 function renderNav() {
-  render(<Sidebar pendingCount={0} />);
+  render(<Sidebar pendingCount={Promise.resolve(0)} />);
 
   const rail = screen.getByRole('complementary');
   const sheet = screen.getByRole('dialog', { name: 'More navigation' });
@@ -61,5 +61,45 @@ describe('Sidebar', () => {
       'href',
       '/compliance',
     );
+  });
+});
+
+describe('Sidebar pending badge', () => {
+  // The layout hands the count over as an unresolved promise so the nav can
+  // paint before it lands. The badge is the only thing that waits for it.
+  function deferred() {
+    let resolve!: (n: number) => void;
+    const promise = new Promise<number>((r) => (resolve = r));
+    return { promise, resolve };
+  }
+
+  const simonLinks = () => screen.getAllByRole('link', { name: /Simon/ });
+
+  it('renders the nav while the count is pending, without a badge', () => {
+    const { promise } = deferred();
+    render(<Sidebar pendingCount={promise} />);
+
+    expect(screen.getByRole('complementary')).toBeInTheDocument();
+    for (const link of simonLinks()) expect(link).toHaveTextContent(/^Simon$/);
+  });
+
+  it('shows the count on both Simon links once it resolves', async () => {
+    const { promise, resolve } = deferred();
+    render(<Sidebar pendingCount={promise} />);
+
+    await act(async () => resolve(7));
+
+    const links = simonLinks();
+    expect(links).toHaveLength(2);
+    for (const link of links) expect(within(link).getByText('7')).toBeInTheDocument();
+  });
+
+  it('shows no badge at zero', async () => {
+    const { promise, resolve } = deferred();
+    render(<Sidebar pendingCount={promise} />);
+
+    await act(async () => resolve(0));
+
+    for (const link of simonLinks()) expect(link).toHaveTextContent(/^Simon$/);
   });
 });
