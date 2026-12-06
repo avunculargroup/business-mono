@@ -10,7 +10,7 @@ import { charlie } from '../../agents/contentCreator/index.js';
 // (classification + disclaimer) — the persona is the same compliance officer.
 import { lex } from '../../agents/compliance/index.js';
 import { applyThreadStyle, buildCharliePrompt, buildLexPrompt, charCountOf, isThreadVariant, variantCopyText } from './prompts.js';
-import { buildContentItemRow, buildThreadSegmentRows } from './persist.js';
+import { buildContentItemRow, buildThreadSegmentRows, variantGateReleaseUpdate } from './persist.js';
 import { createLogger } from '../../lib/logger.js';
 
 const log = createLogger('variant');
@@ -399,15 +399,10 @@ const gateStep = createStep({
     }
 
     // approve — clear the gate context so the variant leaves the editor queue.
+    // It stays a draft: the owner signs it off by scheduling it.
     const { error } = await db
       .from('content_items')
-      .update({
-        status: 'approved',
-        approved_by: resumeData.approvedBy ?? null,
-        approved_at: new Date().toISOString(),
-        gate_state: null,
-        pending_decision: null,
-      } as never)
+      .update(variantGateReleaseUpdate() as never)
       .eq('id', contentItemId);
     if (error) throw new Error(`Failed to approve variant: ${error.message}`);
     await logVariantActivity(ctx, draft, verdict, contentItemId, runId, 'approved');

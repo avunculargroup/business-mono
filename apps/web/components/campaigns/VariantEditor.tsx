@@ -96,11 +96,13 @@ export function VariantEditor({
     return { ratio, tone };
   }, [preview]);
 
-  if (status === 'approved') {
+  // A variant leaves Gate 3 as a draft; it is signed off when its owner
+  // schedules it or marks it posted.
+  if (status === 'scheduled' || status === 'published') {
     return (
       <div className={styles.resolved} role="status">
         <Check size={18} strokeWidth={1.5} />
-        <span>This variant is approved. Nothing to review.</span>
+        <span>This variant is signed off. Nothing to review.</span>
       </div>
     );
   }

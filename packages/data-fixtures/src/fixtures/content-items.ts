@@ -15,7 +15,7 @@ import { at } from './anchor';
  *
  * `ContentCard` carries `status` but not `complianceStatus`; the verdict lives
  * on `PublishGate`, which is read when someone tries to publish. So the flagged
- * item appears in the list as `review` and reveals *why* it is stuck when the
+ * item appears in the list as a `draft` and reveals *why* it is stuck when the
  * gate is asked. That is the app's real shape rather than a fixture
  * convenience — the list is a board, the gate is the decision — but it does
  * mean the staging table's "Lex flagged" row is only half visible on the list
@@ -46,6 +46,11 @@ type FixtureDetail = Omit<
   | 'platform'
   | 'newsItemId'
   | 'complianceStatus'
+  | 'ownerTeamMemberId'
+  | 'ownerName'
+  | 'approvedBy'
+  | 'approvedByName'
+  | 'approvedAt'
   | 'siblings'
   | 'image'
   | 'imageCandidates'
@@ -55,7 +60,7 @@ type FixtureDetail = Omit<
 interface ContentFixture {
   card: FixtureCard;
   detail: FixtureDetail;
-  gate: Omit<PublishGate, 'status' | 'type' | 'body' | 'isThread'>;
+  gate: Omit<PublishGate, 'status' | 'type' | 'body' | 'isThread' | 'ownerTeamMemberId' | 'ownerName'>;
 }
 
 function fixtures(anchor: Date): ContentFixture[] {
@@ -74,6 +79,8 @@ function fixtures(anchor: Date): ContentFixture[] {
         campaignName: null,
         accountName: null,
         platform: 'linkedin',
+        // Every fixture account is the company's or none, so every item is shared.
+        ownerTeamMemberId: null,
         // Shared with the X variant below: one story, two drafts.
         newsItemId: 'news-custody-incident',
         source: 'charlie',
@@ -125,6 +132,8 @@ function fixtures(anchor: Date): ContentFixture[] {
         campaignName: null,
         accountName: null,
         platform: 'twitter_x',
+        // Every fixture account is the company's or none, so every item is shared.
+        ownerTeamMemberId: null,
         newsItemId: 'news-custody-incident',
         source: 'charlie',
       },
@@ -162,13 +171,14 @@ function fixtures(anchor: Date): ContentFixture[] {
         slug: 'treasury-cash-drag-flagged',
         title: 'Holding cash through a disinflation',
         type: 'linkedin',
-        status: 'review',
+        status: 'draft',
         scheduledFor: null,
         publishError: null,
         createdBy: 'charlie',
         campaignName: null,
         accountName: 'BTS',
         platform: 'linkedin',
+        ownerTeamMemberId: null,
         newsItemId: null,
         source: 'charlie',
       },
@@ -225,6 +235,7 @@ function fixtures(anchor: Date): ContentFixture[] {
         campaignName: null,
         accountName: 'BTS',
         platform: 'linkedin',
+        ownerTeamMemberId: null,
         newsItemId: null,
         source: 'charlie',
       },
@@ -271,6 +282,7 @@ function fixtures(anchor: Date): ContentFixture[] {
         campaignName: null,
         accountName: null,
         platform: null,
+        ownerTeamMemberId: null,
         newsItemId: null,
         source: 'manual',
       },
@@ -324,6 +336,11 @@ export function contentDetails(anchor: Date): ContentDetail[] {
     platform: card.platform,
     newsItemId: card.newsItemId,
     complianceStatus: gate.complianceStatus,
+    ownerTeamMemberId: card.ownerTeamMemberId,
+    ownerName: null,
+    approvedBy: gate.approvedBy,
+    approvedByName: null,
+    approvedAt: null,
     ...detail,
     siblings: card.newsItemId
       ? all
@@ -436,6 +453,8 @@ export function publishGates(anchor: Date): Record<string, PublishGate> {
         type: card.type,
         body: detail.body,
         isThread: detail.isThread,
+        ownerTeamMemberId: card.ownerTeamMemberId,
+        ownerName: null,
         ...gate,
       },
     ]),

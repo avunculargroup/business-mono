@@ -15,6 +15,12 @@ export interface ContentCard {
   campaignName: string | null;
   accountName: string | null;
   platform: string | null;
+  /**
+   * The team member who owns the linked social account, or null when the item
+   * is shared: no account, or a company account with no owner. See
+   * {@link ContentOwnership}.
+   */
+  ownerTeamMemberId: string | null;
   /** The news story the draft was written from. Variants of one story share it. */
   newsItemId: string | null;
   /** Who made it: 'charlie', 'manual', ... */
@@ -64,6 +70,19 @@ export interface ContentSibling {
 }
 
 /**
+ * Who may change an item: the owner of its social account
+ * (`social_accounts.team_member_id`), read through the join and never parsed
+ * from a display name. Both null means the item is shared — it has no account,
+ * or its account has no owner (the company account) — and any team member may
+ * act on it. The database enforces the same rule in a trigger.
+ */
+export interface ContentOwnership {
+  ownerTeamMemberId: string | null;
+  /** The owner's full name, for refusal copy. Null when shared. */
+  ownerName: string | null;
+}
+
+/**
  * Everything the publish gate needs to decide, in one read.
  *
  * The rules and their wording stay in `app/actions/content.ts`: they are
@@ -73,7 +92,7 @@ export interface ContentSibling {
  * `social_credentials` and `platform_specs` so a fixture adapter can answer the
  * same question without reproducing three queries.
  */
-export interface PublishGate {
+export interface PublishGate extends ContentOwnership {
   status: ContentStatus;
   type: string;
   body: string | null;
@@ -87,8 +106,8 @@ export interface PublishGate {
   maxChars: number | null;
 }
 
-/** The three states that block a manual edit. */
-export interface ContentEditGuard {
+/** The states that block a manual edit, and who may make one. */
+export interface ContentEditGuard extends ContentOwnership {
   status: ContentStatus;
   isThread: boolean;
   /** True while the publish poller holds the row. */
@@ -182,7 +201,7 @@ export interface ContentImageRequest {
  * on what the first returned — a thread has segments, a social draft has
  * feedback, a LinkedIn post has a limit.
  */
-export interface ContentDetail {
+export interface ContentDetail extends ContentOwnership {
   id: string;
   slug: string;
   title: string | null;
@@ -208,6 +227,10 @@ export interface ContentDetail {
   source: string | null;
   accountName: string | null;
   platform: string | null;
+  /** The team member who signed it off by scheduling or marking it posted, and when. */
+  approvedBy: string | null;
+  approvedByName: string | null;
+  approvedAt: string | null;
   /** Lex's verdict ('pending', 'cleared', 'flagged') and its reason. */
   complianceStatus: string | null;
   complianceRationale: string | null;
@@ -274,8 +297,28 @@ export interface ContentRepository {
 
   setStatus(id: string, status: ContentStatus): Promise<void>;
 
-  /** Move an approved post into the publish queue. Gates are the caller's. */
+  /**
+   * Move a draft into the publish queue, or move a scheduled post to a new time.
+   *
+   * Scheduling is the sign-off: the same update stamps `approved_by` with the
+   * bound principal and `approved_at` with now. The principal comes from the
+   * bundle, never an argument, so a caller cannot sign off as someone else.
+   * Gates are the caller's.
+   */
   schedule(id: string, when: Date): Promise<void>;
+
+  /**
+   * Take a scheduled post back to draft: clears the time and the sign-off.
+   * Compliance is left as it is — an edit resets it through {@link updateBody}.
+   */
+  unschedule(id: string): Promise<void>;
+
+  /**
+   * Record a post published by hand (X, newsletter, email, blog): status
+   * published, signed off by the bound principal, `published_at` now.
+   * Gates are the caller's.
+   */
+  markPosted(id: string): Promise<void>;
 
   /**
    * Record feedback on a generated social draft.

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  variantGateReleaseUpdate,
   complianceStatusFor,
   resolveDisclaimerSnippetId,
   buildContentItemRow,
@@ -110,5 +111,16 @@ describe('buildThreadSegmentRows', () => {
 
   it('returns no rows for a single post', () => {
     expect(buildThreadSegmentRows('ci-1', singlePost)).toEqual([]);
+  });
+});
+
+describe('variantGateReleaseUpdate', () => {
+  it('releases the gate and leaves the row a draft, unsigned', () => {
+    // The owner signs off by scheduling. Approving at Gate 3 must not write a
+    // status or an approver, or the post would be signed off on their behalf.
+    const update = variantGateReleaseUpdate();
+    expect(update).toEqual({ gate_state: null, pending_decision: null });
+    expect(update).not.toHaveProperty('status');
+    expect(update).not.toHaveProperty('approved_by');
   });
 });

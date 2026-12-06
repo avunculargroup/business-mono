@@ -115,11 +115,15 @@ export function createFakeRepositories(
         status: 'draft' as const,
         isThread: false,
         isPublishLocked: false,
+        ownerTeamMemberId: null as string | null,
+        ownerName: null as string | null,
       })),
       createItem: vi.fn(async () => undefined),
       updateBody: vi.fn(async () => undefined),
       setStatus: vi.fn(async () => undefined),
       schedule: vi.fn(async () => undefined),
+      unschedule: vi.fn(async () => undefined),
+      markPosted: vi.fn(async () => undefined),
       addDraftFeedback: vi.fn(async () => true),
     },
     campaigns: {
@@ -257,6 +261,11 @@ export function fakeContentDetail(overrides: Partial<ContentDetail> = {}): Conte
     source: 'charlie',
     accountName: null,
     platform: null,
+    ownerTeamMemberId: null,
+    ownerName: null,
+    approvedBy: null,
+    approvedByName: null,
+    approvedAt: null,
     complianceStatus: null,
     complianceRationale: null,
     newsItemId: null,
@@ -279,6 +288,7 @@ export function fakeContentCard(overrides: Partial<ContentCard> = {}): ContentCa
     campaignName: null,
     accountName: null,
     platform: null,
+    ownerTeamMemberId: null,
     newsItemId: null,
     source: 'charlie',
     createdAt: '2026-08-19T00:00:00Z',
@@ -434,14 +444,20 @@ export function fakeCampaignGate(overrides: Partial<CampaignGate> = {}): Campaig
   };
 }
 
-/** A gate that passes every rule, so a test only has to break the one it means. */
+/**
+ * A gate that passes every rule, so a test only has to break the one it means.
+ * A shared draft (no owner on the account) not yet signed off: scheduling is
+ * what signs it off.
+ */
 export function fakePublishGate(overrides: Partial<PublishGate> = {}): PublishGate {
   return {
-    status: 'approved',
+    status: 'draft',
     type: 'linkedin',
     body: 'A cleared post.',
     isThread: false,
-    approvedBy: 'tm-1',
+    approvedBy: null,
+    ownerTeamMemberId: null,
+    ownerName: null,
     complianceStatus: 'cleared',
     socialAccountId: 'acc-1',
     credentialExpiresAt: new Date(Date.now() + 86_400_000).toISOString(),
