@@ -196,6 +196,49 @@ export function describeClientContract(adapter: ClientAdapterUnderTest): void {
       ).toEqual(available.map((one) => one.key).sort());
     });
 
+    it('finds an edition by its date, and answers null for a date with none', async () => {
+      const ctx = await adapter.createContext('corporate');
+      const read = testReadContext();
+
+      const latest = await ctx.brief.latest(read);
+      expect(latest, 'no latest brief, so the byDate assertions are vacuous').not.toBeNull();
+
+      const found = await ctx.brief.byDate(read, latest!.publishedAt.slice(0, 10));
+      expect(found?.id).toBe(latest!.id);
+
+      // An absent edition is an ordinary answer, not an error: the page turns
+      // it into a 404, and an adapter that threw would turn it into a 500.
+      expect(await ctx.brief.byDate(read, '1900-01-01')).toBeNull();
+    });
+
+    it('archives every published brief up to asOf, newest first, in pages', async () => {
+      const ctx = await adapter.createContext('corporate');
+      const read = testReadContext();
+
+      const [latest, all] = await Promise.all([
+        ctx.brief.latest(read),
+        ctx.brief.archive(read),
+      ]);
+
+      // Two at least, or the ordering and paging checks below prove nothing.
+      expect(all.items.length).toBeGreaterThan(1);
+      expect(all.total).toBe(all.items.length);
+      expect(all.items[0]?.id).toBe(latest?.id);
+
+      const dates = all.items.map((brief) => brief.publishedAt.slice(0, 10));
+      expect(dates).toEqual([...dates].sort().reverse());
+      const asOf = read.asOf.toISOString().slice(0, 10);
+      for (const date of dates) expect(date <= asOf).toBe(true);
+
+      const first = await ctx.brief.archive(read, { limit: 1 });
+      const second = await ctx.brief.archive(read, { limit: 1, offset: 1 });
+      expect(first.items).toHaveLength(1);
+      expect(first.total).toBe(all.total);
+      expect(first.hasMore).toBe(true);
+      expect(second.items[0]?.id).toBe(all.items[1]?.id);
+      expect(second.items[0]?.id).not.toBe(first.items[0]?.id);
+    });
+
     it('serves the latest value and its change as strings, from a stated basis', async () => {
       const ctx = await adapter.createContext('corporate');
       const read = testReadContext();
@@ -340,6 +383,8 @@ export function describeClientContract(adapter: ClientAdapterUnderTest): void {
       const calls: Array<[string, () => Promise<unknown>]> = [
         ['brief.latest', () => ctx.brief.latest(read)],
         ['brief.recent', () => ctx.brief.recent(read, 7)],
+        ['brief.byDate', () => ctx.brief.byDate(read, '2026-01-01')],
+        ['brief.archive', () => ctx.brief.archive(read)],
         ['signals.list', () => ctx.signals.list(read)],
         ['signals.byEntity', () => ctx.signals.byEntity(read, 'any')],
         ['indicators.available', () => ctx.indicators.available(read)],

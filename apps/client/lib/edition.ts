@@ -61,6 +61,36 @@ export function shortDate(iso: string): string | null {
   return `${p['day']} ${p['month']}`;
 }
 
+/**
+ * The edition's own date, `YYYY-MM-DD` — the report's `as_of`, which is what
+ * `brief.byDate` looks it up by. Taken from the string rather than through
+ * Melbourne time: the live adapter serves the date itself, and shifting it
+ * would send a reader to the day after the edition they clicked.
+ */
+export function editionKey(brief: Pick<Brief, 'publishedAt'>): string {
+  return brief.publishedAt.slice(0, 10);
+}
+
+export function editionPath(brief: Pick<Brief, 'publishedAt'>): string {
+  return `/editions/${editionKey(brief)}`;
+}
+
+/** "December 2026": the heading an archive groups editions under. */
+export function editionMonth(brief: Pick<Brief, 'publishedAt'>): string {
+  const [year, month] = editionKey(brief).split('-');
+  const name = new Intl.DateTimeFormat('en-AU', { month: 'long', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(Number(year), Number(month) - 1, 1)),
+  );
+  return `${name} ${year}`;
+}
+
+/** A path segment that could name an edition. Anything else is a 404, not a query. */
+export function isEditionKey(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }

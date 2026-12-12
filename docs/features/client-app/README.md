@@ -74,6 +74,7 @@ Read in this order.
 | [`library-papers-build-progress.md`](./library-papers-build-progress.md) | **Read before the papers spec.** What the spec's DDL got wrong, the Session 0 decisions, what Session 1 built, and how it was checked on live. |
 | [`edition-navigation-spec.md`](./edition-navigation-spec.md) | The Brief as an edition and three-place navigation (The Brief, Reference, Prepare). Phase 1 is UI only; Phase 2 items listed. |
 | [`indicator-change-spec.md`](./indicator-change-spec.md) | Phase 2 item 7: each indicator's change since its previous observation, absolute and in its own unit, computed by two views and served through `indicators.latest()`. |
+| [`editions-spec.md`](./editions-spec.md) | Phase 2: the editions archive. `brief.byDate()` and `brief.archive()`, `/editions` and `/editions/[date]`, and the edition components shared with the Brief. |
 | [`sessions.md`](./sessions.md) | Three-session build plan with definitions of done. |
 | [`../../../supabase/migrations/`](../../../supabase/migrations/) | The migrations. Execution source of truth, applied on push to `main` — see [`packages/db/MIGRATIONS.md`](../../../packages/db/MIGRATIONS.md). |
 | [`.claude/skills/bts-design/references/naming.md`](../../../.claude/skills/bts-design/references/naming.md) | Naming rules, in the design skill where the `bts-design` skill points at them. |

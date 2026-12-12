@@ -1,6 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import type { Brief } from '@platform/data';
-import { editionDate, editionDay, editionLede, previousBrief, shortDate } from './edition';
+import {
+  editionDate,
+  editionDay,
+  editionKey,
+  editionLede,
+  editionMonth,
+  editionPath,
+  isEditionKey,
+  previousBrief,
+  shortDate,
+} from './edition';
 
 function brief(overrides: Partial<Brief> = {}): Brief {
   return {
@@ -89,5 +99,23 @@ describe('shortDate', () => {
 
   it('returns null for an unreadable date', () => {
     expect(shortDate('soon')).toBeNull();
+  });
+});
+
+describe('edition dates', () => {
+  it('keys an edition by its own date, not shifted into Melbourne time', () => {
+    expect(editionKey({ publishedAt: '2026-12-11' })).toBe('2026-12-11');
+    expect(editionPath({ publishedAt: '2026-12-11T20:00:00Z' })).toBe('/editions/2026-12-11');
+  });
+
+  it('names the month an edition belongs to', () => {
+    expect(editionMonth({ publishedAt: '2026-12-01' })).toBe('December 2026');
+  });
+
+  it('accepts only real calendar dates as an edition key', () => {
+    expect(isEditionKey('2026-12-11')).toBe(true);
+    expect(isEditionKey('2026-02-30')).toBe(false);
+    expect(isEditionKey('2026-12-1')).toBe(false);
+    expect(isEditionKey('latest')).toBe(false);
   });
 });

@@ -24,6 +24,8 @@ import type {
   IndicatorSeries,
   LibrarySection,
   PrepareTemplate,
+  Paginated,
+  QueryOptions,
   ReadContext,
   Signal,
 } from '@platform/data';
@@ -209,8 +211,55 @@ export function createClientBriefRepository(
 
       return (data ?? []).map((row) => toBrief(row as MarketReportRow, catalog));
     },
+
+    async byDate(ctx: ReadContext, date: string): Promise<Brief | null> {
+      await requireDisclosure(adapter);
+
+      // A date out of the URL. Anything that is not a calendar date, or is
+      // after asOf, has no edition, and saying so costs no query.
+      if (!ISO_DATE.test(date) || date > ctx.asOf.toISOString().slice(0, 10)) return null;
+
+      const [{ data }, catalog] = await Promise.all([
+        adapter.client
+          .from('market_reports')
+          .select(BRIEF_COLUMNS)
+          .eq('status', 'published')
+          .eq('as_of', date)
+          .maybeSingle(),
+        catalogue(),
+      ]);
+
+      return data ? toBrief(data as MarketReportRow, catalog) : null;
+    },
+
+    async archive(ctx: ReadContext, opts?: QueryOptions): Promise<Paginated<Brief>> {
+      await requireDisclosure(adapter);
+
+      const offset = opts?.offset ?? 0;
+      // Without a limit, PostgREST's own row cap applies; asking for it
+      // explicitly keeps `hasMore` honest if the archive ever outgrows it.
+      const limit = opts?.limit ?? ARCHIVE_MAX_ROWS;
+
+      const [{ data, count }, catalog] = await Promise.all([
+        adapter.client
+          .from('market_reports')
+          .select(BRIEF_COLUMNS, { count: 'exact' })
+          .eq('status', 'published')
+          .lte('as_of', ctx.asOf.toISOString().slice(0, 10))
+          .order('as_of', { ascending: false })
+          .range(offset, offset + limit - 1),
+        catalogue(),
+      ]);
+
+      const items = (data ?? []).map((row) => toBrief(row as MarketReportRow, catalog));
+      const total = count ?? offset + items.length;
+      return { items, total, hasMore: offset + items.length < total };
+    },
   };
 }
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const ARCHIVE_MAX_ROWS = 1000;
 
 // ============================================================
 // Signals

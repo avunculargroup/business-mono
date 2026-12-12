@@ -24,13 +24,16 @@ export default async function ReferencePage() {
   const ctx = readContext();
   const weekAgo = new Date(new Date(ctx.asOf ?? Date.now()).getTime() - 7 * 86_400_000).toISOString();
 
-  const [indicators, signals, register] = await Promise.all([
+  const [editions, indicators, signals, register] = await Promise.all([
+    // `total` from a one-row page: the count without the archive.
+    countOf(repositories.brief.archive(ctx, { limit: 1 }).then((page) => page.total)),
     countOf(repositories.indicators.available(ctx)),
     countOf(repositories.signals.list(ctx, { since: weekAgo })),
     countOf(repositories.register.list(ctx)),
   ]);
 
   const meta: Record<string, string | null> = {
+    '/editions': editions ? `${editions} ${editions === 1 ? 'edition' : 'editions'}` : null,
     '/indicators': indicators ? `${indicators} series` : null,
     '/signals': signals ? `${signals} this week` : null,
     '/register': register ? `${register} ${register === 1 ? 'record' : 'records'}` : null,
@@ -84,9 +87,10 @@ export default async function ReferencePage() {
 }
 
 /** A count, or null when the read failed. Empty and failed both show nothing. */
-async function countOf(read: Promise<unknown[]>): Promise<number | null> {
+async function countOf(read: Promise<unknown[] | number>): Promise<number | null> {
   try {
-    return (await read).length;
+    const value = await read;
+    return typeof value === 'number' ? value : value.length;
   } catch {
     return null;
   }

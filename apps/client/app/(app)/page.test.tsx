@@ -256,6 +256,21 @@ describe('BriefPage as an edition', () => {
     expect(document.body.textContent).not.toMatch(/next edition/i);
   });
 
+  it('links each recent day to its edition, and the end to the archive', async () => {
+    withBriefs(latest, [latest, prior, older]);
+    render(await BriefPage());
+
+    expect(screen.getByRole('link', { name: /^2026-12-10/ })).toHaveAttribute(
+      'href',
+      '/editions/2026-12-10',
+    );
+    expect(screen.getByRole('link', { name: /^2026-12-08/ })).toHaveAttribute(
+      'href',
+      '/editions/2026-12-08',
+    );
+    expect(screen.getByRole('link', { name: 'All editions' })).toHaveAttribute('href', '/editions');
+  });
+
   it('shows indicators but no edition end when nothing has published', async () => {
     withBriefs(latest, []);
     repositories = withEmptyReads(repositories, {
