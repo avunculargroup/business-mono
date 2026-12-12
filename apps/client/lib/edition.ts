@@ -37,6 +37,30 @@ export function editionDay(iso: string): string | null {
   return p ? `${p['weekday']} ${p['day']} ${p['month']}` : null;
 }
 
+/**
+ * "10 Dec", for what a change is measured from.
+ *
+ * A date-only string ('2026-12-10') is a calendar day, not an instant, so it is
+ * formatted as that day rather than shifted into Melbourne time — where UTC
+ * midnight is still the same day, but a date-only observation has no time to
+ * shift. A full timestamp is shown in Melbourne time, as elsewhere.
+ */
+export function shortDate(iso: string): string | null {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(iso);
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-AU', {
+      day: 'numeric',
+      month: 'short',
+      timeZone: dateOnly ? 'UTC' : TIME_ZONE,
+    })
+      .formatToParts(date)
+      .map((part) => [part.type, part.value]),
+  );
+  return `${p['day']} ${p['month']}`;
+}
+
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }

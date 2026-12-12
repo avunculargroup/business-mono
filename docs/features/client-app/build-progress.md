@@ -1104,6 +1104,32 @@ canvas.
 - **Prepare's tab icon** is `NotebookPen`. `FileText` and `Newspaper` are both a page with lines
   and read as one shape at 22px.
 
+### 2026-12-12 — indicator change since the previous observation
+
+[The indicator change spec](./indicator-change-spec.md), Phase 2 item 7 of the edition spec.
+Each series now shows how far its latest observation moved from the one before it: signed,
+absolute, in the series' own unit (`pp` for a percent series), dated by the earlier
+observation, in the one text colour and with no arrow. It is on the Brief's indicators table
+(its own column on desktop, folded under the figure on phones) and on each `/indicators` card,
+where it replaces the "Previous X on date" line.
+
+- **Data.** Two `security_invoker` views, `v_client_onchain_latest` and
+  `v_client_indicator_latest`, compute `latest - previous` in Postgres. No new policy. HQ's
+  `v_indicator_latest` has the same "change since prior" for macro series but is not reused, so
+  Minute's read surface stays separate from HQ's (see `docs/schema-changes.md`).
+- **Contract.** `ClientIndicatorRepository.latest(ctx)` returns `IndicatorReading[]` with an
+  `IndicatorChange | null`. Named `IndicatorReading` because `IndicatorLatest` was already the
+  HQ dashboard's type. The conformance suite gained two cases and `indicators.latest` joined
+  the stale-disclosure list. Broken deliberately against the fixture adapter twice (a change
+  dated after its observation; no series carrying a change) and the suite went red each time.
+- **Payload.** The Brief and `/indicators` now read `latest()` instead of every series' history,
+  which closes the Phase 1 follow-up about the Brief's indicators payload.
+- `database.ts` carries the two view types by hand until `pnpm db:generate-types` runs after
+  the migration applies.
+
+Still to do: once the migration applies, regenerate types, and check the change figures on the
+Brief and `/indicators` against the HQ dashboard for the same series.
+
 ---
 
 ## Open, and deliberately so

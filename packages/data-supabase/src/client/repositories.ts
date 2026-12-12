@@ -19,6 +19,8 @@ import type {
   CompanyProfile,
   ComplianceDocument,
   DirectoryEntry,
+  IndicatorChange,
+  IndicatorReading,
   IndicatorSeries,
   LibrarySection,
   PrepareTemplate,
@@ -405,10 +407,94 @@ function formatPoint(value: number, decimals: number): string {
   }).format(value);
 }
 
+/**
+ * Formats a change computed by the view. Signed for anything but zero, so the
+ * direction is stated as a fact; the page adds no colour and no arrow.
+ */
+function formatChange(value: number, decimals: number): string {
+  return new Intl.NumberFormat('en-AU', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+    signDisplay: 'exceptZero',
+  }).format(value);
+}
+
+/**
+ * The unit a change is in. A change in a percentage is percentage points: "+0.25
+ * percent" would read as a relative move, which is a different figure.
+ */
+function changeUnit(unit: string | null): string | undefined {
+  if (!unit) return undefined;
+  return unit === 'percent' ? 'pp' : unit;
+}
+
+function toChange(
+  change: number | null,
+  since: string | null,
+  decimals: number,
+  unit: string | null,
+): IndicatorChange | null {
+  if (change === null || since === null) return null;
+  const changeIn = changeUnit(unit);
+  return {
+    value: formatChange(change, decimals),
+    ...(changeIn ? { unit: changeIn } : {}),
+    since,
+    basis: 'derived',
+  };
+}
+
 export function createClientIndicatorRepository(
   adapter: ClientAdapterContext,
 ): ClientIndicatorRepository {
   return {
+    async latest(_ctx: ReadContext): Promise<IndicatorReading[]> {
+      await requireDisclosure(adapter);
+
+      // Two views, one row per series, the change computed in Postgres. The
+      // views carry the same is_active / is_displayed gates as `available()`,
+      // so the two answer the same keys.
+      const [onchain, macro] = await Promise.all([
+        adapter.client.from('v_client_onchain_latest').select('*').order('key'),
+        adapter.client.from('v_client_indicator_latest').select('*').order('short_label'),
+      ]);
+
+      const out: IndicatorReading[] = [];
+
+      for (const row of onchain.data ?? []) {
+        if (!row.key || row.latest_value === null || row.latest_at === null) continue;
+        const digits = row.decimals ?? 2;
+        out.push({
+          key: row.key,
+          label: row.short_label ?? row.name ?? row.key,
+          ...(row.unit ? { unit: row.unit } : {}),
+          sourceName: row.provider ?? 'Unattributed',
+          expectedCadenceDays: cadenceDays(row.poll_frequency),
+          lastObservedAt: row.latest_at,
+          value: formatPoint(row.latest_value, digits),
+          change: toChange(row.change, row.previous_at, digits, row.unit),
+        });
+      }
+
+      for (const row of macro.data ?? []) {
+        if (!row.short_label || row.latest_value === null || row.latest_at === null) continue;
+        const digits = row.decimals ?? 2;
+        out.push({
+          key: macroMetricKey(row.short_label),
+          label: row.short_label,
+          ...(row.unit ? { unit: row.unit } : {}),
+          sourceName: row.provider ?? 'Unattributed',
+          // `period_granularity`, never `poll_frequency`: see series() below.
+          expectedCadenceDays: cadenceDays(row.period_granularity),
+          lastObservedAt: row.latest_at,
+          value: formatPoint(row.latest_value, digits),
+          change: toChange(row.change, row.previous_at, digits, row.unit),
+        });
+      }
+
+      return out;
+    },
+
     async available(_ctx: ReadContext): Promise<Array<{ key: string; label: string }>> {
       await requireDisclosure(adapter);
 

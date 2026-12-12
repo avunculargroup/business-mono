@@ -2505,6 +2505,11 @@ CREATE TABLE indicator_observations (
 --     parallel arrays (period_date[], value[], released_at[]), oldest→newest. The dashboard
 --     reads this rather than v_indicator_series so the response is one row per key and
 --     PostgREST's max_rows cap cannot truncate it (migration 20261205000000).
+--   v_client_indicator_latest — Minute's read: one row per active indicator, its latest
+--     current observation, the current observation before it, and change = latest - previous
+--     (null when only one is held). Keyed by short_label; the adapter derives the macro:
+--     metric key. security_invoker, read through the *_client_read policies
+--     (migration 20261212040000).
 --   v_indicator_latest — one row per active indicator: current value, change-since-prior,
 --     YoY (via a calendar-year period_date join — frequency-agnostic, gap-tolerant),
 --     and a computed cadence (median gap between PERIODS → expected_next_release).
@@ -2620,6 +2625,9 @@ CREATE TABLE onchain_observations (
 --     aggregated into parallel arrays (observed_at[], value[]), oldest→newest. The dashboard
 --     reads this: v_onchain_series runs to ~11k rows and a capped read returned only
 --     `supply`, blanking every sparkline (migration 20261205000000).
+--   v_client_onchain_latest — Minute's read: one row per active, displayed indicator, its
+--     latest current observation, the one before it, and change = latest - previous
+--     (null when only one is held). security_invoker (migration 20261212040000).
 --   v_hash_ribbons — 30d/60d MA of hash_rate, spread_pct, and signal
 --     (capitulation/recovery/neutral). NB: ROWS BETWEEN N PRECEDING counts ROWS not
 --     calendar days — assumes daily-contiguous hash_rate rows (a polling gap shortens

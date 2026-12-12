@@ -7,6 +7,7 @@ import type {
   CompanyIdentity,
   CompanyProfile,
   DirectoryEntry,
+  IndicatorReading,
   IndicatorSeries,
   LibrarySection,
   Signal,
@@ -277,6 +278,29 @@ export function indicatorSeries(anchor: Date): IndicatorSeries[] {
       points: [{ at: onDate(anchor, -20), value: '3.60' }],
     },
   ];
+}
+
+/**
+ * The latest observation of each series in `indicatorSeries`, with its change.
+ *
+ * Authored rather than computed from the points above: the live change comes
+ * from a view, and a fixture that did its own subtraction would be a second
+ * implementation of the derivation with nothing checking the two agree. The
+ * figures match the points by hand. The cash rate holds one observation, so it
+ * carries no change, which is the case the page must render as an absence.
+ */
+export function indicatorLatest(anchor: Date): IndicatorReading[] {
+  return indicatorSeries(anchor).map(({ points, ...series }) => {
+    const last = points.at(-1)!;
+    return {
+      ...series,
+      value: last.value,
+      change:
+        series.key === 'btc_spot_aud'
+          ? { value: '+1,222', unit: 'AUD', since: onDate(anchor, -2), basis: 'derived' }
+          : null,
+    };
+  });
 }
 
 export function registerEntries(anchor: Date): ClientRegisterEntry[] {

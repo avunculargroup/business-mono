@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Brief } from '@platform/data';
-import { editionDate, editionDay, editionLede, previousBrief } from './edition';
+import { editionDate, editionDay, editionLede, previousBrief, shortDate } from './edition';
 
 function brief(overrides: Partial<Brief> = {}): Brief {
   return {
@@ -74,5 +74,20 @@ describe('previousBrief', () => {
   it('returns null when nothing is earlier', () => {
     expect(previousBrief(current, [current])).toBeNull();
     expect(previousBrief(current, [])).toBeNull();
+  });
+});
+
+describe('shortDate', () => {
+  it('formats a calendar day as that day', () => {
+    expect(shortDate('2026-12-10')).toBe('10 Dec');
+  });
+
+  it('formats a timestamp in Melbourne time', () => {
+    // 20:00 UTC on the 10th is the 11th in Melbourne.
+    expect(shortDate('2026-12-10T20:00:00Z')).toBe('11 Dec');
+  });
+
+  it('returns null for an unreadable date', () => {
+    expect(shortDate('soon')).toBeNull();
   });
 });

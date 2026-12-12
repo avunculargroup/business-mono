@@ -34,13 +34,11 @@
   margin-left: var(--space-1);
 }
 
-/* The previous observation, stated as a figure with its date. No delta, no
-   arrow, no colour — a rising number is not good news, and rendering it as
-   good news is an implied view. */
+/* The change since the previous observation, with its date. A signed figure
+   in one colour: no arrow and no green or red — a rising number is not good
+   news, and rendering it as good news is an implied view. */
 .prior {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
   margin-bottom: var(--space-4);
 }
 

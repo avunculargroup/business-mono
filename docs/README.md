@@ -119,6 +119,7 @@ behaviour is documented in the header comment of their own `index.ts`.
 |---|---|
 | [`features/client-app/README.md`](./features/client-app/README.md) | The Minute spec bundle. Its document map lists every spec, the build log and the changelog |
 | [`features/client-app/edition-navigation-spec.md`](./features/client-app/edition-navigation-spec.md) | The Brief as an edition, and three-place navigation (The Brief, Reference, Prepare) |
+| [`features/client-app/indicator-change-spec.md`](./features/client-app/indicator-change-spec.md) | Each indicator's change since its previous observation, computed in a view (edition spec, Phase 2 item 7) |
 
 ### UI reference (current state, not intent)
 
