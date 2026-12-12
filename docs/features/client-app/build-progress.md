@@ -1155,6 +1155,37 @@ so the hand-added view types matched. The check against HQ still needs a subscri
 - **Components.** The masthead, numbered section, finding card and their styles moved to
   `components/edition/`, so a past edition and today's Brief render a finding the same way.
 
+
+### 2026-12-12 — cite a finding into a pack
+
+[The cite-finding spec](./cite-finding-spec.md), Phase 2 item 4 of the edition spec. A sourced
+finding on the Brief or a past edition can be cited into a pack in progress, and lands in the
+template section that declares the new key `accepts_findings: true`.
+
+- **Template format.** `accepts_findings` is parsed in `packages/shared/src/prepare.ts` and
+  carried on `TemplateSection.acceptsFindings`. The validator rejects more than one per
+  template. It is separate from `accepts_citations` because a market finding is not precedent.
+- **No template changes in this release.** No published template carries the key yet, so every
+  finding shows "No pack to cite into" until a template version with it is active.
+- **Store.** IndexedDB version 3 adds a `finding_citations` store. A citation is keyed by pack,
+  brief and finding, so the same finding in two editions counts as two citations. Working copies
+  go to format 3 and still import 1 and 2. A pack refreshes `acceptsFindings` from its template
+  each time it opens. Deleting a pack deletes its cited findings. The store now has tests, run
+  against `fake-indexeddb` (a dev dependency), including the upgrade from a version 2 database.
+- **Export.** The section shows headline, evidence, as-at and source, but not the finding's
+  detail sentence. The appendix gains "Cited from the Brief", with basis, edition date and cited
+  date.
+- **Checks.** Broke the cite action three ways (offering packs without findings sections;
+  ignoring the brief id; offering a finding with no source) and each went red. The second break
+  first passed: the component set the pack list before reading existing citations, so "Cite in
+  a pack" showed briefly for an already-cited finding and the test caught that moment. Both now
+  set together.
+- **Seen, not fixed.** The register's `CiteInAPack` has the same brief flicker. `deletePack`
+  leaves register citations behind. Its cite button is shorter than 44px.
+
+After merge: cut board paper 1.1 in `/compliance` with `accepts_findings: true` on
+`market-context`, put it through Lex review and publish it.
+
 ---
 
 ## Open, and deliberately so

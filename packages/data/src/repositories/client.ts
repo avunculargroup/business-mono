@@ -447,6 +447,11 @@ export interface TemplateSection {
    * assembling it — and this is the join between them.
    */
   acceptsCitations: boolean;
+  /**
+   * Where findings cited from the Brief land. At most one per template. A
+   * finding is a market observation, not precedent, so it has its own section.
+   */
+  acceptsFindings: boolean;
 }
 
 export interface PrepareTemplate {

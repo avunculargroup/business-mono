@@ -34,6 +34,15 @@ export interface ParsedSection {
    * precedent one, and the validator can check there is exactly one.
    */
   acceptsCitations: boolean;
+  /**
+   * Where findings cited from the Brief land.
+   *
+   * Separate from `acceptsCitations` because a finding is not precedent: it is
+   * an observation about the market, and in a board paper it belongs with the
+   * market context rather than with how other entities implemented this. At
+   * most one per template, for the same reason.
+   */
+  acceptsFindings: boolean;
 }
 
 export interface ParsedTemplate {
@@ -188,6 +197,7 @@ export function parseTemplate(body: string): ParsedTemplate {
       facts: asList(fields['facts']),
       optional: asString(fields['optional']).toLowerCase() === 'true',
       acceptsCitations: asString(fields['accepts_citations']).toLowerCase() === 'true',
+      acceptsFindings: asString(fields['accepts_findings']).toLowerCase() === 'true',
       ...(fields['regulatory_reference']
         ? { regulatoryReference: asString(fields['regulatory_reference']) }
         : {}),
@@ -249,6 +259,16 @@ export function validateTemplate(
       where: citationSections.map((section) => section.id).join(', '),
       message:
         'more than one section sets accepts_citations — a fact cited from the register would '
+        + 'have no definite home',
+    });
+  }
+
+  const findingSections = parsed.sections.filter((section) => section.acceptsFindings);
+  if (findingSections.length > 1) {
+    problems.push({
+      where: findingSections.map((section) => section.id).join(', '),
+      message:
+        'more than one section sets accepts_findings — a finding cited from the Brief would '
         + 'have no definite home',
     });
   }

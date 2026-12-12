@@ -5,7 +5,12 @@ import type {
   PrepareTemplate,
   TemplateSection,
 } from '@platform/data';
-import type { StoredCitation, StoredPack, StoredResponse } from './store';
+import type {
+  StoredCitation,
+  StoredFindingCitation,
+  StoredPack,
+  StoredResponse,
+} from './store';
 
 /**
  * Composing a pack into markdown.
@@ -36,6 +41,8 @@ export interface ComposeInput {
   factsFetchedAt: string;
   /** Facts carried over from `/register` by Cite in a pack. */
   citations: StoredCitation[];
+  /** Findings carried over from the Brief. */
+  findingCitations: StoredFindingCitation[];
   now: Date;
 }
 
@@ -161,12 +168,53 @@ function citationBlock(citations: StoredCitation[]): string {
   ].join('\n');
 }
 
+/** A finding's text in a table cell: one line, and no pipe to break the row. */
+function cell(text: string): string {
+  return text.replace(/\s+/g, ' ').replace(/\|/g, '\\|').trim();
+}
+
+function evidenceCell(citation: StoredFindingCitation): string {
+  const rows = citation.finding.evidence.map((row) => `${row.label}: ${row.value}`);
+  return rows.length > 0 ? cell(rows.join('; ')) : 'none stated';
+}
+
+function sourceCell(citation: StoredFindingCitation): string {
+  return cell(citation.finding.provenance.map((source) => source.sourceName).join(', '));
+}
+
+/**
+ * Findings cited from the Brief, in the section that accepts them.
+ *
+ * The headline and the figures, never the detail: the detail is the Brief's
+ * explanatory sentence, and in a board paper under the author's name it would
+ * read as commentary rather than as the measurement.
+ */
+function findingBlock(citations: StoredFindingCitation[]): string {
+  if (citations.length === 0) return '';
+
+  return [
+    '',
+    '**Findings, cited from the Brief.** Observations as published on the date shown,',
+    'each with the figures it rests on.',
+    '',
+    '| Finding | Evidence | As at | Source |',
+    '|---|---|---|---|',
+    ...citations.map(
+      (citation) =>
+        `| ${cell(citation.finding.headline)} | ${evidenceCell(citation)}`
+        + ` | ${citation.finding.asAt} | ${sourceCell(citation)} |`,
+    ),
+    '',
+  ].join('\n');
+}
+
 function sectionBody(
   section: TemplateSection,
   response: StoredResponse | undefined,
   facts: Fact[],
   absent: AbsentFact[],
   citations: StoredCitation[],
+  findingCitations: StoredFindingCitation[],
 ): string {
   const bound = facts.filter((fact) => section.facts.includes(fact.key));
   const boundAbsent = absent.filter((fact) => section.facts.includes(fact.key));
@@ -174,6 +222,7 @@ function sectionBody(
   // The validator guarantees there is at most one, so no citation can appear
   // twice and none can go missing.
   const cited = section.acceptsCitations ? citations : [];
+  const citedFindings = section.acceptsFindings ? findingCitations : [];
 
   const parts = [
     `## ${section.prompt.replace(/\?$/, '')}`,
@@ -181,6 +230,7 @@ function sectionBody(
     ...(section.regulatoryReference ? [`*${section.regulatoryReference}*`, ''] : []),
     factBlock(bound, boundAbsent),
     citationBlock(cited),
+    findingBlock(citedFindings),
   ];
 
   if (response?.skipped) {
@@ -273,6 +323,30 @@ function provenanceAppendix(input: ComposeInput): string {
     );
   }
 
+  if (input.findingCitations.length > 0) {
+    lines.push(
+      '### Cited from the Brief',
+      '',
+      'These findings were selected by the author from the Brief rather than bound by the',
+      'template. Each is stated as published in the edition shown.',
+      '',
+      '| Finding | As at | Source | Basis | Edition | Cited |',
+      '|---|---|---|---|---|---|',
+      ...input.findingCitations.map((citation) => {
+        const sources = citation.finding.provenance.map((source) =>
+          source.sourceUrl ? `${source.sourceName} (${source.sourceUrl})` : source.sourceName,
+        );
+        const bases = [...new Set(citation.finding.provenance.map((source) => source.basis))];
+        return (
+          `| ${cell(citation.finding.headline)} | ${citation.finding.asAt}`
+          + ` | ${cell(sources.join(', '))} | ${bases.join(', ')}`
+          + ` | ${citation.briefDate} | ${isoDate(citation.citedAt)} |`
+        );
+      }),
+      '',
+    );
+  }
+
   if (absent.length > 0) {
     lines.push(
       '### Requested and unavailable',
@@ -292,7 +366,14 @@ export function composePack(input: ComposeInput): string {
   return [
     frontMatter(input),
     ...template.sections.map((section) =>
-      sectionBody(section, responses.get(section.id), facts, absent, input.citations),
+      sectionBody(
+        section,
+        responses.get(section.id),
+        facts,
+        absent,
+        input.citations,
+        input.findingCitations,
+      ),
     ),
     provenanceAppendix(input),
   ].join('\n');

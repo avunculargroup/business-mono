@@ -1,4 +1,4 @@
-import type { Fact } from '@platform/data';
+import type { Fact, Finding } from '@platform/data';
 
 /**
  * The local store. Everything the subscriber writes lives here and nowhere
@@ -15,12 +15,13 @@ import type { Fact } from '@platform/data';
  */
 
 const DB_NAME = 'bts-prepare';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 const PACKS = 'packs';
 const RESPONSES = 'responses';
 const SNAPSHOTS = 'snapshots';
 const CITATIONS = 'citations';
+const FINDING_CITATIONS = 'finding_citations';
 
 export interface StoredPack {
   id: string;
@@ -42,6 +43,12 @@ export interface StoredPack {
    * it; absent reads as false.
    */
   acceptsCitations?: boolean;
+  /**
+   * Whether this pack's template has a section that takes findings cited from
+   * the Brief. Copied at creation, as `acceptsCitations` is, and absent on
+   * older packs until they are next opened.
+   */
+  acceptsFindings?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -66,18 +73,21 @@ export interface StoredFactSnapshot {
 /** A pack and everything belonging to it, for export and import. */
 export interface WorkingCopy {
   /**
-   * 2 on export, 1 or 2 on import.
+   * 3 on export, 1 to 3 on import.
    *
-   * Version 1 predates Cite in a pack and carries no `citations`. It still
-   * imports, because a hand-off that stops working after an upgrade is a
-   * hand-off nobody trusts — the missing field reads as an empty list.
+   * Version 1 predates Cite in a pack and carries no `citations`; version 2
+   * predates findings and carries no `findingCitations`. Both still import,
+   * because a hand-off that stops working after an upgrade is a hand-off
+   * nobody trusts — a missing field reads as an empty list.
    */
-  formatVersion: 1 | 2;
+  formatVersion: 1 | 2 | 3;
   pack: StoredPack;
   responses: StoredResponse[];
   snapshot: StoredFactSnapshot | null;
   /** Added at format version 2. A hand-off without them loses the precedents. */
   citations?: StoredCitation[];
+  /** Added at format version 3. */
+  findingCitations?: StoredFindingCitation[];
   exportedAt: string;
 }
 
@@ -101,6 +111,11 @@ function openDatabase(): Promise<IDBDatabase> {
       // device upgrades without losing the packs already on it.
       if (!db.objectStoreNames.contains(CITATIONS)) {
         const store = db.createObjectStore(CITATIONS, { keyPath: 'id' });
+        store.createIndex('packId', 'packId', { unique: false });
+      }
+      // Added at version 3, for findings cited from the Brief.
+      if (!db.objectStoreNames.contains(FINDING_CITATIONS)) {
+        const store = db.createObjectStore(FINDING_CITATIONS, { keyPath: 'id' });
         store.createIndex('packId', 'packId', { unique: false });
       }
     };
@@ -145,13 +160,17 @@ export async function savePack(pack: StoredPack): Promise<void> {
 }
 
 export async function deletePack(id: string): Promise<void> {
-  const responses = await listResponses(id);
+  const [responses, findingCitations] = await Promise.all([
+    listResponses(id),
+    listFindingCitations(id),
+  ]);
   await Promise.all([
     run(PACKS, 'readwrite', (store) => store.delete(id)),
     run(SNAPSHOTS, 'readwrite', (store) => store.delete(id)),
     ...responses.map((response) =>
       run(RESPONSES, 'readwrite', (store) => store.delete(response.id)),
     ),
+    ...findingCitations.map((citation) => removeFindingCitation(citation.id)),
   ]);
 }
 
@@ -185,21 +204,23 @@ export async function saveSnapshot(snapshot: StoredFactSnapshot): Promise<void> 
  * better than the alternative of putting their prose on a server.
  */
 export async function exportWorkingCopy(packId: string): Promise<WorkingCopy> {
-  const [pack, responses, snapshot, citations] = await Promise.all([
+  const [pack, responses, snapshot, citations, findingCitations] = await Promise.all([
     getPack(packId),
     listResponses(packId),
     getSnapshot(packId),
     listCitations(packId),
+    listFindingCitations(packId),
   ]);
 
   if (!pack) throw new Error(`No pack ${packId} on this device`);
 
   return {
-    formatVersion: 2,
+    formatVersion: 3,
     pack,
     responses,
     snapshot: snapshot ?? null,
     citations,
+    findingCitations,
     exportedAt: new Date().toISOString(),
   };
 }
@@ -212,7 +233,7 @@ export async function exportWorkingCopy(packId: string): Promise<WorkingCopy> {
  * two packs side by side is a problem the subscriber can see and solve.
  */
 export async function importWorkingCopy(copy: WorkingCopy, newId: string): Promise<string> {
-  if (copy.formatVersion !== 1 && copy.formatVersion !== 2) {
+  if (![1, 2, 3].includes(copy.formatVersion)) {
     throw new Error('This working copy was written by a different version of Minute');
   }
 
@@ -235,6 +256,16 @@ export async function importWorkingCopy(copy: WorkingCopy, newId: string): Promi
       saveCitation({
         ...citation,
         id: citationKey(newId, citation.fact.key),
+        packId: newId,
+      }),
+    ),
+  );
+
+  await Promise.all(
+    (copy.findingCitations ?? []).map((citation) =>
+      saveFindingCitation({
+        ...citation,
+        id: findingCitationKey(newId, citation.briefId, citation.finding.id),
         packId: newId,
       }),
     ),
@@ -300,4 +331,47 @@ export async function saveCitation(citation: StoredCitation): Promise<void> {
 
 export async function removeCitation(id: string): Promise<void> {
   await run(CITATIONS, 'readwrite', (store) => store.delete(id));
+}
+
+// ============================================================
+// Finding citations — Cite a finding into a pack
+// ============================================================
+
+/**
+ * A finding carried over from the Brief into a pack.
+ *
+ * Kept apart from register citations because it is a different kind of
+ * evidence: a market observation, not how another entity implemented
+ * something. It lands in the section that declares `accepts_findings`,
+ * resolved when the pack renders, for the same reason a register citation
+ * records no section. Spec: `docs/features/client-app/cite-finding-spec.md`.
+ */
+export interface StoredFindingCitation {
+  /** `${packId}:${briefId}:${findingId}` — one citation per finding per pack. */
+  id: string;
+  packId: string;
+  briefId: string;
+  /** `YYYY-MM-DD`, the edition the finding was published in. */
+  briefDate: string;
+  /** Whole, as served: evidence and provenance travel with it. */
+  finding: Finding;
+  citedAt: string;
+}
+
+export function findingCitationKey(packId: string, briefId: string, findingId: string): string {
+  return `${packId}:${briefId}:${findingId}`;
+}
+
+export function listFindingCitations(packId: string): Promise<StoredFindingCitation[]> {
+  return run<StoredFindingCitation[]>(FINDING_CITATIONS, 'readonly', (store) =>
+    store.index('packId').getAll(packId),
+  );
+}
+
+export async function saveFindingCitation(citation: StoredFindingCitation): Promise<void> {
+  await run(FINDING_CITATIONS, 'readwrite', (store) => store.put(citation));
+}
+
+export async function removeFindingCitation(id: string): Promise<void> {
+  await run(FINDING_CITATIONS, 'readwrite', (store) => store.delete(id));
 }

@@ -81,6 +81,17 @@ describe('parseTemplate', () => {
     expect(parsed.sections[1]!.facts).toEqual(['btc_spot_aud', 'btc_realised_vol_90d']);
   });
 
+  it('reads accepts_findings, and defaults it to false', () => {
+    const withKey = VALID.replace(
+      'facts: [btc_spot_aud, btc_realised_vol_90d]\n::',
+      'facts: [btc_spot_aud, btc_realised_vol_90d]\naccepts_findings: true\n::',
+    );
+    const sections = parseTemplate(withKey).sections;
+
+    expect(sections.find((s) => s.id === 'market-context')!.acceptsFindings).toBe(true);
+    expect(sections.find((s) => s.id === 'purpose')!.acceptsFindings).toBe(false);
+  });
+
   it('defaults optional to false', () => {
     expect(parseTemplate(VALID).sections[0]!.optional).toBe(false);
   });
@@ -151,6 +162,22 @@ describe('validateTemplate', () => {
     expect(check(parseTemplate(body), body)).toContainEqual(
       expect.stringContaining('prohibited conclusion'),
     );
+  });
+
+  it('rejects more than one section accepting findings', () => {
+    const body = VALID.replace(/facts: (\[.*\])\n::/g, 'facts: $1\naccepts_findings: true\n::');
+    const problems = validateTemplate(parseTemplate(body), body, KNOWN);
+
+    expect(problems.some((p) => p.message.includes('accepts_findings'))).toBe(true);
+  });
+
+  it('accepts one section accepting findings', () => {
+    const body = VALID.replace(
+      'facts: [btc_spot_aud, btc_realised_vol_90d]\n::',
+      'facts: [btc_spot_aud, btc_realised_vol_90d]\naccepts_findings: true\n::',
+    );
+
+    expect(validateTemplate(parseTemplate(body), body, KNOWN)).toEqual([]);
   });
 
   it('catches a prohibited phrase whatever its case', () => {

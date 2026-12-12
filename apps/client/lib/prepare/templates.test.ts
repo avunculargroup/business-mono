@@ -108,6 +108,15 @@ describe('seeded prepare templates', () => {
   );
 
   it.each(templates.map((t) => [t.file, t.body] as const))(
+    '%s declares at most one section for cited findings',
+    (_file, body) => {
+      const sections = parseTemplate(body).sections.filter((s) => s.acceptsFindings);
+
+      expect(sections.length).toBeLessThanOrEqual(1);
+    },
+  );
+
+  it.each(templates.map((t) => [t.file, t.body] as const))(
     '%s asks nothing about how a precedent performed',
     (_file, body) => {
       // Implementation facts, not outcome facts — the rule the register is

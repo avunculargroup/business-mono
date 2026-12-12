@@ -121,6 +121,7 @@ behaviour is documented in the header comment of their own `index.ts`.
 | [`features/client-app/edition-navigation-spec.md`](./features/client-app/edition-navigation-spec.md) | The Brief as an edition, and three-place navigation (The Brief, Reference, Prepare) |
 | [`features/client-app/indicator-change-spec.md`](./features/client-app/indicator-change-spec.md) | Each indicator's change since its previous observation, computed in a view (edition spec, Phase 2 item 7) |
 | [`features/client-app/editions-spec.md`](./features/client-app/editions-spec.md) | The editions archive: every past Brief by date, and one edition as published (edition spec, Phase 2) |
+| [`features/client-app/cite-finding-spec.md`](./features/client-app/cite-finding-spec.md) | Cite a finding from the Brief into a pack, through a new `accepts_findings` template key (edition spec, Phase 2 item 4) |
 
 ### UI reference (current state, not intent)
 

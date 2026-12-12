@@ -6,7 +6,14 @@ import { EmptyDay } from '@/components/EmptyDay';
 import { EditionSection, FindingList, Masthead, Stated } from '@/components/edition/Edition';
 import { Freshness } from '@/components/Freshness';
 import { Markdown } from '@/components/Markdown';
-import { editionDate, editionDay, editionLede, editionPath, previousBrief } from '@/lib/edition';
+import {
+  editionDate,
+  editionDay,
+  editionKey,
+  editionLede,
+  editionPath,
+  previousBrief,
+} from '@/lib/edition';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
 import styles from './brief.module.css';
 
@@ -117,7 +124,11 @@ export default async function BriefPage() {
 
           {brief.findings.length > 0 ? (
             <EditionSection id="findings" number={number('findings')} label="Findings" margin={RAIL.findings}>
-              <FindingList findings={brief.findings} />
+              <FindingList
+                findings={brief.findings}
+                briefId={brief.id}
+                briefDate={editionKey(brief)}
+              />
             </EditionSection>
           ) : null}
         </>

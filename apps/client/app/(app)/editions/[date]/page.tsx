@@ -63,7 +63,7 @@ export default async function EditionPage({
               label="Findings"
               margin="A finding appears only after it clears a materiality floor."
             >
-              <FindingList findings={brief.findings} />
+              <FindingList findings={brief.findings} briefId={brief.id} briefDate={date} />
             </EditionSection>
           ) : null}
         </>
