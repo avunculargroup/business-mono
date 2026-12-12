@@ -188,7 +188,8 @@ The founders work on desktop, but every page and dialog must still be usable on 
 - **Hover is never the only way in.** Touch has no hover, so an action revealed only on hover doesn't exist on a phone.
 - **Dialog footers hold two buttons.** A third (Reset, Clear) goes in the body. Three rarely fit at 320px.
 - **Drag surfaces** use pointer events with `touch-action: none` on the surface, plus a keyboard equivalent.
-- **Check it before calling it done:** render at 375px and 320px and look for overflow and undersized targets.
+- **Tables and `white-space: nowrap` are where horizontal scroll comes from.** A table with automatic layout is as wide as its widest unbreakable cell, and a `nowrap` cell (a figure plus its unit, a freshness label like "3 weeks ago, expected every 1 days") will push the page past 320px. Below the breakpoint, give data tables `table-layout: fixed` with widths on the header row, and let text cells wrap. Keep the figure itself on one line, because "168,342.1 / 2" reads as two numbers, and let only the unit drop below it. Wrapping the table in an `overflow-x: auto` box hides the problem and is not the fix.
+- **Check it before calling it done:** render at 375px and 320px and look for overflow (`document.documentElement.scrollWidth` should equal the viewport width) and undersized targets. Check with realistic data: long labels, large formatted figures, and stale items whose labels run longest. Short, fresh fixture data has passed this check while production overflowed, more than once.
 
 ---
 
