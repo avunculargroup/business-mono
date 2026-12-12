@@ -2,14 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, FileText, Newspaper, UserRound, type LucideIcon } from 'lucide-react';
+import { BookOpen, Newspaper, NotebookPen, UserRound, type LucideIcon } from 'lucide-react';
 import { PRIMARY, primaryFor, type PrimaryKey } from '@/lib/navigation';
 import styles from './TabBar.module.css';
 
 const ICONS: Record<PrimaryKey, LucideIcon> = {
   brief: Newspaper,
   reference: BookOpen,
-  prepare: FileText,
+  prepare: NotebookPen,
   account: UserRound,
 };
 
@@ -19,8 +19,14 @@ const ICONS: Record<PrimaryKey, LucideIcon> = {
  * Four tabs and no scrolling: a bottom bar works with three to five
  * destinations, and the old nav's sideways scroll is what this replaces. The
  * label is always visible and is the accessible name; the icon is decoration.
- * No accent, no gold and no badge counts — a count on a tab is a prompt to
- * open it, and nothing here is urgent.
+ * The current tab carries a short gold line at its top edge: gold as a line
+ * marks a place, gold as a dot means freshness, and the two never swap (see
+ * `Freshness`). No badge counts: a count on a tab is a prompt to open it, and
+ * nothing here is urgent.
+ *
+ * Prepare is a notebook and pen rather than a page with lines, because The
+ * Brief's newspaper is already a page with lines and the two read as one shape
+ * at 22px.
  *
  * Hidden above 900px, where `Nav` carries the same places.
  */

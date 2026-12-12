@@ -28,6 +28,11 @@ export function Nav() {
   return (
     <div className={styles.bar}>
       <Link href="/" className={styles.home} aria-label="Minute, by Bitcoin Treasury Solutions">
+        {/* The BTS mark carries the parent brand at phone width, where the
+            lockup's endorsement line is hidden. Decorative: the link is named.
+            Plain <img> as in apps/web, because next/image does not optimise SVG. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/bts-logo.svg" alt="" width={28} height={28} className={styles.mark} />
         <Lockup variant="horizontal" />
       </Link>
 

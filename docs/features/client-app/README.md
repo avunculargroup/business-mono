@@ -180,7 +180,7 @@ These are not restated in every document. They apply everywhere.
 - **Compliance as schema, not UI copy.**
 - **Quiet-day path is mandatory.** If nothing cleared the floor, say so.
 - **Publish wall.** Only published content is readable by anything downstream.
-- **Neutral delta colour.** No green-up, no red-down, on any metric. Gold is freshness only.
+- **Neutral delta colour.** No green-up, no red-down, on any metric. Gold as a dot is freshness only; gold as a line marks the current place and the masthead, and never touches a figure.
 - **Absence is a fact.** State what is missing rather than leaving a gap.
 - **Ticker is never a key.**
 - **Computed over stored.** Derived metrics live in views.

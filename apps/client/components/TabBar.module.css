@@ -27,6 +27,7 @@
   }
 
   .tab {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -42,5 +43,17 @@
   .current {
     color: var(--color-text-primary);
     font-weight: 600;
+  }
+
+  /* Gold as a line marks the current place. Never a dot: a dot is freshness. */
+  .current::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 28%;
+    right: 28%;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    background: var(--color-accent-base);
   }
 }
