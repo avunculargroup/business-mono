@@ -9571,6 +9571,23 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      v_client_indicator_latest: {
+        Row: {
+          change: number | null
+          decimals: number | null
+          latest_at: string | null
+          latest_value: number | null
+          name: string | null
+          period_granularity: string | null
+          previous_at: string | null
+          previous_value: number | null
+          provider: string | null
+          short_label: string | null
+          unit: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       v_client_library_reviews: {
         Row: {
           client_type: string | null
@@ -9583,6 +9600,24 @@ export type Database = {
           slug: string | null
           status: string | null
           title: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      v_client_onchain_latest: {
+        Row: {
+          change: number | null
+          decimals: number | null
+          key: string | null
+          latest_at: string | null
+          latest_value: number | null
+          name: string | null
+          poll_frequency: string | null
+          previous_at: string | null
+          previous_value: number | null
+          provider: string | null
+          short_label: string | null
+          unit: string | null
         }
         ComputedFields: never
         Relationships: []

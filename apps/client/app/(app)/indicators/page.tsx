@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import type { IndicatorSeries } from '@platform/data';
+import type { IndicatorReading } from '@platform/data';
+import { ChangeFigure } from '@/components/ChangeFigure';
 import { EmptyDay } from '@/components/EmptyDay';
 import { Freshness } from '@/components/Freshness';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
@@ -15,20 +16,19 @@ export const metadata: Metadata = { title: 'Indicators' };
  * states its source and its cadence, values are monospaced, and the only gold
  * on the page is the freshness dot.
  *
- * The previous observation is shown as a figure with its own date rather than
- * as a delta. A delta invites an arrow, an arrow invites a colour, and a
- * coloured arrow next to a price is an editorial position — which is the thing
- * the whole app is built not to take.
+ * Each figure carries its change since the previous observation, which this
+ * page once declined to show: a delta invites an arrow, an arrow invites a
+ * colour, and a coloured arrow next to a price is an editorial position. The
+ * chain is cut at the first link instead. The change is a signed figure in the
+ * one text colour, with no arrow, computed by a view with a `derived` basis and
+ * dated by the observation it is measured from. See
+ * `docs/features/client-app/indicator-change-spec.md`.
  */
 export default async function IndicatorsPage() {
   const repositories = await requireClientRepositories();
   const ctx = readContext();
 
-  const available = await repositories.indicators.available(ctx);
-  const series = await repositories.indicators.series(
-    ctx,
-    available.map((one) => one.key),
-  );
+  const series = await repositories.indicators.latest(ctx);
 
   return (
     <>
@@ -59,31 +59,18 @@ export default async function IndicatorsPage() {
   );
 }
 
-function SeriesCard({ series }: { series: IndicatorSeries }) {
-  const latest = series.points.at(-1);
-  const prior = series.points.at(-2);
-
+function SeriesCard({ series }: { series: IndicatorReading }) {
   return (
     <article className={styles.series}>
       <h2 className={styles.label}>{series.label}</h2>
 
-      {latest ? (
-        <>
-          <p className={styles.value}>
-            {latest.value}
-            {series.unit ? <span className={styles.unit}>{series.unit}</span> : null}
-          </p>
-          {prior ? (
-            <p className={styles.prior}>
-              Previous {prior.value} on {prior.at}
-            </p>
-          ) : (
-            <p className={styles.prior}>No previous observation held</p>
-          )}
-        </>
-      ) : (
-        <p className={styles.prior}>No observation held</p>
-      )}
+      <p className={styles.value}>
+        {series.value}
+        {series.unit ? <span className={styles.unit}>{series.unit}</span> : null}
+      </p>
+      <p className={styles.prior}>
+        <ChangeFigure change={series.change} absent="No previous observation held" />
+      </p>
 
       <div className={styles.meta}>
         <Freshness

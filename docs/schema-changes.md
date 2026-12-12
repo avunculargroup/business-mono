@@ -6,6 +6,27 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-12 — Minute's latest-reading views
+
+`20261212040000_client_indicator_latest_views.sql` adds `v_client_onchain_latest` and
+`v_client_indicator_latest`, both `security_invoker`. Each returns one row per indicator that
+Minute serves (on-chain: active and displayed; macro: active) with its latest current
+observation, the current observation immediately before it, and `change = latest - previous`,
+null when only one observation is held.
+
+Why: Minute now shows each series' change since its previous observation, and the browser does
+no arithmetic on a served figure, so the difference is computed here. The views also let the
+Brief and `/indicators` read one row per series instead of each series' history. No new policy:
+subscribers read them through the `*_client_read` policies on the four underlying tables.
+
+HQ's `v_indicator_latest` already carries a `change_since_prior` for macro series, with the same
+meaning of "prior". Minute does not read it: that view also computes YoY and cadence, which
+Minute does not serve, and keeping Minute's read surface separate lets HQ change its view
+without changing what a subscriber can reach. Spec:
+[`features/client-app/indicator-change-spec.md`](./features/client-app/indicator-change-spec.md).
+
+---
+
 ## 2026-12-05 — Dashboard sparkline views
 
 `20261205000000_dashboard_sparkline_views.sql` adds `v_onchain_sparkline` and

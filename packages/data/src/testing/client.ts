@@ -196,6 +196,54 @@ export function describeClientContract(adapter: ClientAdapterUnderTest): void {
       ).toEqual(available.map((one) => one.key).sort());
     });
 
+    it('serves the latest value and its change as strings, from a stated basis', async () => {
+      const ctx = await adapter.createContext('corporate');
+      const read = testReadContext();
+
+      const latest = await ctx.indicators.latest(read);
+
+      // Non-empty, and at least one change present, or the loop below proves
+      // nothing about the change at all.
+      expect(latest.length).toBeGreaterThan(0);
+      expect(
+        latest.some((one) => one.change !== null),
+        'no series carried a change, so the change assertions are vacuous',
+      ).toBe(true);
+
+      for (const one of latest) {
+        expect(typeof one.value).toBe('string');
+        if (one.change === null) continue;
+        expect(
+          typeof one.change.value,
+          `${one.key}'s change arrived as ${typeof one.change.value}. The browser does `
+            + 'no arithmetic on a served figure, and that includes the difference.',
+        ).toBe('string');
+        expect(one.change.basis).toBe('derived');
+        expect(
+          one.change.since < one.lastObservedAt,
+          `${one.key}'s change is measured from ${one.change.since}, which is not before `
+            + `its latest observation at ${one.lastObservedAt}`,
+        ).toBe(true);
+      }
+    });
+
+    it('answers latest() for exactly the keys `available()` advertised', async () => {
+      const ctx = await adapter.createContext('corporate');
+      const read = testReadContext();
+
+      const [available, latest] = await Promise.all([
+        ctx.indicators.available(read),
+        ctx.indicators.latest(read),
+      ]);
+
+      // Same claim as for series(): a catalogue must not advertise what it
+      // cannot serve, and a series missing here vanishes from the Brief in a
+      // way that looks like a quiet market.
+      expect(latest.map((one) => one.key).sort()).toEqual(
+        available.map((one) => one.key).sort(),
+      );
+    });
+
     // --------------------------------------------------------
     // 3 — an uncleared key comes back absent, not dropped
     // --------------------------------------------------------
@@ -296,6 +344,7 @@ export function describeClientContract(adapter: ClientAdapterUnderTest): void {
         ['signals.byEntity', () => ctx.signals.byEntity(read, 'any')],
         ['indicators.available', () => ctx.indicators.available(read)],
         ['indicators.series', () => ctx.indicators.series(read, [])],
+        ['indicators.latest', () => ctx.indicators.latest(read)],
         ['register.list', () => ctx.register.list(read)],
         ['register.bySlug', () => ctx.register.bySlug(read, 'any')],
         ['directory.list', () => ctx.directory.list(read)],

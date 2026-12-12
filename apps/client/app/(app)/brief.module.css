@@ -373,6 +373,11 @@
   color: var(--color-text-secondary);
 }
 
+/* Desktop shows the change in its own column; the inline copy is for phones. */
+.changeInline {
+  display: none;
+}
+
 /* Phone: the table may never be wider than its column. With automatic layout
    the unbreakable cells (a figure plus its unit, and a stale freshness line
    such as "2 weeks ago, expected every 1 days") set a minimum width wider than
@@ -393,6 +398,17 @@
 
   .colAsAt {
     width: 30%;
+  }
+
+  /* The Change column folds under the figure. */
+  .table .colChange {
+    display: none;
+  }
+
+  .changeInline {
+    display: block;
+    margin-top: 2px;
+    font-size: var(--text-xs);
   }
 
   .table th,

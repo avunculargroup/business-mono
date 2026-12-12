@@ -239,9 +239,49 @@ export interface IndicatorSeries {
   points: IndicatorPoint[];
 }
 
+/**
+ * How far a series' latest observation moved from the one before it.
+ *
+ * Computed by a view, formatted once by the adapter, served as a string — the
+ * same rule as every other figure here. Absolute and in the series' own unit,
+ * never a percentage: a percentage change on a price is the shape of a
+ * performance figure. Signed, and never coloured or given an arrow by the
+ * page; a rise is a figure, not news.
+ */
+export interface IndicatorChange {
+  /** Signed and pre-formatted: '+1,222', '-0.25', '0'. */
+  value: string;
+  /** The unit of the change. 'pp' for a series measured in percent. */
+  unit?: string;
+  /** The previous observation's date: what the change is measured from. */
+  since: string;
+  basis: 'derived';
+}
+
+/** A series' latest observation without its history, and its change. */
+export interface IndicatorReading {
+  key: string;
+  label: string;
+  unit?: string;
+  sourceName: string;
+  sourceUrl?: string;
+  expectedCadenceDays: number;
+  lastObservedAt: string;
+  /** String, per `Fact`. */
+  value: string;
+  /** Null when only one observation is held: no comparison is invented. */
+  change: IndicatorChange | null;
+}
+
 export interface ClientIndicatorRepository {
   series(ctx: ReadContext, keys: string[], fromDate?: string): Promise<IndicatorSeries[]>;
   available(ctx: ReadContext): Promise<Array<{ key: string; label: string }>>;
+  /**
+   * Every available series' latest observation and its change since the
+   * previous one. One row per series, so a page printing one figure does not
+   * read a year of history to do it.
+   */
+  latest(ctx: ReadContext): Promise<IndicatorReading[]>;
 }
 
 // ============================================================

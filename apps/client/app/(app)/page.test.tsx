@@ -198,20 +198,38 @@ describe('BriefPage as an edition', () => {
     expect(screen.getByText('2 register changes.')).toBeInTheDocument();
   });
 
-  it('shows the latest indicator values with no change column', async () => {
+  it('shows each series\' latest value and its change, in one colour and without arrows', async () => {
     render(await BriefPage());
 
     const table = screen.getByRole('table');
     const headers = within(table)
       .getAllByRole('columnheader')
       .map((th) => th.textContent);
-    expect(headers).toEqual(['Series', 'Latest', 'As at']);
-    expect(within(table).getAllByRole('rowheader').length).toBeGreaterThan(0);
-    expect(table.textContent).not.toMatch(/[▲▼↑↓]|change/i);
+    expect(headers).toEqual(['Series', 'Latest', 'Change', 'As at']);
+
+    const btc = within(table).getByRole('row', { name: /Bitcoin spot price/ });
+    expect(btc).toHaveTextContent('168342');
+    expect(btc).toHaveTextContent('+1,222 AUD since');
+    expect(table.textContent).not.toMatch(/[▲▼↑↓]/);
+    expect(table.innerHTML).not.toMatch(/positive|negative|gain|loss|accent|gold/i);
+
+    // One observation held: no comparison invented.
+    const rate = within(table).getByRole('row', { name: /RBA cash rate/ });
+    expect(rate).toHaveTextContent('—');
+    expect(rate.textContent).not.toMatch(/since/);
+
     expect(screen.getByRole('link', { name: 'All indicators' })).toHaveAttribute(
       'href',
       '/indicators',
     );
+  });
+
+  it('reads one row per series, not the series history', async () => {
+    const series = vi.fn(repositories.indicators.series);
+    repositories = withEmptyReads(repositories, { indicators: { series } });
+    render(await BriefPage());
+
+    expect(series).not.toHaveBeenCalled();
   });
 
   it('still renders the quiet day with its narration, then the rest of the edition', async () => {

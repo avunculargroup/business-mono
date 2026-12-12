@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import type { Brief, Finding, IndicatorSeries, Signal } from '@platform/data';
+import type { Brief, Finding, IndicatorReading, Signal } from '@platform/data';
+import { ChangeFigure } from '@/components/ChangeFigure';
 import { EmptyDay } from '@/components/EmptyDay';
 import { Freshness } from '@/components/Freshness';
 import { Markdown } from '@/components/Markdown';
@@ -34,24 +35,22 @@ export default async function BriefPage() {
   const repositories = await requireClientRepositories();
   const ctx = readContext();
 
-  const [brief, recent, available] = await Promise.all([
+  // `indicators.latest` is one row per series — the figure and its change,
+  // without the history behind them.
+  const [brief, recent, series] = await Promise.all([
     repositories.brief.latest(ctx),
     repositories.brief.recent(ctx, 7),
-    repositories.indicators.available(ctx),
+    repositories.indicators.latest(ctx),
   ]);
 
   const previous = brief ? previousBrief(brief, recent) : null;
-  const keys = available.map((one) => one.key);
 
   // What changed is measured from the previous edition, so it needs one. With
   // no previous brief there is no "since", and the section is not shown at all
   // rather than shown with an invented window.
-  const [changes, series] = await Promise.all([
-    previous
-      ? repositories.signals.list(ctx, { since: previous.publishedAt, limit: 20 })
-      : Promise.resolve(null),
-    keys.length > 0 ? repositories.indicators.series(ctx, keys) : Promise.resolve([]),
-  ]);
+  const changes = previous
+    ? await repositories.signals.list(ctx, { since: previous.publishedAt, limit: 20 })
+    : null;
 
   const populated = brief !== null && !brief.isQuietDay;
 
@@ -236,13 +235,15 @@ function WhatChanged({ signals }: { signals: Signal[] }) {
 }
 
 /**
- * The last point of each series, as a table.
+ * The latest figure of each series and its change since the previous
+ * observation, as a table.
  *
- * No change column and no arrows. `IndicatorPoint.value` is a string so the
- * browser never does arithmetic on a served figure; a seven-day change is a
- * derivation and belongs in a view, not here.
+ * The change was computed by a view and arrives as a string, so the browser
+ * does no arithmetic. One colour and no arrows: a rise is a figure, not news.
+ * On a phone the Change column folds under the figure, because four columns
+ * do not fit 320px without breaking a number.
  */
-function IndicatorTable({ series }: { series: IndicatorSeries[] }) {
+function IndicatorTable({ series }: { series: IndicatorReading[] }) {
   return (
     <>
       <table className={styles.table}>
@@ -254,27 +255,33 @@ function IndicatorTable({ series }: { series: IndicatorSeries[] }) {
             <th scope="col" className={`${styles.numeric} ${styles.colLatest}`}>
               Latest
             </th>
+            <th scope="col" className={`${styles.numeric} ${styles.colChange}`}>
+              Change
+            </th>
             <th scope="col" className={styles.colAsAt}>
               As at
             </th>
           </tr>
         </thead>
         <tbody>
-          {series.map((one) => {
-            const latest = one.points.at(-1);
-            return (
+          {series.map((one) => (
               <tr key={one.key}>
                 <th scope="row">{one.label}</th>
                 <td className={`${styles.numeric} mono`}>
-                  {latest ? <span className={styles.figure}>{latest.value}</span> : 'No observation held'}
-                  {latest && one.unit ? <span className={styles.unit}> {one.unit}</span> : null}
+                  <span className={styles.figure}>{one.value}</span>
+                  {one.unit ? <span className={styles.unit}> {one.unit}</span> : null}
+                  <span className={styles.changeInline}>
+                    <ChangeFigure change={one.change} absent="No change held" />
+                  </span>
+                </td>
+                <td className={`${styles.numeric} ${styles.colChange}`}>
+                  <ChangeFigure change={one.change} absent="—" />
                 </td>
                 <td>
                   <Freshness asAt={one.lastObservedAt} expectedCadenceDays={one.expectedCadenceDays} />
                 </td>
               </tr>
-            );
-          })}
+          ))}
         </tbody>
       </table>
       <Link href="/indicators" className={styles.more}>

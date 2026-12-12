@@ -32,6 +32,7 @@ import {
   companyProfile,
   complianceDocuments,
   directoryEntries,
+  indicatorLatest,
   indicatorSeries,
   INCLUSION_CRITERIA,
   librarySections,
@@ -180,6 +181,10 @@ export function createClientFixtureContext(
         key: s.key,
         label: s.label,
       }));
+    },
+    async latest(ctx) {
+      gate();
+      return indicatorLatest(anchorFor(options, ctx));
     },
   };
 
