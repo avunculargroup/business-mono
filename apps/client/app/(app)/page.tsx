@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
-import type { Brief, Finding } from '@platform/data';
+import Link from 'next/link';
+import type { Brief, Finding, IndicatorSeries, Signal } from '@platform/data';
 import { EmptyDay } from '@/components/EmptyDay';
+import { Freshness } from '@/components/Freshness';
 import { Markdown } from '@/components/Markdown';
+import { editionDate, editionDay, editionLede, previousBrief } from '@/lib/edition';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
-import page from '@/components/Page.module.css';
 import styles from './brief.module.css';
 
 export const metadata: Metadata = { title: 'The Brief' };
@@ -21,25 +23,69 @@ export const metadata: Metadata = { title: 'The Brief' };
  * a day when the pipeline simply had not run, which is a different and much
  * worse statement. The repository keeps them apart — `null` versus
  * `isQuietDay` — so the page can too.
+ *
+ * Laid out as an edition: a dated masthead, named and numbered sections with a
+ * margin rail saying how each was produced, and an end. Finite on purpose —
+ * a subscriber should be able to finish it. A server component with no client
+ * JS: the section chips are plain anchors. Spec:
+ * `docs/features/client-app/edition-navigation-spec.md`.
  */
 export default async function BriefPage() {
   const repositories = await requireClientRepositories();
   const ctx = readContext();
 
-  const [brief, recent] = await Promise.all([
+  const [brief, recent, available] = await Promise.all([
     repositories.brief.latest(ctx),
     repositories.brief.recent(ctx, 7),
+    repositories.indicators.available(ctx),
   ]);
+
+  const previous = brief ? previousBrief(brief, recent) : null;
+  const keys = available.map((one) => one.key);
+
+  // What changed is measured from the previous edition, so it needs one. With
+  // no previous brief there is no "since", and the section is not shown at all
+  // rather than shown with an invented window.
+  const [changes, series] = await Promise.all([
+    previous
+      ? repositories.signals.list(ctx, { since: previous.publishedAt, limit: 20 })
+      : Promise.resolve(null),
+    keys.length > 0 ? repositories.indicators.series(ctx, keys) : Promise.resolve([]),
+  ]);
+
+  const populated = brief !== null && !brief.isQuietDay;
+
+  // Numbered as rendered, so a missing section leaves no gap in the count.
+  const sections: Array<{ id: SectionId; chip: string }> = [];
+  if (populated) sections.push({ id: 'report', chip: 'Report' });
+  if (populated && brief.findings.length > 0) {
+    sections.push({ id: 'findings', chip: `Findings ${brief.findings.length}` });
+  }
+  if (changes !== null) sections.push({ id: 'changes', chip: `Changes ${changes.length}` });
+  if (series.length > 0) sections.push({ id: 'indicators', chip: 'Indicators' });
+  const number = (id: SectionId) =>
+    String(sections.findIndex((one) => one.id === id) + 1).padStart(2, '0');
+
+  const date = brief ? editionDate(brief.publishedAt) : null;
+  const lede = brief ? editionLede(brief, changes?.length ?? 0) : null;
 
   return (
     <>
-      <header className={page.header}>
-        <h1 className={page.title}>The Brief</h1>
-        <p className={page.lede}>
-          What changed in the landscape, narrated and sourced. Findings clear a materiality
-          floor before they appear here; on a day when nothing does, this page says so.
-        </p>
+      <header className={styles.masthead}>
+        {date ? <p className={styles.eyebrow}>{date}</p> : null}
+        <h1 className={styles.title}>The Brief</h1>
+        {lede ? <p className={styles.lede}>{lede}</p> : null}
       </header>
+
+      {sections.length > 1 ? (
+        <nav className={styles.chips} aria-label="Sections of this Brief">
+          {sections.map((one) => (
+            <a key={one.id} href={`#${one.id}`} className={styles.chip}>
+              {one.chip}
+            </a>
+          ))}
+        </nav>
+      ) : null}
 
       {brief === null ? (
         <EmptyDay
@@ -50,51 +96,210 @@ export default async function BriefPage() {
           }
         />
       ) : brief.isQuietDay ? (
-        <EmptyDay
-          headline="Nothing cleared the materiality floor"
-          detail={
-            brief.narration
-            || 'No movement in the monitored series or registers was material enough to report. '
-              + 'That is a finding in itself, and it is the most common one.'
-          }
-          asAt={brief.publishedAt}
-        />
+        <div className={styles.quiet}>
+          <EmptyDay
+            headline="Nothing cleared the materiality floor"
+            detail={
+              brief.narration
+              || 'No movement in the monitored series or registers was material enough to report. '
+                + 'That is a finding in itself, and it is the most common one.'
+            }
+            asAt={brief.publishedAt}
+          />
+        </div>
       ) : (
-        <PopulatedBrief brief={brief} />
+        <>
+          <EditionSection id="report" number={number('report')} label="Report">
+            <Markdown>{brief.narration}</Markdown>
+            {brief.findings.length === 0 ? (
+              /* Narration without findings. Unusual, and stated rather than
+                 hidden — a reader should be able to tell that the rows are
+                 absent from the data rather than from the page. */
+              <p className={styles.stated}>
+                This brief carries narration without individual findings attached.
+              </p>
+            ) : null}
+          </EditionSection>
+
+          {brief.findings.length > 0 ? (
+            <EditionSection id="findings" number={number('findings')} label="Findings">
+              <ul className={styles.findings}>
+                {brief.findings.map((finding) => (
+                  <FindingRow key={finding.id} finding={finding} />
+                ))}
+              </ul>
+            </EditionSection>
+          ) : null}
+        </>
       )}
 
-      <RecentDays briefs={recent} currentId={brief?.id} />
+      {changes !== null ? (
+        <EditionSection id="changes" number={number('changes')} label="What changed">
+          <WhatChanged signals={changes} />
+        </EditionSection>
+      ) : null}
+
+      {series.length > 0 ? (
+        <EditionSection id="indicators" number={number('indicators')} label="Indicators">
+          <IndicatorTable series={series} />
+        </EditionSection>
+      ) : null}
+
+      {brief ? (
+        <EndOfEdition brief={brief} recent={recent} />
+      ) : (
+        <RecentDays briefs={recent} />
+      )}
     </>
   );
 }
 
-function PopulatedBrief({ brief }: { brief: Brief }) {
+type SectionId = 'report' | 'findings' | 'changes' | 'indicators';
+
+/**
+ * How each section was produced, stated in the margin.
+ *
+ * Exact copy from the spec. The rail is where the edition says what it is and
+ * is not, next to the thing it describes rather than in a footer nobody reads.
+ */
+const RAIL: Record<SectionId, string> = {
+  report: 'Narrated from the findings below. The narrator never sees raw series.',
+  findings:
+    'A finding appears only after it clears a materiality floor. On days when none does, '
+    + 'the Brief says so.',
+  changes:
+    'Changes on the registers and provider pages Minute watches. Each row links to its source.',
+  indicators: 'Shown in one colour. A rise is a figure, not news.',
+};
+
+function EditionSection({
+  id,
+  number,
+  label,
+  children,
+}: {
+  id: SectionId;
+  number: string;
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section id={id} className={styles.section} aria-labelledby={`${id}-heading`}>
+      <div className={styles.body}>
+        <h2 id={`${id}-heading`} className={styles.label}>
+          {number} · {label}
+        </h2>
+        {children}
+      </div>
+      <p className={styles.margin}>{RAIL[id]}</p>
+    </section>
+  );
+}
+
+/**
+ * Register and provider-page changes since the previous edition.
+ *
+ * The transition is shown as states, never as a direction: no colour, no
+ * arrow weight beyond the plain one. Each row goes to the signals page, which
+ * carries the source.
+ */
+function WhatChanged({ signals }: { signals: Signal[] }) {
+  if (signals.length === 0) {
+    return (
+      <p className={styles.stated}>No changes on the watched registers since the previous Brief.</p>
+    );
+  }
+
+  return (
+    <ul className={styles.changes}>
+      {signals.map((signal) => (
+        <li key={signal.id}>
+          <Link href="/signals" className={styles.change}>
+            <span className={styles.changeEntity}>{signal.entityName}</span>
+            <span className={styles.changeType}>
+              {signal.changeType.replace(/_/g, ' ')}
+              {signal.isAbsenceSignal ? ', expected, not observed' : ''}
+            </span>
+            <span className={styles.transition}>
+              {signal.previousState ? (
+                <>
+                  {signal.previousState} <span aria-label="changed to">→</span>{' '}
+                </>
+              ) : null}
+              {signal.currentState}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * The last point of each series, as a table.
+ *
+ * No change column and no arrows. `IndicatorPoint.value` is a string so the
+ * browser never does arithmetic on a served figure; a seven-day change is a
+ * derivation and belongs in a view, not here.
+ */
+function IndicatorTable({ series }: { series: IndicatorSeries[] }) {
   return (
     <>
-      <section className={styles.narration} aria-label="Narration">
-        <Markdown>{brief.narration}</Markdown>
-      </section>
-
-      {brief.findings.length > 0 ? (
-        <section aria-labelledby="findings-heading">
-          <h2 id="findings-heading" className={page.sectionTitle}>
-            Findings
-          </h2>
-          <ul className={styles.findings}>
-            {brief.findings.map((finding) => (
-              <FindingRow key={finding.id} finding={finding} />
-            ))}
-          </ul>
-        </section>
-      ) : (
-        /* Narration without findings. Unusual, and stated rather than hidden —
-           a reader should be able to tell that the rows are absent from the
-           data rather than from the page. */
-        <p className={page.lede}>
-          This brief carries narration without individual findings attached.
-        </p>
-      )}
+      <table className={styles.table}>
+        <thead>
+          <tr>
+            <th scope="col">Series</th>
+            <th scope="col" className={styles.numeric}>
+              Latest
+            </th>
+            <th scope="col">As at</th>
+          </tr>
+        </thead>
+        <tbody>
+          {series.map((one) => {
+            const latest = one.points.at(-1);
+            return (
+              <tr key={one.key}>
+                <th scope="row">{one.label}</th>
+                <td className={`${styles.numeric} mono`}>
+                  {latest ? latest.value : 'No observation held'}
+                  {latest && one.unit ? <span className={styles.unit}> {one.unit}</span> : null}
+                </td>
+                <td>
+                  <Freshness asAt={one.lastObservedAt} expectedCadenceDays={one.expectedCadenceDays} />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <Link href="/indicators" className={styles.more}>
+        All indicators
+      </Link>
     </>
+  );
+}
+
+/**
+ * The end of the edition.
+ *
+ * A finite page says where it ends. It does not say when the next one
+ * publishes: nothing in the data records a schedule, and a stated time that
+ * slips is worse than none.
+ */
+function EndOfEdition({ brief, recent }: { brief: Brief; recent: Brief[] }) {
+  const day = editionDay(brief.publishedAt);
+
+  return (
+    <footer className={styles.end}>
+      <p className={styles.endLine}>
+        {day ? `That's the Brief for ${day}.` : "That's the Brief."}
+      </p>
+      <RecentDays briefs={recent} currentId={brief.id} />
+      <Link href="/prepare" className={styles.more}>
+        Open Prepare
+      </Link>
+    </footer>
   );
 }
 

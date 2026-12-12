@@ -53,11 +53,18 @@ for directory classification, and `/signals` for signal promotion.
 
 ## Routes
 
-Eight authenticated, four outside the shell. Anything not listed is out of MVP scope.
+Nine authenticated, four outside the shell. Anything not listed is out of MVP scope.
+
+The authenticated routes are grouped into three places — **The Brief** (`/`), **Reference**
+(`/reference` and the five sections under it) and **Prepare** — plus Account. The grouping is
+navigation only: routes stay flat. `lib/navigation.ts` holds the places and sections, and the
+top bar, the phone tab bar, the Reference sub-nav and the `/reference` hub all read from it.
+See [the edition and navigation spec](../../docs/features/client-app/edition-navigation-spec.md).
 
 | Route | Purpose |
 |---|---|
-| `/` | The Brief. Narrated findings; three states, not two — see below |
+| `/` | The Brief, laid out as a dated edition: report, findings, what changed since the previous brief, latest indicators. Three states, not two — see below |
+| `/reference` | The Reference hub: the five sections below in three groups, with counts where a read gives them |
 | `/signals` | What changed at the vendors and registers that matter |
 | `/indicators` | Macro and on-chain series, as reference data |
 | `/register` · `/register/[slug]` | Precedent research. Implementation facts only, each row citable into a pack |
@@ -139,9 +146,11 @@ app/
   disclosure/         # the blocking gate
   invite/[token]/     # accepting an invitation
   login/ logout/ no-access/
-components/           # Lockup, Nav, Markdown, EmptyDay, Freshness, DirectoryCard, …
+components/           # Lockup, Nav, ReferenceNav, TabBar, Markdown, EmptyDay, Freshness, DirectoryCard, …
 lib/
   gates.ts            # the two gates, as a pure decision
+  navigation.ts       # the three places and the Reference sections, one list for every nav
+  edition.ts          # the Brief's masthead date, lede and previous-brief pick (pure)
   repositories.ts     # per-request client context
   supabase/           # cookie-authed clients, anon key only
   prepare/            # store (IndexedDB), compose (pure), and their tests

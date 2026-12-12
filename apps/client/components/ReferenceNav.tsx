@@ -1,0 +1,72 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { ChevronLeft } from 'lucide-react';
+import {
+  REFERENCE_HUB,
+  REFERENCE_SECTIONS,
+  isReferencePath,
+  referenceSectionFor,
+} from '@/lib/navigation';
+import styles from './ReferenceNav.module.css';
+
+/**
+ * The second row inside Reference.
+ *
+ * Desktop: a strip of the sections, "All reference" first. Phone: no strip —
+ * a back link to the hub above the page header, and the Reference tab stays
+ * current. Both are rendered and the breakpoint chooses, so the markup does
+ * not depend on a width the server cannot know.
+ *
+ * Renders nothing outside Reference.
+ */
+export function ReferenceNav() {
+  const pathname = usePathname();
+
+  if (!isReferencePath(pathname)) return null;
+
+  const section = referenceSectionFor(pathname);
+  const onHub = pathname === REFERENCE_HUB;
+
+  return (
+    <>
+      <nav className={styles.strip} aria-label="Reference sections">
+        <ul className={styles.items}>
+          <li>
+            <Link
+              href={REFERENCE_HUB}
+              className={`${styles.item} ${onHub ? styles.current : ''}`}
+              aria-current={onHub ? 'page' : undefined}
+            >
+              All reference
+            </Link>
+          </li>
+          {REFERENCE_SECTIONS.map((one) => {
+            const current = section?.href === one.href;
+            return (
+              <li key={one.href}>
+                <Link
+                  href={one.href}
+                  className={`${styles.item} ${current ? styles.current : ''}`}
+                  aria-current={current ? 'page' : undefined}
+                >
+                  {one.label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      {section ? (
+        <div className={styles.back}>
+          <Link href={REFERENCE_HUB} className={styles.backLink}>
+            <ChevronLeft size={16} strokeWidth={1.5} aria-hidden="true" />
+            Reference
+          </Link>
+        </div>
+      ) : null}
+    </>
+  );
+}

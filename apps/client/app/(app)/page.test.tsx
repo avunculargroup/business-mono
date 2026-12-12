@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import type { ClientDataContext } from '@platform/data';
+import { render, screen, within } from '@testing-library/react';
+import type { Brief, ClientDataContext, Signal, SignalQuery } from '@platform/data';
 import { fakeClientRepositories, withEmptyReads } from '@/test/mocks/repositories';
 
 let repositories: ClientDataContext;
@@ -91,5 +91,162 @@ describe('BriefPage', () => {
     // The words matter more than the element: "no brief yet" and "nothing
     // happened today" are different claims and only one of them is true here.
     expect(document.body.textContent).not.toMatch(/nothing (happened|cleared)/i);
+  });
+});
+
+/**
+ * The Brief as an edition. The three states above are unchanged; these cover
+ * the masthead, the sections and the reads the edition adds.
+ */
+describe('BriefPage as an edition', () => {
+  const latest: Brief = {
+    id: 'now',
+    publishedAt: '2026-12-11T00:00:00Z',
+    narration: 'Narration for today.',
+    findings: [],
+    isQuietDay: false,
+  };
+  const prior: Brief = { ...latest, id: 'prior', publishedAt: '2026-12-10T00:00:00Z' };
+  const older: Brief = { ...latest, id: 'older', publishedAt: '2026-12-08T00:00:00Z' };
+
+  const signal: Signal = {
+    id: 's1',
+    entityName: 'A custody provider',
+    entityId: null,
+    changeType: 'attestation_page',
+    previousState: 'Monthly',
+    currentState: 'Quarterly',
+    observedAt: '2026-12-10T12:00:00Z',
+    complianceClass: 'neutral',
+    clientNote: null,
+    provenance: { sourceName: 'Provider site', asAt: '2026-12-10', basis: 'observed' },
+    isAbsenceSignal: false,
+  };
+
+  function withBriefs(base: Brief, recent: Brief[], signals: Signal[] = []) {
+    const list = vi.fn(async (_ctx: unknown, _query?: SignalQuery) => signals);
+    repositories = withEmptyReads(fakeClientRepositories(), {
+      brief: { latest: async () => base, recent: async () => recent },
+      signals: { list },
+    });
+    return list;
+  }
+
+  it('dates the masthead in Melbourne time', async () => {
+    // 20:00 UTC on the 11th is Saturday the 12th in Melbourne.
+    withBriefs({ ...latest, publishedAt: '2026-12-11T20:00:00Z' }, []);
+    render(await BriefPage());
+
+    expect(screen.getByText('Saturday 12 December 2026')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'The Brief' })).toBeInTheDocument();
+  });
+
+  it('gives each section an id to link to', async () => {
+    render(await BriefPage());
+
+    for (const id of ['report', 'findings', 'indicators']) {
+      expect(document.getElementById(id)).not.toBeNull();
+    }
+  });
+
+  it('numbers sections as rendered, so a missing one leaves no gap', async () => {
+    withBriefs(latest, [prior]);
+    render(await BriefPage());
+
+    // No findings, so What changed is the second section, not the third.
+    expect(screen.getByRole('heading', { name: '01 · Report' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '02 · What changed' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '03 · Indicators' })).toBeInTheDocument();
+  });
+
+  it('reads What changed since the previous brief, chosen by date not position', async () => {
+    // The previous brief is last in the array, and the oldest is first.
+    const list = withBriefs(latest, [older, latest, prior], [signal]);
+    render(await BriefPage());
+
+    expect(list).toHaveBeenCalledWith(expect.anything(), {
+      since: prior.publishedAt,
+      limit: 20,
+    });
+    const changes = document.getElementById('changes')!;
+    expect(within(changes).getByText('A custody provider')).toBeInTheDocument();
+    expect(within(changes).getByText(/Monthly/)).toHaveTextContent('Monthly → Quarterly');
+    expect(within(changes).getByRole('link')).toHaveAttribute('href', '/signals');
+  });
+
+  it('states an absence when nothing changed since the previous brief', async () => {
+    withBriefs(latest, [prior], []);
+    render(await BriefPage());
+
+    expect(
+      screen.getByText('No changes on the watched registers since the previous Brief.'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows no What changed without a previous brief', async () => {
+    const list = withBriefs(latest, [latest]);
+    render(await BriefPage());
+
+    expect(list).not.toHaveBeenCalled();
+    expect(document.getElementById('changes')).toBeNull();
+  });
+
+  it('states the counts in the lede', async () => {
+    withBriefs(latest, [prior], [signal, { ...signal, id: 's2' }]);
+    render(await BriefPage());
+
+    expect(screen.getByText('2 register changes.')).toBeInTheDocument();
+  });
+
+  it('shows the latest indicator values with no change column', async () => {
+    render(await BriefPage());
+
+    const table = screen.getByRole('table');
+    const headers = within(table)
+      .getAllByRole('columnheader')
+      .map((th) => th.textContent);
+    expect(headers).toEqual(['Series', 'Latest', 'As at']);
+    expect(within(table).getAllByRole('rowheader').length).toBeGreaterThan(0);
+    expect(table.textContent).not.toMatch(/[▲▼↑↓]|change/i);
+    expect(screen.getByRole('link', { name: 'All indicators' })).toHaveAttribute(
+      'href',
+      '/indicators',
+    );
+  });
+
+  it('still renders the quiet day with its narration, then the rest of the edition', async () => {
+    withBriefs(
+      { ...latest, isQuietDay: true, narration: 'Nothing moved past the floor today.' },
+      [prior],
+    );
+    render(await BriefPage());
+
+    expect(screen.getByText('Nothing cleared the materiality floor')).toBeInTheDocument();
+    expect(screen.getByText('Nothing moved past the floor today.')).toBeInTheDocument();
+    expect(screen.getByText('A quiet day.')).toBeInTheDocument();
+    expect(document.getElementById('report')).toBeNull();
+    expect(document.getElementById('changes')).not.toBeNull();
+    expect(document.getElementById('indicators')).not.toBeNull();
+  });
+
+  it('ends the edition without promising when the next one publishes', async () => {
+    withBriefs(latest, [prior]);
+    render(await BriefPage());
+
+    expect(screen.getByText("That's the Brief for Friday 11 December.")).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open Prepare' })).toHaveAttribute('href', '/prepare');
+    expect(document.body.textContent).not.toMatch(/next edition/i);
+  });
+
+  it('shows indicators but no edition end when nothing has published', async () => {
+    withBriefs(latest, []);
+    repositories = withEmptyReads(repositories, {
+      brief: { latest: async () => null, recent: async () => [] },
+    });
+    render(await BriefPage());
+
+    expect(document.getElementById('indicators')).not.toBeNull();
+    expect(document.getElementById('changes')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/That's the Brief/);
   });
 });

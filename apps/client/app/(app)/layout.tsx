@@ -1,4 +1,6 @@
 import { Nav } from '@/components/Nav';
+import { ReferenceNav } from '@/components/ReferenceNav';
+import { TabBar } from '@/components/TabBar';
 import { InformationNotice } from '@/components/InformationNotice';
 import styles from './shell.module.css';
 
@@ -13,13 +15,27 @@ import styles from './shell.module.css';
  * redirects an unauthenticated or un-acknowledged session before it reaches
  * here, and every repository read rejects one independently, so this layout
  * does no checking of its own.
+ *
+ * Three places: the top bar (`Nav`) on desktop, the tab bar (`TabBar`) on a
+ * phone, and the Reference sections' own row (`ReferenceNav`) inside Reference.
+ * All three read `lib/navigation.ts`. See
+ * `docs/features/client-app/edition-navigation-spec.md`.
  */
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className={styles.shell}>
-      <Nav />
-      <main className={styles.content}>{children}</main>
+      <a href="#content" className={styles.skip}>
+        Skip to content
+      </a>
+      <header className={styles.header}>
+        <Nav />
+        <ReferenceNav />
+      </header>
+      <main id="content" className={styles.content}>
+        {children}
+      </main>
       <InformationNotice />
+      <TabBar />
     </div>
   );
 }
