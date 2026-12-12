@@ -97,6 +97,14 @@ byline is an author credit on an article, and using that word here causes confus
 4. **Standalone** — favicon, app tile, browser tab. Playfair 500 at large sizes; the heavier
    600 starts to read as a magazine masthead above ~48px.
 
+### In the app bar
+
+Minute's top bar puts the BTS mark (`assets/bts-logo.svg`, 28px) before the horizontal lockup,
+12px apart. At phone width the endorsement line is hidden for space and the mark carries the
+parent brand on its own. The mark is decorative there: the link around it is named "Minute, by
+Bitcoin Treasury Solutions". This is the app bar only; the four variants above are unchanged
+and none of them includes the mark.
+
 ### Endorsement line rules
 
 - Always the **trading** name. "Minute, by BTS" fails at the one job the line exists to do,

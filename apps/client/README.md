@@ -169,8 +169,10 @@ Not restated per route. They apply everywhere, and several are asserted by tests
 - **Implementation facts, not outcome facts.** `/register` answers how an entity did this, never
   how it went for them. Enforced by `field_source_minimums.client_fact_class` and the RLS
   policy that reads it; an unclassified field key is invisible rather than visible.
-- **Gold is freshness only.** It appears in `Freshness` and nowhere else. A colour that also
-  means "good" means neither.
+- **Gold as a dot is freshness only.** The dot appears in `Freshness` and nowhere else. Gold
+  also appears as a line in the shell: the current tab and nav link, the Brief's masthead rule
+  and its section ticks. Never a gold dot outside `Freshness`, never gold text, never gold on a
+  figure or a delta. A colour that also means "good" means neither.
 - **Absence is a fact.** State what is missing rather than leaving a gap — a stated absence on
   a register entry is often more useful than the facts around it.
 - **The quiet-day path is mandatory**, and is built before the populated state on every surface

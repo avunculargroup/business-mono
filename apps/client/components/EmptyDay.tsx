@@ -24,7 +24,8 @@ export function EmptyDay({
 }) {
   return (
     <section className={styles.quiet}>
-      {/* A grey rule, not a gold one. Gold is freshness. */}
+      {/* A grey rule. Gold lines mark the current place and the masthead; a quiet
+          day is neither. */}
       <div className={styles.rule} aria-hidden="true" />
       <h2 className={styles.headline}>{headline}</h2>
       <p className={styles.detail}>{detail}</p>
