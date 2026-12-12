@@ -373,6 +373,48 @@
   color: var(--color-text-secondary);
 }
 
+/* Phone: the table may never be wider than its column. With automatic layout
+   the unbreakable cells (a figure plus its unit, and a stale freshness line
+   such as "2 weeks ago, expected every 1 days") set a minimum width wider than
+   a 320px screen and push the page sideways. A fixed layout takes its widths
+   from the header row instead, and the cells wrap inside them. */
+@media (max-width: 900px) {
+  .table {
+    table-layout: fixed;
+  }
+
+  .colSeries {
+    width: 34%;
+  }
+
+  .colLatest {
+    width: 36%;
+  }
+
+  .colAsAt {
+    width: 30%;
+  }
+
+  .table th,
+  .table td,
+  .table .numeric,
+  .table td > span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .table td > span {
+    align-items: baseline;
+  }
+
+  /* A figure never breaks across lines: "168,342.1 / 2" reads as two
+     numbers. Only the unit may drop below it. */
+  .table .figure {
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+}
+
 .more {
   display: inline-flex;
   align-items: center;
