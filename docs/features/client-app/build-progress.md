@@ -1053,6 +1053,35 @@ Mutation-checked one rule at a time, as before: the on-chain `is_current` filter
 sort flipped to ascending, the macro ref reverted, the percent spelling reverted, and the
 ordering removed from the fact reader — each takes the suite red on its own.
 
+### 2026-12-12 — the Brief as an edition, and three-place navigation
+
+Phase 1 of [the edition and navigation spec](./edition-navigation-spec.md), UI only. No
+repository, adapter, view, policy or migration changed, and no route moved.
+
+- **Navigation.** `lib/navigation.ts` is the one list. The eight-link nav became a top bar of
+  three places plus Account; inside Reference a second row lists the sections; below 900px a
+  four-tab bar replaces both, with a "‹ Reference" back link inside a section. Matching is on
+  segment boundaries — the old `startsWith` would have marked `/register` current on
+  `/registers`. A skip link is now the shell's first focusable element.
+- **`/reference`** is new: three groups, five sections, counts from existing reads. A failed or
+  empty read shows no count rather than "0".
+- **The Brief** has a Melbourne-dated masthead, numbered sections with the spec's margin-rail
+  copy, What changed (signals since the previous brief, chosen by date rather than array
+  position), a latest-value indicators table with no change column, and an end block. Still a
+  server component with no client JS; the phone section chips are plain anchors. The three
+  states are unchanged and their tests still pass.
+- **`/library`** gained a section index (desktop) and anchor chips (phone), populated sections
+  only.
+
+Departures from the spec, small: the tab icons are Lucide (`Newspaper`, `BookOpen`,
+`FileText`, `UserRound`) at 1.5/1.75 stroke rather than hand-drawn SVG, because the design skill
+allows no bespoke SVG but the logo mark. On a phone the top bar is sticky, so the section chips
+have something to sit under. On a populated day with no findings, the stated-absence line that
+used to follow the narration stays, inside the Report section.
+
+Still to do (spec step 6): check the Brief in production on a populated and a quiet day, at
+phone and desktop widths, and measure the `indicators.series` payload the edition now fetches.
+
 ---
 
 ## Open, and deliberately so

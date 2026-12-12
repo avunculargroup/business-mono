@@ -4,12 +4,50 @@
   min-height: 100vh;
 }
 
+/* First focusable element. Off-screen until focused, then a plain chip. */
+.skip {
+  position: absolute;
+  left: var(--space-4);
+  top: -100px;
+  z-index: var(--z-toast);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.skip:focus {
+  top: var(--space-2);
+}
+
+.header {
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
 .content {
   flex: 1;
   width: 100%;
   max-width: var(--content-max-width);
   margin: 0 auto;
   padding: var(--space-8) var(--space-6) var(--space-16);
+}
+
+/* Phone: the top bar sticks so the Brief's section chips can sit under it,
+   and the shell clears the fixed tab bar (64px plus the safe area). */
+@media (max-width: 900px) {
+  .header {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-sticky);
+  }
+
+  .shell {
+    padding-bottom: calc(64px + var(--safe-area-bottom));
+  }
 }
 
 @media (max-width: 640px) {

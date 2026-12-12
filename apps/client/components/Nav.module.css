@@ -1,10 +1,25 @@
-.nav {
+.bar {
   display: flex;
   align-items: center;
   gap: var(--space-6);
+  width: 100%;
+  max-width: var(--content-max-width);
+  margin: 0 auto;
   padding: var(--space-4) var(--space-6);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface);
+}
+
+.home {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.nav {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 .links {
@@ -14,7 +29,6 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  overflow-x: auto;
 }
 
 .link {
@@ -34,27 +48,25 @@
   color: var(--color-text-primary);
 }
 
+/* Neutral, never accent or gold. Gold is freshness and nothing else. */
 .current {
   color: var(--color-text-primary);
   background: var(--color-surface-subtle);
+  font-weight: 600;
 }
 
 .account {
   margin-left: auto;
 }
 
+/* Phone: the lockup alone, 56px tall. The four places move to the tab bar. */
 @media (max-width: 900px) {
+  .bar {
+    min-height: 56px;
+    padding: var(--space-1) var(--space-4);
+  }
+
   .nav {
-    flex-wrap: wrap;
-    gap: var(--space-3);
-  }
-
-  .links {
-    order: 3;
-    width: 100%;
-  }
-
-  .account {
-    margin-left: auto;
+    display: none;
   }
 }

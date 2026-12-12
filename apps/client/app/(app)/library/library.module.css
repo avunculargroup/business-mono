@@ -1,3 +1,92 @@
+/* Desktop: a section index on the left, the sections on the right. Phone:
+   the index becomes a row of anchor chips above the first section. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 250px) minmax(0, 1fr);
+  gap: var(--space-8);
+  align-items: start;
+}
+
+.index {
+  position: sticky;
+  top: var(--space-6);
+}
+
+.indexList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.indexLink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  text-decoration: none;
+}
+
+.indexLink:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface-hover);
+}
+
+.indexCurrent {
+  color: var(--color-text-primary);
+  font-weight: 600;
+  background: var(--color-surface-subtle);
+}
+
+.indexCount {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.sections {
+  min-width: 0;
+}
+
+.section {
+  scroll-margin-top: var(--space-6);
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+
+  .index {
+    position: static;
+  }
+
+  .indexList {
+    display: flex;
+    gap: var(--space-2);
+    border-top: none;
+    overflow-x: auto;
+  }
+
+  .indexLink {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    white-space: nowrap;
+  }
+
+  .section {
+    scroll-margin-top: 120px;
+  }
+}
+
 .section {
   margin-bottom: var(--space-12);
 }

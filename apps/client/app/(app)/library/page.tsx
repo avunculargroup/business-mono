@@ -58,34 +58,56 @@ export default async function LibraryPage() {
           }
         />
       ) : (
-        populated.map((section) => (
-          <section key={section.key} className={styles.section}>
-            <h2 className={styles.sectionTitle}>{section.title}</h2>
-            <div className={styles.entries}>
-              {section.entries.map((entry) => (
-                <details key={entry.slug} className={styles.entry}>
-                  <summary className={styles.entryTitle}>{entry.title}</summary>
-                  <div className={styles.entryBody}>
-                    <Markdown>{entry.body}</Markdown>
-                  </div>
-                  <div className={styles.meta}>
-                    <span>
-                      Reviewed <Freshness asAt={entry.lastReviewedAt} />
-                    </span>
-                    {entry.reviewDueDate ? (
-                      <span>next review {entry.reviewDueDate}</span>
-                    ) : null}
-                    {entry.regulatoryReferences.map((reference) => (
-                      <span key={reference} className={styles.reference}>
-                        {reference}
-                      </span>
-                    ))}
-                  </div>
-                </details>
+        <div className={styles.layout}>
+          {/* The index lists populated sections only: an entry in it that led
+              to nothing would be a stated section that is absent. */}
+          <nav className={styles.index} aria-label="Library sections">
+            <ul className={styles.indexList}>
+              {populated.map((section, position) => (
+                <li key={section.key}>
+                  <a
+                    href={`#${section.key}`}
+                    className={`${styles.indexLink} ${position === 0 ? styles.indexCurrent : ''}`}
+                  >
+                    <span>{section.title}</span>
+                    <span className={styles.indexCount}>{section.entries.length}</span>
+                  </a>
+                </li>
               ))}
-            </div>
-          </section>
-        ))
+            </ul>
+          </nav>
+
+          <div className={styles.sections}>
+            {populated.map((section) => (
+              <section key={section.key} id={section.key} className={styles.section}>
+                <h2 className={styles.sectionTitle}>{section.title}</h2>
+                <div className={styles.entries}>
+                  {section.entries.map((entry) => (
+                    <details key={entry.slug} className={styles.entry}>
+                      <summary className={styles.entryTitle}>{entry.title}</summary>
+                      <div className={styles.entryBody}>
+                        <Markdown>{entry.body}</Markdown>
+                      </div>
+                      <div className={styles.meta}>
+                        <span>
+                          Reviewed <Freshness asAt={entry.lastReviewedAt} />
+                        </span>
+                        {entry.reviewDueDate ? (
+                          <span>next review {entry.reviewDueDate}</span>
+                        ) : null}
+                        {entry.regulatoryReferences.map((reference) => (
+                          <span key={reference} className={styles.reference}>
+                            {reference}
+                          </span>
+                        ))}
+                      </div>
+                    </details>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        </div>
       )}
     </>
   );

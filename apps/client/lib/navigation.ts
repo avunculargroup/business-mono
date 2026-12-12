@@ -1,0 +1,109 @@
+/**
+ * Minute's information architecture, in one place.
+ *
+ * Three places — The Brief, Reference, Prepare — plus Account. The desktop
+ * nav, the phone tab bar, the Reference sub-nav and the `/reference` hub all
+ * read from here, so a section added later appears everywhere or nowhere.
+ *
+ * Routes stay flat (`/register`, not `/reference/register`). Grouping is a
+ * navigation concern, not a URL concern: existing links, `CiteInAPack` round
+ * trips and middleware all use the flat paths, and moving them would cost
+ * redirects for no subscriber benefit.
+ *
+ * Spec: `docs/features/client-app/edition-navigation-spec.md`.
+ */
+
+export type PrimaryKey = 'brief' | 'reference' | 'prepare' | 'account';
+
+export const PRIMARY: ReadonlyArray<{ key: PrimaryKey; href: string; label: string }> = [
+  { key: 'brief', href: '/', label: 'The Brief' },
+  { key: 'reference', href: '/reference', label: 'Reference' },
+  { key: 'prepare', href: '/prepare', label: 'Prepare' },
+  { key: 'account', href: '/account', label: 'Account' },
+];
+
+export type ReferenceGroup = 'markets' | 'precedent' | 'ecosystem';
+
+export const REFERENCE_GROUPS: ReadonlyArray<{
+  key: ReferenceGroup;
+  title: string;
+  caption: string;
+}> = [
+  { key: 'markets', title: 'Markets', caption: 'What the numbers did, and when' },
+  {
+    key: 'precedent',
+    title: 'Precedent',
+    caption: 'How others handled accounting, custody and disclosure',
+  },
+  { key: 'ecosystem', title: 'Ecosystem', caption: 'Who provides what' },
+];
+
+export interface ReferenceSection {
+  href: string;
+  label: string;
+  group: ReferenceGroup;
+  description: string;
+}
+
+export const REFERENCE_SECTIONS: ReadonlyArray<ReferenceSection> = [
+  {
+    href: '/indicators',
+    label: 'Indicators',
+    group: 'markets',
+    description: 'Each series with its source and update cadence.',
+  },
+  {
+    href: '/signals',
+    label: 'Signals',
+    group: 'markets',
+    description: 'Changes on the registers and provider pages Minute watches.',
+  },
+  {
+    href: '/register',
+    label: 'Register',
+    group: 'precedent',
+    description: 'Entities holding bitcoin: what each disclosed, and where.',
+  },
+  {
+    href: '/library',
+    label: 'Library',
+    group: 'precedent',
+    description: 'Dated, reviewed reference material for your role.',
+  },
+  {
+    href: '/directory',
+    label: 'Directory',
+    group: 'ecosystem',
+    description: 'Providers, their registrations and published fees.',
+  },
+];
+
+export const REFERENCE_HUB = '/reference';
+
+/**
+ * True when `pathname` is `href` or a sub-path of it.
+ *
+ * Segment boundaries, not `startsWith`: `/registers` is not under `/register`.
+ */
+function within(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** The REFERENCE_SECTIONS entry a pathname is in, or null (the hub returns null). */
+export function referenceSectionFor(pathname: string): ReferenceSection | null {
+  return REFERENCE_SECTIONS.find((section) => within(pathname, section.href)) ?? null;
+}
+
+/** True for /reference and every REFERENCE_SECTIONS href, including sub-paths. */
+export function isReferencePath(pathname: string): boolean {
+  return within(pathname, REFERENCE_HUB) || referenceSectionFor(pathname) !== null;
+}
+
+/** Which primary place a pathname belongs to, or null for a path in none of them. */
+export function primaryFor(pathname: string): PrimaryKey | null {
+  if (pathname === '/') return 'brief';
+  if (isReferencePath(pathname)) return 'reference';
+  if (within(pathname, '/prepare')) return 'prepare';
+  if (within(pathname, '/account')) return 'account';
+  return null;
+}

@@ -2,60 +2,60 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { PRIMARY, primaryFor } from '@/lib/navigation';
 import { Lockup } from './Lockup';
 import styles from './Nav.module.css';
 
 /**
- * The eight routes, in the order the spec lists them.
+ * The top bar: the lockup and the three places, with Account pushed right.
+ *
+ * Three places rather than eight routes. The Brief is the habit surface and
+ * Prepare is the value; the reference material sits behind one door and its
+ * sections get their own strip (`ReferenceNav`) once a subscriber is inside.
  *
  * "The Brief" rather than "Home" and "Prepare" rather than "Documents":
  * vernacular from `references/naming.md`, and the nav is the first place a
  * subscriber learns it.
+ *
+ * At phone width the links are hidden and `TabBar` carries the same four
+ * places. Both are `aria-label="Main"`, and only one is displayed at a time.
  */
-const ROUTES = [
-  { href: '/', label: 'The Brief' },
-  { href: '/signals', label: 'Signals' },
-  { href: '/indicators', label: 'Indicators' },
-  { href: '/register', label: 'Register' },
-  { href: '/directory', label: 'Directory' },
-  { href: '/library', label: 'Library' },
-  { href: '/prepare', label: 'Prepare' },
-] as const;
-
 export function Nav() {
-  const pathname = usePathname();
-
-  function isCurrent(href: string): boolean {
-    return href === '/' ? pathname === '/' : pathname.startsWith(href);
-  }
+  const current = primaryFor(usePathname());
+  const places = PRIMARY.filter((place) => place.key !== 'account');
+  const account = PRIMARY.find((place) => place.key === 'account');
 
   return (
-    <nav className={styles.nav} aria-label="Main">
-      <Link href="/" aria-label="Minute, by Bitcoin Treasury Solutions">
+    <div className={styles.bar}>
+      <Link href="/" className={styles.home} aria-label="Minute, by Bitcoin Treasury Solutions">
         <Lockup variant="horizontal" />
       </Link>
 
-      <ul className={styles.links}>
-        {ROUTES.map((route) => (
-          <li key={route.href}>
-            <Link
-              href={route.href}
-              className={`${styles.link} ${isCurrent(route.href) ? styles.current : ''}`}
-              aria-current={isCurrent(route.href) ? 'page' : undefined}
-            >
-              {route.label}
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <nav className={styles.nav} aria-label="Main">
+        <ul className={styles.links}>
+          {places.map((place) => (
+            <li key={place.key}>
+              <Link
+                href={place.href}
+                className={`${styles.link} ${current === place.key ? styles.current : ''}`}
+                aria-current={current === place.key ? 'page' : undefined}
+              >
+                {place.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
 
-      <Link
-        href="/account"
-        className={`${styles.link} ${styles.account} ${isCurrent('/account') ? styles.current : ''}`}
-        aria-current={isCurrent('/account') ? 'page' : undefined}
-      >
-        Account
-      </Link>
-    </nav>
+        {account ? (
+          <Link
+            href={account.href}
+            className={`${styles.link} ${styles.account} ${current === 'account' ? styles.current : ''}`}
+            aria-current={current === 'account' ? 'page' : undefined}
+          >
+            {account.label}
+          </Link>
+        ) : null}
+      </nav>
+    </div>
   );
 }

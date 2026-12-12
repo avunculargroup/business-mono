@@ -68,9 +68,11 @@
   margin-bottom: 14px;
 }
 
-@media (max-width: 640px) {
+/* The compact top bar shares the shell's 900px breakpoint, where the tab bar
+   takes over. */
+@media (max-width: 900px) {
   .horizontal .product {
-    font-size: 20px;
+    font-size: 22px;
   }
 
   .horizontal .endorsement {
