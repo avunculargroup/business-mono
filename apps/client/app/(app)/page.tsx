@@ -248,11 +248,15 @@ function IndicatorTable({ series }: { series: IndicatorSeries[] }) {
       <table className={styles.table}>
         <thead>
           <tr>
-            <th scope="col">Series</th>
-            <th scope="col" className={styles.numeric}>
+            <th scope="col" className={styles.colSeries}>
+              Series
+            </th>
+            <th scope="col" className={`${styles.numeric} ${styles.colLatest}`}>
               Latest
             </th>
-            <th scope="col">As at</th>
+            <th scope="col" className={styles.colAsAt}>
+              As at
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -262,7 +266,7 @@ function IndicatorTable({ series }: { series: IndicatorSeries[] }) {
               <tr key={one.key}>
                 <th scope="row">{one.label}</th>
                 <td className={`${styles.numeric} mono`}>
-                  {latest ? latest.value : 'No observation held'}
+                  {latest ? <span className={styles.figure}>{latest.value}</span> : 'No observation held'}
                   {latest && one.unit ? <span className={styles.unit}> {one.unit}</span> : null}
                 </td>
                 <td>
