@@ -1082,6 +1082,28 @@ used to follow the narration stays, inside the Report section.
 Still to do (spec step 6): check the Brief in production on a populated and a quiet day, at
 phone and desktop widths, and measure the `indicators.series` payload the edition now fetches.
 
+### 2026-12-12 — colour, the BTS mark and the Prepare icon
+
+Chris's feedback after seeing the edition in production on a phone: good overall, but it
+wanted a little more colour, the BTS logo beside Minute, and a Prepare icon that doesn't look
+like The Brief's. He chose the "gold thread" option and `NotebookPen` from mockups on his design
+canvas.
+
+- **Gold now has two forms.** A dot still means freshness and nothing else. A line is the brand
+  accent: a 3px marker on the current tab, a 2px underline on the current desktop nav link and
+  Reference sub-nav item, the lockup's 28×2px gold rule above the Brief's masthead date, and a
+  16px tick before each section label. Never gold text, never gold on a figure. This amends
+  [the edition spec's "Gold only on `Freshness`" row](./edition-navigation-spec.md#evidence-for-each-structural-decision),
+  which is left as written; the rule is restated in the client README, the `Freshness` and
+  `EmptyDay` comments and the design skill's palette section.
+- **The BTS mark** sits before the horizontal lockup in the top bar at 28px, at every width.
+  It is decorative (the link is already named), and `public/bts-logo.svg` is a byte-for-byte
+  copy of the skill asset with `lib/brandMark.test.ts` guarding the drift, the same pattern as
+  the agents' `brandMark.test.ts`. `references/naming.md` records it as an app-bar rule, not a
+  fifth lockup variant.
+- **Prepare's tab icon** is `NotebookPen`. `FileText` and `Newspaper` are both a page with lines
+  and read as one shape at 22px.
+
 ---
 
 ## Open, and deliberately so

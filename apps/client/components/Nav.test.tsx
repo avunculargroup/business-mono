@@ -13,6 +13,15 @@ function currentLabels(): string[] {
 }
 
 describe('Nav', () => {
+  it('shows the BTS mark beside the lockup, hidden from assistive technology', () => {
+    render(<Nav />);
+
+    const home = screen.getByRole('link', { name: 'Minute, by Bitcoin Treasury Solutions' });
+    const mark = home.querySelector('img');
+    expect(mark).toHaveAttribute('src', '/bts-logo.svg');
+    expect(mark).toHaveAttribute('alt', '');
+  });
+
   it('offers the three places and Account, not the eight routes', () => {
     render(<Nav />);
 

@@ -89,6 +89,7 @@ A three-layer system:
 
 1. **Neutrals** — a warm, paper-toned greyscale (`#FAFAF8` → `#1A1915`). Never pure white, never pure black.
 2. **Accent (gold, singular)** — `#C9A84C` base, `#F0E4C0` light, `#9A7A2E` dark. Reads as BTS gold, *not* Bitcoin orange.
+   In Minute (`apps/client`) gold has two forms and they never swap. **A dot means freshness** and appears only in the `Freshness` component. **A line (2–3px) is the brand accent**: the current tab and nav link, the Brief's masthead rule, its section-label ticks. Never gold text (it fails contrast on the page background), never gold on a figure or a delta.
 3. **Semantic** — success `#3D7A5E`, warning `#B8860B`, destructive `#B04040`. Used for state only.
 
 All tokens in `colors_and_type.css`. **Never hard-code hex values in component code** — always go through `--color-*` CSS custom properties.

@@ -1,5 +1,7 @@
-/* Gold is freshness and nothing else, on any page. The moment gold means
-   "good" as well, it means neither. */
+/* Gold as a dot is freshness and nothing else, on any page. Gold also appears
+   in the shell as a line (the current place, the masthead rule, section ticks),
+   never as a dot, never as text and never on a figure, so the dot keeps its
+   one meaning. The moment gold means "good" as well, it means neither. */
 .freshness {
   display: inline-flex;
   align-items: center;
