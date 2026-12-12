@@ -47,6 +47,12 @@ export interface ReferenceSection {
 
 export const REFERENCE_SECTIONS: ReadonlyArray<ReferenceSection> = [
   {
+    href: '/editions',
+    label: 'Editions',
+    group: 'markets',
+    description: 'Every past Brief, by date.',
+  },
+  {
     href: '/indicators',
     label: 'Indicators',
     group: 'markets',

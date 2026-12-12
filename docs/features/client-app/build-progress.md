@@ -1130,6 +1130,31 @@ where it replaces the "Previous X on date" line.
 Still to do: once the migration applies, regenerate types, and check the change figures on the
 Brief and `/indicators` against the HQ dashboard for the same series.
 
+The migration applied on merge and the migrate workflow reported the generated types unchanged,
+so the hand-added view types matched. The check against HQ still needs a subscriber session.
+
+### 2026-12-12 — the editions archive
+
+[The editions spec](./editions-spec.md). Every published Brief is now reachable by date.
+
+- **Contract.** `ClientBriefRepository` gained `byDate(ctx, date)` and
+  `archive(ctx, opts) → Paginated<Brief>`, both published-only and never after `asOf`. Two
+  conformance cases, and both joined the stale-disclosure list. Broken deliberately against the
+  fixture adapter three times (archive reversed; byDate falling back to the latest; offset
+  ignored) and the suite went red each time.
+- **Supabase adapter.** `byDate` answers a malformed or future date with `null` without a
+  query. The contract cannot say "held", because fixture briefs are all published, so the
+  adapter's own tests cover it: dropping the `status` filter passed the contract and failed the
+  new test. The conformance seed now backs `market_reports` with a queryable dataset.
+- **Surfaces.** `/editions` groups by month and pages 30 at a time with `?page=n`; quiet days are
+  listed and tagged. `/editions/[date]` shows the Report and Findings as published and says in
+  the margin that What changed and the indicators are not reconstructed. A malformed date or a
+  day with no edition is a 404. The Brief's recent days link to their editions and its end gains
+  "All editions". Editions is the first section under Markets in Reference, and the hub shows
+  the archive's total.
+- **Components.** The masthead, numbered section, finding card and their styles moved to
+  `components/edition/`, so a past edition and today's Brief render a finding the same way.
+
 ---
 
 ## Open, and deliberately so

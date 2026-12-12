@@ -16,13 +16,14 @@ beforeEach(() => {
 });
 
 describe('ReferencePage', () => {
-  it('renders the three groups and the five sections', async () => {
+  it('renders the three groups and the six sections', async () => {
     render(await ReferencePage());
 
     for (const group of ['Markets', 'Precedent', 'Ecosystem']) {
       expect(screen.getByRole('heading', { level: 2, name: group })).toBeInTheDocument();
     }
     for (const [label, href] of [
+      ['Editions', '/editions'],
       ['Indicators', '/indicators'],
       ['Signals', '/signals'],
       ['Register', '/register'],
@@ -49,6 +50,8 @@ describe('ReferencePage', () => {
 
     expect(screen.getByText('2 series')).toBeInTheDocument();
     expect(screen.getByText(/^\d+ records?$/)).toBeInTheDocument();
+    // The archive's total, read from a one-row page.
+    expect(screen.getByText('2 editions')).toBeInTheDocument();
   });
 
   it('hides a meta whose read fails, and still renders the page', async () => {
@@ -81,6 +84,6 @@ describe('ReferencePage', () => {
   it('offers nothing that does not exist yet', async () => {
     render(await ReferencePage());
 
-    expect(document.body.textContent).not.toMatch(/Media|Editions|Papers/);
+    expect(document.body.textContent).not.toMatch(/Media|Papers/);
   });
 });

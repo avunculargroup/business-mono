@@ -199,6 +199,39 @@ const TEMPLATE_ROWS = [
 ];
 
 /**
+ * Three reports, stored out of date order so the adapter's `order` is what puts
+ * them newest first, and one of them held, so its `status` filter is what
+ * keeps a report nobody approved out of the archive.
+ */
+const REPORT_ROWS: Record<string, unknown>[] = [
+  {
+    id: 'report-quiet',
+    as_of: '2025-12-30',
+    status: 'published',
+    report_mode: 'quiet',
+    narration_markdown: 'Nothing cleared the materiality floor today.',
+    findings: [],
+  },
+  {
+    id: 'report-held',
+    as_of: '2025-12-29',
+    status: 'held',
+    report_mode: 'normal',
+    narration_markdown: 'Held for review.',
+    findings: [],
+  },
+  {
+    id: 'report-latest',
+    as_of: '2025-12-31',
+    status: 'published',
+    report_mode: 'normal',
+    narration_markdown: 'Two custody providers updated their attestation pages.',
+    findings: [],
+  },
+];
+
+
+/**
  * `clientType` shapes what the templates table returns, because the canned-
  * response fake cannot honour the adapter's own `.in('client_type', …)`.
  *
@@ -223,7 +256,7 @@ function seed(
   client.__setResponse('economic_indicators', { data: MACRO_ROWS, error: null });
   client.__setResponse('v_client_onchain_latest', { data: ONCHAIN_LATEST_ROWS, error: null });
   client.__setResponse('v_client_indicator_latest', { data: MACRO_LATEST_ROWS, error: null });
-  client.__setResponse('market_reports', { data: null, error: null });
+  client.__setDataset('market_reports', REPORT_ROWS);
   client.__setResponse('ecosystem_changes', {
     // The adapter's own `.eq('client_relevant', true)` is not honoured by the
     // canned-response fake, so the unpromoted row is handed back here
@@ -356,19 +389,40 @@ describe('the client adapter beyond the conformance suite', () => {
     expect(signal!.complianceClass).toBe('solvency_adjacent');
   });
 
+  it('keeps a held report out of the archive and out of byDate', async () => {
+    // The fixture adapter has no held briefs, so the contract cannot ask this;
+    // RLS also enforces it, but the adapter must not lean on that alone.
+    const client = createFakeSupabase();
+    seed(client, true);
+    const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
+
+    const archive = await repos.brief.archive(ctx);
+    expect(archive.items.map((brief) => brief.id)).not.toContain('report-held');
+    expect(archive.total).toBe(2);
+    expect(await repos.brief.byDate(ctx, '2025-12-29')).toBeNull();
+  });
+
+  it('answers a malformed or future date without querying', async () => {
+    const client = createFakeSupabase();
+    seed(client, true);
+    const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
+
+    expect(await repos.brief.byDate(ctx, 'not-a-date')).toBeNull();
+    expect(await repos.brief.byDate(ctx, '2099-01-01')).toBeNull();
+    expect(client.__buildersFor('market_reports')).toHaveLength(0);
+  });
+
   it('reads a quiet day from report_mode rather than from an empty findings array', async () => {
     const client = createFakeSupabase();
     seed(client, true);
-    client.__setResponse('market_reports', {
-      data: {
-        id: 'r-1',
-        as_of: '2026-09-10',
-        report_mode: 'quiet',
-        narration_markdown: 'Nothing cleared the materiality floor today.',
-        findings: [],
-      },
-      error: null,
-    });
+    client.__setDataset('market_reports', [{
+      id: 'r-1',
+      as_of: '2025-12-31',
+      status: 'published',
+      report_mode: 'quiet',
+      narration_markdown: 'Nothing cleared the materiality floor today.',
+      findings: [],
+    }]);
     const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
 
     const brief = await repos.brief.latest(ctx);
@@ -381,16 +435,14 @@ describe('the client adapter beyond the conformance suite', () => {
   it('does not call a populated brief quiet just because it has no findings', async () => {
     const client = createFakeSupabase();
     seed(client, true);
-    client.__setResponse('market_reports', {
-      data: {
-        id: 'r-2',
-        as_of: '2026-09-10',
-        report_mode: 'normal',
-        narration_markdown: 'Narration.',
-        findings: [],
-      },
-      error: null,
-    });
+    client.__setDataset('market_reports', [{
+      id: 'r-2',
+      as_of: '2025-12-31',
+      status: 'published',
+      report_mode: 'normal',
+      narration_markdown: 'Narration.',
+      findings: [],
+    }]);
     const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
 
     expect((await repos.brief.latest(ctx))!.isQuietDay).toBe(false);

@@ -16,7 +16,7 @@
  * reason no method here takes a principal: scoping is a constructor argument or
  * it does not exist. See `docs/features/demo-app/repository-contract.md`.
  */
-import type { ReadContext } from '../context';
+import type { Paginated, QueryOptions, ReadContext } from '../context';
 
 // ============================================================
 // Shared types
@@ -177,6 +177,18 @@ export interface ClientBriefRepository {
    */
   latest(ctx: ReadContext): Promise<Brief | null>;
   recent(ctx: ReadContext, days: number): Promise<Brief[]>;
+  /**
+   * The published brief for one date (`YYYY-MM-DD`, the report's `as_of`), or
+   * null when none published that day. Never one dated after `ctx.asOf`, the
+   * same rule as `latest()`.
+   */
+  byDate(ctx: ReadContext, date: string): Promise<Brief | null>;
+  /**
+   * Every published brief up to `ctx.asOf`, newest first. Quiet days included:
+   * a run of them is information, and an archive without them would make the
+   * record look busier than it was.
+   */
+  archive(ctx: ReadContext, opts?: QueryOptions): Promise<Paginated<Brief>>;
 }
 
 // ============================================================

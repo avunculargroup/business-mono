@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import type { Brief, Finding, IndicatorReading, Signal } from '@platform/data';
+import type { Brief, IndicatorReading, Signal } from '@platform/data';
 import { ChangeFigure } from '@/components/ChangeFigure';
 import { EmptyDay } from '@/components/EmptyDay';
+import { EditionSection, FindingList, Masthead, Stated } from '@/components/edition/Edition';
 import { Freshness } from '@/components/Freshness';
 import { Markdown } from '@/components/Markdown';
-import { editionDate, editionDay, editionLede, previousBrief } from '@/lib/edition';
+import { editionDate, editionDay, editionLede, editionPath, previousBrief } from '@/lib/edition';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
 import styles from './brief.module.css';
 
@@ -70,11 +71,7 @@ export default async function BriefPage() {
 
   return (
     <>
-      <header className={styles.masthead}>
-        {date ? <p className={styles.eyebrow}>{date}</p> : null}
-        <h1 className={styles.title}>The Brief</h1>
-        {lede ? <p className={styles.lede}>{lede}</p> : null}
-      </header>
+      <Masthead date={date} title="The Brief" lede={lede} />
 
       {sections.length > 1 ? (
         <nav className={styles.chips} aria-label="Sections of this Brief">
@@ -108,38 +105,32 @@ export default async function BriefPage() {
         </div>
       ) : (
         <>
-          <EditionSection id="report" number={number('report')} label="Report">
+          <EditionSection id="report" number={number('report')} label="Report" margin={RAIL.report}>
             <Markdown>{brief.narration}</Markdown>
             {brief.findings.length === 0 ? (
               /* Narration without findings. Unusual, and stated rather than
                  hidden — a reader should be able to tell that the rows are
                  absent from the data rather than from the page. */
-              <p className={styles.stated}>
-                This brief carries narration without individual findings attached.
-              </p>
+              <Stated>This brief carries narration without individual findings attached.</Stated>
             ) : null}
           </EditionSection>
 
           {brief.findings.length > 0 ? (
-            <EditionSection id="findings" number={number('findings')} label="Findings">
-              <ul className={styles.findings}>
-                {brief.findings.map((finding) => (
-                  <FindingRow key={finding.id} finding={finding} />
-                ))}
-              </ul>
+            <EditionSection id="findings" number={number('findings')} label="Findings" margin={RAIL.findings}>
+              <FindingList findings={brief.findings} />
             </EditionSection>
           ) : null}
         </>
       )}
 
       {changes !== null ? (
-        <EditionSection id="changes" number={number('changes')} label="What changed">
+        <EditionSection id="changes" number={number('changes')} label="What changed" margin={RAIL.changes}>
           <WhatChanged signals={changes} />
         </EditionSection>
       ) : null}
 
       {series.length > 0 ? (
-        <EditionSection id="indicators" number={number('indicators')} label="Indicators">
+        <EditionSection id="indicators" number={number('indicators')} label="Indicators" margin={RAIL.indicators}>
           <IndicatorTable series={series} />
         </EditionSection>
       ) : null}
@@ -158,8 +149,8 @@ type SectionId = 'report' | 'findings' | 'changes' | 'indicators';
 /**
  * How each section was produced, stated in the margin.
  *
- * Exact copy from the spec. The rail is where the edition says what it is and
- * is not, next to the thing it describes rather than in a footer nobody reads.
+ * Exact copy from the spec. The margin is where the edition says what it is
+ * and is not.
  */
 const RAIL: Record<SectionId, string> = {
   report: 'Narrated from the findings below. The narrator never sees raw series.',
@@ -171,30 +162,6 @@ const RAIL: Record<SectionId, string> = {
   indicators: 'Shown in one colour. A rise is a figure, not news.',
 };
 
-function EditionSection({
-  id,
-  number,
-  label,
-  children,
-}: {
-  id: SectionId;
-  number: string;
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section id={id} className={styles.section} aria-labelledby={`${id}-heading`}>
-      <div className={styles.body}>
-        <h2 id={`${id}-heading`} className={styles.label}>
-          {number} · {label}
-        </h2>
-        {children}
-      </div>
-      <p className={styles.margin}>{RAIL[id]}</p>
-    </section>
-  );
-}
-
 /**
  * Register and provider-page changes since the previous edition.
  *
@@ -205,7 +172,7 @@ function EditionSection({
 function WhatChanged({ signals }: { signals: Signal[] }) {
   if (signals.length === 0) {
     return (
-      <p className={styles.stated}>No changes on the watched registers since the previous Brief.</p>
+      <Stated>No changes on the watched registers since the previous Brief.</Stated>
     );
   }
 
@@ -307,82 +274,15 @@ function EndOfEdition({ brief, recent }: { brief: Brief; recent: Brief[] }) {
         {day ? `That's the Brief for ${day}.` : "That's the Brief."}
       </p>
       <RecentDays briefs={recent} currentId={brief.id} />
-      <Link href="/prepare" className={styles.more}>
-        Open Prepare
-      </Link>
+      <div className={styles.endLinks}>
+        <Link href="/editions" className={styles.more}>
+          All editions
+        </Link>
+        <Link href="/prepare" className={styles.more}>
+          Open Prepare
+        </Link>
+      </div>
     </footer>
-  );
-}
-
-/**
- * How a provenance basis reads to a subscriber.
- *
- * The contract's three words are precise and none of them explains itself on a
- * card. "Derived" in particular has to say whose derivation it is: a figure
- * this platform computed from a provider's series is a different kind of claim
- * from one the provider published, and the rail is where that distinction is
- * either made or lost.
- */
-const BASIS_LABEL: Record<Finding['provenance'][number]['basis'], string> = {
-  reported: 'as published',
-  observed: 'observed',
-  derived: 'computed from this source',
-};
-
-function FindingRow({ finding }: { finding: Finding }) {
-  return (
-    <li className={styles.finding}>
-      <div className={styles.findingHead}>
-        {/* The type as a neutral label. Never coloured by direction — a
-            threshold crossing is an event, not news. */}
-        <span className={styles.type}>{finding.findingType}</span>
-        <span className={styles.asAt}>
-          As at <span className="mono">{finding.asAt || 'not stated'}</span>
-        </span>
-      </div>
-
-      <h3 className={styles.headline}>
-        {finding.headline || 'This finding was stored without a description'}
-      </h3>
-
-      {finding.detail ? <p className={styles.detail}>{finding.detail}</p> : null}
-
-      {/* The measurement, not a sentence about it. A subscriber paying to be
-          told what changed is owed the figure and the distribution it was
-          judged against; without them the card is an assertion. */}
-      {finding.evidence.length > 0 ? (
-        <dl className={styles.evidence}>
-          {finding.evidence.map((row, index) => (
-            <div key={`${finding.id}-e${index}`} className={styles.evidenceRow}>
-              <dt className={styles.evidenceLabel}>{row.label}</dt>
-              <dd className={styles.evidenceValue}>{row.value}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
-
-      <div className={styles.rail}>
-        {finding.provenance.length === 0 ? (
-          /* Absence is a fact. A finding with no source says so rather than
-             rendering an empty rail that reads as "no rail needed". */
-          <span>Source not attached</span>
-        ) : (
-          finding.provenance.map((source, index) => (
-            <span key={`${finding.id}-p${index}`}>
-              {source.sourceUrl ? (
-                <a href={source.sourceUrl} target="_blank" rel="noreferrer noopener">
-                  {source.sourceName}
-                </a>
-              ) : (
-                source.sourceName
-              )}
-              {' · '}
-              {BASIS_LABEL[source.basis]}
-            </span>
-          ))
-        )}
-      </div>
-    </li>
   );
 }
 
@@ -404,8 +304,9 @@ function RecentDays({ briefs, currentId }: { briefs: Brief[]; currentId?: string
         <summary className={styles.summary}>The last seven days ({earlier.length})</summary>
         <ul className={styles.recentList}>
           {earlier.map((brief) => (
-            <li key={brief.id} className={styles.recentItem}>
-              <span className={styles.recentDate}>{brief.publishedAt}</span>
+            <li key={brief.id}>
+              <Link href={editionPath(brief)} className={styles.recentItem}>
+              <span className={styles.recentDate}>{brief.publishedAt.slice(0, 10)}</span>
               {brief.isQuietDay ? (
                 <span className={styles.quietTag}>Quiet day</span>
               ) : (
@@ -422,6 +323,7 @@ function RecentDays({ briefs, currentId }: { briefs: Brief[]; currentId?: string
                   ) : null}
                 </span>
               )}
+              </Link>
             </li>
           ))}
         </ul>

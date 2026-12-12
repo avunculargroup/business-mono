@@ -53,10 +53,10 @@ for directory classification, and `/signals` for signal promotion.
 
 ## Routes
 
-Nine authenticated, four outside the shell. Anything not listed is out of MVP scope.
+Ten authenticated, four outside the shell. Anything not listed is out of MVP scope.
 
 The authenticated routes are grouped into three places — **The Brief** (`/`), **Reference**
-(`/reference` and the five sections under it) and **Prepare** — plus Account. The grouping is
+(`/reference` and the six sections under it) and **Prepare** — plus Account. The grouping is
 navigation only: routes stay flat. `lib/navigation.ts` holds the places and sections, and the
 top bar, the phone tab bar, the Reference sub-nav and the `/reference` hub all read from it.
 See [the edition and navigation spec](../../docs/features/client-app/edition-navigation-spec.md).
@@ -64,7 +64,8 @@ See [the edition and navigation spec](../../docs/features/client-app/edition-nav
 | Route | Purpose |
 |---|---|
 | `/` | The Brief, laid out as a dated edition: report, findings, what changed since the previous brief, latest indicators. Three states, not two — see below |
-| `/reference` | The Reference hub: the five sections below in three groups, with counts where a read gives them |
+| `/reference` | The Reference hub: the six sections below in three groups, with counts where a read gives them |
+| `/editions` · `/editions/[date]` | Every past Brief by date, grouped by month, 30 to a page; one edition as published (Report and Findings only). See [the editions spec](../../docs/features/client-app/editions-spec.md) |
 | `/signals` | What changed at the vendors and registers that matter |
 | `/indicators` | Macro and on-chain series, as reference data |
 | `/register` · `/register/[slug]` | Precedent research. Implementation facts only, each row citable into a pack |

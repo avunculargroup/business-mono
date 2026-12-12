@@ -25,6 +25,7 @@ describe('ReferenceNav', () => {
     const labels = Array.from(nav.querySelectorAll('a')).map((a) => a.textContent);
     expect(labels).toEqual([
       'All reference',
+      'Editions',
       'Indicators',
       'Signals',
       'Register',

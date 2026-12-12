@@ -23,6 +23,7 @@ import {
   type Signal,
 } from '@platform/data';
 import { blocked } from '../blocked';
+import { paginate } from '../paginate';
 import {
   CLEARED_FACT_KEYS,
   UNCLEARED_FACT_KEY,
@@ -139,6 +140,21 @@ export function createClientFixtureContext(
       const anchor = anchorFor(options, ctx);
       const cutoff = new Date(anchor.getTime() - days * 86_400_000).toISOString();
       return briefs(anchor).filter((row: Brief) => row.publishedAt >= cutoff);
+    },
+    async byDate(ctx, date) {
+      gate();
+      const anchor = anchorFor(options, ctx);
+      if (date > anchor.toISOString().slice(0, 10)) return null;
+      return briefs(anchor).find((row: Brief) => row.publishedAt.slice(0, 10) === date) ?? null;
+    },
+    async archive(ctx, opts) {
+      gate();
+      const anchor = anchorFor(options, ctx);
+      const asOf = anchor.toISOString();
+      return paginate(
+        briefs(anchor).filter((row: Brief) => row.publishedAt <= asOf),
+        opts,
+      );
     },
   };
 
