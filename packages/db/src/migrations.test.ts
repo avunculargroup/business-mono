@@ -169,6 +169,7 @@ describe('security-definer functions', () => {
   const ANON_CALLABLE: Record<string, string> = {
     is_team_member: 'RLS policies call it, and a policy runs as the querying role',
     current_client_account_id: 'RLS policies call it, and a policy runs as the querying role',
+    current_client_type: 'RLS policies call it, and a policy runs as the querying role',
     client_invite_details: 'the invite page reads it before sign-in',
     redeem_client_invite: 'refuses any call without a signed-in session',
     assert_not_client_user: 'a trigger function; fails when called directly',
