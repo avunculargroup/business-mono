@@ -295,6 +295,26 @@ describe('extractNewsMetadata — rba-minutes-roundup regression', () => {
     expect(flags).toEqual(['lead_has_no_new_key_point']);
   });
 
+  it('keeps a section that came back with more than four points, trimmed to four with new points kept', async () => {
+    generateMock.mockImplementation(async (messages: Array<{ content: string }>) => {
+      const prompt = messages[0]!.content;
+      if (prompt.includes('Newsletter:\n')) return { object: META };
+      if (prompt.includes('Section: Rate split deepens')) {
+        return { object: { key_points: [
+          { text: 'b1', kind: 'background' },
+          { text: 'b2', kind: 'background' },
+          { text: 'o1', kind: 'opinion' },
+          { text: 'b3', kind: 'background' },
+          { text: 'n1', kind: 'new' },
+        ] } };
+      }
+      return { object: { key_points: [{ text: 'Later story.', kind: 'new' }] } };
+    });
+    const { data } = await extractNewsMetadata({ title: 'T', source: 'S', content: fixture, publishedAt: PUBLISHED, multiStory: true });
+    const lead = data!.key_points.filter((p) => p.text !== 'Later story.');
+    expect(lead.map((p) => p.text)).toEqual(['b1', 'b2', 'o1', 'n1']);
+  });
+
   it('runs the whole-item path for a multi-story source whose email does not split', async () => {
     generateMock.mockResolvedValueOnce({ object: validExtraction(REAL_503_CHAR_SUMMARY) });
     await extractNewsMetadata({ title: 'T', source: 'S', content: 'Just one story, no sections at all, long enough to count.', publishedAt: PUBLISHED, multiStory: true });

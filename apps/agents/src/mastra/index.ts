@@ -5,6 +5,7 @@ import { Observability, SamplingStrategyType, DefaultExporter, CloudExporter } f
 import { PinoLogger } from '@mastra/loggers';
 import type { ApiRouteHandler } from '@mastra/core/server';
 import { getResolvedMastraDbUrl } from '../lib/resolveDbUrl.js';
+import { createMastraStorePool } from '../lib/mastraPgPool.js';
 import { createLogger } from '../lib/logger.js';
 import { simon } from '../agents/simon/index.js';
 import { archie } from '../agents/archivist/index.js';
@@ -69,7 +70,8 @@ const resolvedDbUrl = await getResolvedMastraDbUrl();
 
 const storage = new PostgresStore({
   id: 'default',
-  connectionString: resolvedDbUrl,
+  // Our own pool for its keepalive and timeouts — see lib/mastraPgPool.ts.
+  pool: createMastraStorePool(resolvedDbUrl),
   // Opt-in, age-based retention bounding the growth tables in the Mastra
   // Postgres (MASTRA_DB_URL) — thread memory, observability spans, workflow
   // run snapshots, and schedule fire history all accumulate rows unbounded as
