@@ -28,7 +28,7 @@ describe('TabBar', () => {
   it.each([
     ['/', 'The Brief'],
     ['/register/x', 'Reference'],
-    ['/directory/how-we-make-money', 'Reference'],
+    ['/account/how-we-make-money', 'Account'],
     ['/prepare/y', 'Prepare'],
     ['/account', 'Account'],
   ])('marks exactly one tab current on %s', (path, label) => {

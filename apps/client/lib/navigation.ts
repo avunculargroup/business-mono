@@ -12,13 +12,18 @@
  *
  * Each entry names its `route`, and an edition shows only the entries it
  * allows (`lib/client-editions/`). This stays the catalogue; editions select
- * from it. A `null` route is never gated by edition — the Reference hub.
+ * from it. A `null` route is never gated by edition: the Reference hub.
  *
  * Spec: `docs/features/client-app/edition-navigation-spec.md`, and
  * `client-edition-config-spec.md` for the edition filter.
  */
 
-import { allows, type ClientEditionConfig, type RouteKey } from './client-editions';
+import {
+  allows,
+  type ClientEditionConfig,
+  type ReferenceGroupKey,
+  type RouteKey,
+} from './client-editions';
 
 export type PrimaryKey = 'brief' | 'reference' | 'prepare' | 'account';
 
@@ -34,73 +39,27 @@ export const PRIMARY: ReadonlyArray<{
   { key: 'account', href: '/account', label: 'Account', route: 'account' },
 ];
 
-export type ReferenceGroup = 'markets' | 'precedent' | 'ecosystem';
+export type ReferenceGroup = ReferenceGroupKey;
 
-export const REFERENCE_GROUPS: ReadonlyArray<{
-  key: ReferenceGroup;
-  title: string;
-  caption: string;
-}> = [
-  { key: 'markets', title: 'Markets', caption: 'What the numbers did, and when' },
-  {
-    key: 'precedent',
-    title: 'Precedent',
-    caption: 'How others handled accounting, custody and disclosure',
-  },
-  { key: 'ecosystem', title: 'Ecosystem', caption: 'Who provides what' },
+/** Captions and section descriptions are copy, and live in the edition config. */
+export const REFERENCE_GROUPS: ReadonlyArray<{ key: ReferenceGroup; title: string }> = [
+  { key: 'markets', title: 'Markets' },
+  { key: 'precedent', title: 'Precedent' },
 ];
 
 export interface ReferenceSection {
   href: string;
   label: string;
   group: ReferenceGroup;
-  route: RouteKey | null;
-  description: string;
+  route: RouteKey;
 }
 
 export const REFERENCE_SECTIONS: ReadonlyArray<ReferenceSection> = [
-  {
-    href: '/editions',
-    route: 'editions',
-    label: 'Editions',
-    group: 'markets',
-    description: 'Every past Brief, by date.',
-  },
-  {
-    href: '/indicators',
-    route: 'indicators',
-    label: 'Indicators',
-    group: 'markets',
-    description: 'Each series with its source and update cadence.',
-  },
-  {
-    href: '/signals',
-    route: 'signals',
-    label: 'Signals',
-    group: 'markets',
-    description: 'Changes on the registers and provider pages Minute watches.',
-  },
-  {
-    href: '/register',
-    route: 'register',
-    label: 'Register',
-    group: 'precedent',
-    description: 'Entities holding bitcoin: what each disclosed, and where.',
-  },
-  {
-    href: '/library',
-    route: 'library',
-    label: 'Library',
-    group: 'precedent',
-    description: 'Dated, reviewed reference material for your role.',
-  },
-  {
-    href: '/directory',
-    route: null,
-    label: 'Directory',
-    group: 'ecosystem',
-    description: 'Providers, their registrations and published fees.',
-  },
+  { href: '/editions', label: 'Editions', group: 'markets', route: 'editions' },
+  { href: '/indicators', label: 'Indicators', group: 'markets', route: 'indicators' },
+  { href: '/signals', label: 'Signals', group: 'markets', route: 'signals' },
+  { href: '/register', label: 'Register', group: 'precedent', route: 'register' },
+  { href: '/library', label: 'Library', group: 'precedent', route: 'library' },
 ];
 
 export const REFERENCE_HUB = '/reference';

@@ -31,7 +31,6 @@ describe('ReferenceNav', () => {
       'Signals',
       'Register',
       'Library',
-      'Directory',
     ]);
   });
 

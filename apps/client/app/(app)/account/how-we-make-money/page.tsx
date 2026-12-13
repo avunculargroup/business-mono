@@ -2,12 +2,14 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
 import page from '@/components/Page.module.css';
-import styles from '../directory.module.css';
+import styles from './how-we-make-money.module.css';
 
 export const metadata: Metadata = { title: 'How we make money' };
 
 /**
- * A route, not a footer.
+ * A route, not a footer. Linked from Account and from the shell's footer,
+ * beside the information notice. It moved here from `/directory` when the
+ * Directory was removed; its copy is unchanged until its rewrite.
  *
  * Generated from `commercial_relationships` rather than maintained by hand,
  * which is provenance-first applied to BTS's own revenue. If the table is ever
@@ -24,8 +26,8 @@ export default async function HowWeMakeMoneyPage() {
 
   return (
     <>
-      <Link href="/directory" className={page.lede}>
-        ← Directory
+      <Link href="/account" className={page.lede}>
+        ← Account
       </Link>
 
       <header className={page.header}>

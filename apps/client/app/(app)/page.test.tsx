@@ -13,6 +13,7 @@ vi.mock('@/lib/repositories', async () => {
   };
 });
 
+import { CLIENT_EDITIONS } from '@/lib/client-editions';
 import BriefPage from './page';
 
 beforeEach(() => {
@@ -281,5 +282,13 @@ describe('BriefPage as an edition', () => {
     expect(document.getElementById('indicators')).not.toBeNull();
     expect(document.getElementById('changes')).toBeNull();
     expect(document.body.textContent).not.toMatch(/That's the Brief/);
+  });
+
+  it('takes its margin rail from the edition config', async () => {
+    render(await BriefPage());
+
+    const rail = CLIENT_EDITIONS.corporate.copy.briefMargin;
+    expect(screen.getByText(rail.report)).toBeInTheDocument();
+    expect(screen.getByText(rail.indicators)).toBeInTheDocument();
   });
 });

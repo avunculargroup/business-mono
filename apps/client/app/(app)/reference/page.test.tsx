@@ -9,6 +9,7 @@ vi.mock('@/lib/repositories', async () => {
   return { ...actual, requireClientRepositories: vi.fn(async () => repositories) };
 });
 
+import { CLIENT_EDITIONS } from '@/lib/client-editions';
 import ReferencePage from './page';
 
 beforeEach(() => {
@@ -16,10 +17,10 @@ beforeEach(() => {
 });
 
 describe('ReferencePage', () => {
-  it('renders the three groups and the six sections', async () => {
+  it('renders the two groups and the five sections', async () => {
     render(await ReferencePage());
 
-    for (const group of ['Markets', 'Precedent', 'Ecosystem']) {
+    for (const group of ['Markets', 'Precedent']) {
       expect(screen.getByRole('heading', { level: 2, name: group })).toBeInTheDocument();
     }
     for (const [label, href] of [
@@ -28,13 +29,34 @@ describe('ReferencePage', () => {
       ['Signals', '/signals'],
       ['Register', '/register'],
       ['Library', '/library'],
-      ['Directory', '/directory'],
     ]) {
       expect(screen.getByRole('link', { name: new RegExp(`^${label}`) })).toHaveAttribute(
         'href',
         href,
       );
     }
+    expect(screen.queryByRole('heading', { name: 'Ecosystem' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Directory/ })).not.toBeInTheDocument();
+  });
+
+  it('takes its lede, captions and descriptions from the edition config', async () => {
+    render(await ReferencePage());
+
+    const { copy } = CLIENT_EDITIONS.corporate;
+    expect(screen.getByText(copy.ledes.reference)).toBeInTheDocument();
+    expect(screen.getByText(copy.referenceCaptions.markets)).toBeInTheDocument();
+    expect(screen.getByText(copy.referenceDescriptions.register!)).toBeInTheDocument();
+  });
+
+  it('leaves the Register out of the SMSF edition, and does not read it', async () => {
+    const list = vi.fn(async () => []);
+    repositories = withEmptyReads(fakeClientRepositories('smsf'), { register: { list } });
+
+    render(await ReferencePage());
+
+    expect(screen.queryByRole('link', { name: /^Register/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Library/ })).toBeInTheDocument();
+    expect(list).not.toHaveBeenCalled();
   });
 
   it('puts each section under its group', async () => {

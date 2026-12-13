@@ -34,11 +34,7 @@ export default async function PreparePage() {
     <>
       <header className={page.header}>
         <h1 className={page.title}>Prepare</h1>
-        <p className={page.lede}>
-          Work through a structured set of questions and take away a document that reads as
-          though someone who understood the obligations wrote it. The questions are ours. The
-          answers are yours, and they stay on this device.
-        </p>
+        <p className={page.lede}>{edition.copy.ledes.prepare}</p>
       </header>
 
       {/* Said once, plainly, at the top. No modal, no "are you sure", no

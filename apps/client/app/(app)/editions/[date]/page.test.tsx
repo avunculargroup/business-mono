@@ -14,6 +14,7 @@ const notFound = vi.fn(() => {
 });
 vi.mock('next/navigation', () => ({ notFound: () => notFound() }));
 
+import { CLIENT_EDITIONS } from '@/lib/client-editions';
 import EditionPage from './page';
 
 const params = (date: string) => ({ params: Promise.resolve({ date }) });
@@ -82,5 +83,14 @@ describe('EditionPage', () => {
 
   it('is a 404 for a date with no edition', async () => {
     await expect(EditionPage(params('1900-01-01'))).rejects.toThrow('NEXT_NOT_FOUND');
+  });
+
+  it('takes its margin copy from the edition config', async () => {
+    const { populated } = await fixtureDates();
+    render(await EditionPage(params(populated)));
+
+    const margin = CLIENT_EDITIONS.corporate.copy.pastEditionMargin;
+    expect(screen.getByText(margin.report)).toBeInTheDocument();
+    expect(screen.getByText(margin.findings)).toBeInTheDocument();
   });
 });

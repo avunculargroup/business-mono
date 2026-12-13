@@ -7,6 +7,7 @@ import { EditionSection, FindingList, Masthead, Stated } from '@/components/edit
 import { Freshness } from '@/components/Freshness';
 import { Markdown } from '@/components/Markdown';
 import { editionDate, editionDay, editionLede, editionPath, previousBrief } from '@/lib/edition';
+import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
 import styles from './brief.module.css';
 
@@ -33,8 +34,12 @@ export const metadata: Metadata = { title: 'The Brief' };
  * `docs/features/client-app/edition-navigation-spec.md`.
  */
 export default async function BriefPage() {
-  const repositories = await requireClientRepositories();
+  const [repositories, edition] = await Promise.all([
+    requireClientRepositories(),
+    requireClientEdition(),
+  ]);
   const ctx = readContext();
+  const rail = edition.copy.briefMargin;
 
   // `indicators.latest` is one row per series — the figure and its change,
   // without the history behind them.
@@ -105,7 +110,7 @@ export default async function BriefPage() {
         </div>
       ) : (
         <>
-          <EditionSection id="report" number={number('report')} label="Report" margin={RAIL.report}>
+          <EditionSection id="report" number={number('report')} label="Report" margin={rail.report}>
             <Markdown>{brief.narration}</Markdown>
             {brief.findings.length === 0 ? (
               /* Narration without findings. Unusual, and stated rather than
@@ -116,7 +121,7 @@ export default async function BriefPage() {
           </EditionSection>
 
           {brief.findings.length > 0 ? (
-            <EditionSection id="findings" number={number('findings')} label="Findings" margin={RAIL.findings}>
+            <EditionSection id="findings" number={number('findings')} label="Findings" margin={rail.findings}>
               <FindingList findings={brief.findings} />
             </EditionSection>
           ) : null}
@@ -124,13 +129,13 @@ export default async function BriefPage() {
       )}
 
       {changes !== null ? (
-        <EditionSection id="changes" number={number('changes')} label="What changed" margin={RAIL.changes}>
+        <EditionSection id="changes" number={number('changes')} label="What changed" margin={rail.changes}>
           <WhatChanged signals={changes} />
         </EditionSection>
       ) : null}
 
       {series.length > 0 ? (
-        <EditionSection id="indicators" number={number('indicators')} label="Indicators" margin={RAIL.indicators}>
+        <EditionSection id="indicators" number={number('indicators')} label="Indicators" margin={rail.indicators}>
           <IndicatorTable series={series} />
         </EditionSection>
       ) : null}
@@ -152,16 +157,6 @@ type SectionId = 'report' | 'findings' | 'changes' | 'indicators';
  * Exact copy from the spec. The margin is where the edition says what it is
  * and is not.
  */
-const RAIL: Record<SectionId, string> = {
-  report: 'Narrated from the findings below. The narrator never sees raw series.',
-  findings:
-    'A finding appears only after it clears a materiality floor. On days when none does, '
-    + 'the Brief says so.',
-  changes:
-    'Changes on the registers and provider pages Minute watches. Each row links to its source.',
-  indicators: 'Shown in one colour. A rise is a figure, not news.',
-};
-
 /**
  * Register and provider-page changes since the previous edition.
  *

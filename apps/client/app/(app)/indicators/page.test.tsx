@@ -9,6 +9,7 @@ vi.mock('@/lib/repositories', async () => {
   return { ...actual, requireClientRepositories: vi.fn(async () => repositories) };
 });
 
+import { CLIENT_EDITIONS } from '@/lib/client-editions';
 import IndicatorsPage from './page';
 
 function card(label: string): HTMLElement {
@@ -50,5 +51,11 @@ describe('IndicatorsPage', () => {
     render(await IndicatorsPage());
 
     expect(screen.getByText('No series are currently available')).toBeInTheDocument();
+  });
+
+  it('takes its lede from the edition config', async () => {
+    render(await IndicatorsPage());
+
+    expect(screen.getByText(CLIENT_EDITIONS.corporate.copy.ledes.indicators)).toBeInTheDocument();
   });
 });

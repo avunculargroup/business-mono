@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Nav } from '@/components/Nav';
 import { ReferenceNav } from '@/components/ReferenceNav';
 import { TabBar } from '@/components/TabBar';
@@ -43,7 +44,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <main id="content" className={styles.content}>
           {children}
         </main>
-        <InformationNotice />
+        <footer className={styles.footer}>
+          <InformationNotice />
+          {/* Beside the notice, not inside it: the notice's text and its single
+              placement here are fixed. */}
+          <p className={styles.footerLinks}>
+            <Link href="/account/how-we-make-money">How we make money</Link>
+          </p>
+        </footer>
         <TabBar />
       </div>
     </ClientEditionProvider>

@@ -17,12 +17,11 @@ describe('primaryFor', () => {
     ['/register', 'reference'],
     ['/register/locate-technologies', 'reference'],
     ['/library', 'reference'],
-    ['/directory', 'reference'],
-    ['/directory/how-we-make-money', 'reference'],
     ['/prepare', 'prepare'],
     ['/prepare/board-paper', 'prepare'],
     ['/account', 'account'],
     ['/account/seats', 'account'],
+    ['/account/how-we-make-money', 'account'],
   ] as const)('%s belongs to %s', (pathname, key) => {
     expect(primaryFor(pathname)).toBe(key);
   });
@@ -48,7 +47,7 @@ describe('referenceSectionFor', () => {
 
   it('finds the section for a sub-path', () => {
     expect(referenceSectionFor('/register/locate-technologies')?.href).toBe('/register');
-    expect(referenceSectionFor('/directory/how-we-make-money')?.href).toBe('/directory');
+    expect(referenceSectionFor('/editions/2026-12-01')?.href).toBe('/editions');
   });
 
   it('returns null outside Reference', () => {
@@ -66,5 +65,10 @@ describe('the configuration', () => {
   it('puts every section in a group that exists', () => {
     const groups = new Set(REFERENCE_GROUPS.map((g) => g.key));
     for (const section of REFERENCE_SECTIONS) expect(groups.has(section.group)).toBe(true);
+  });
+
+  it('has no Directory: it was removed from both editions', () => {
+    expect(REFERENCE_SECTIONS.map((s) => s.href)).not.toContain('/directory');
+    expect(isReferencePath('/directory')).toBe(false);
   });
 });

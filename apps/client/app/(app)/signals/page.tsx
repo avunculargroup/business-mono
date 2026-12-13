@@ -35,11 +35,7 @@ export default async function SignalsPage() {
     <>
       <header className={page.header}>
         <h1 className={page.title}>Signals</h1>
-        <p className={page.lede}>
-          What has changed at the vendors, registers and standards that matter. Every entry is
-          a stated change with a date and a source. A release is an event, not news — nothing
-          here is characterised as good or bad.
-        </p>
+        <p className={page.lede}>{edition.copy.ledes.signals}</p>
       </header>
 
       {ordered.length === 0 ? (

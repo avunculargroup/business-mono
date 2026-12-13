@@ -9,6 +9,7 @@ vi.mock('@/lib/repositories', async () => {
   return { ...actual, requireClientRepositories: vi.fn(async () => repositories) };
 });
 
+import { CLIENT_EDITIONS } from '@/lib/client-editions';
 import RegisterPage from './page';
 
 beforeEach(() => {
@@ -39,5 +40,11 @@ describe('RegisterPage', () => {
     render(await RegisterPage());
 
     expect(document.body.textContent?.trim().length).toBeGreaterThan(0);
+  });
+
+  it('takes its lede from the edition config', async () => {
+    render(await RegisterPage());
+
+    expect(screen.getByText(CLIENT_EDITIONS.corporate.copy.ledes.register)).toBeInTheDocument();
   });
 });
