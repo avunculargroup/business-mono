@@ -42,6 +42,39 @@ describe('fetchFeed', () => {
     expect(fetchMock.mock.calls[1][0]).toContain('r.jina.ai');
   });
 
+  it('retries the direct fetch once after a network error before trying Jina', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('fetch failed'))
+      .mockResolvedValueOnce(response(RSS));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const pending = fetchFeed('https://anchor.fm/s/abc/podcast/rss');
+    await vi.runAllTimersAsync();
+    const feed = await pending;
+    vi.useRealTimers();
+
+    expect(feed.items?.[0]?.title).toBe('Hello');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([
+      'https://anchor.fm/s/abc/podcast/rss',
+      'https://anchor.fm/s/abc/podcast/rss',
+    ]);
+  });
+
+  it('does not retry the direct fetch on an HTTP error status', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(response('Forbidden', false, 403))
+      .mockResolvedValueOnce(response(RSS));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await fetchFeed('https://bitcoinmagazine.com/feed');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][0]).toContain('r.jina.ai');
+  });
+
   it('throws a combined error when both the direct fetch and Jina fail', async () => {
     const fetchMock = vi
       .fn()
