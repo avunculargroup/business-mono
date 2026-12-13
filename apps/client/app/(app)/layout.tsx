@@ -2,6 +2,8 @@ import { Nav } from '@/components/Nav';
 import { ReferenceNav } from '@/components/ReferenceNav';
 import { TabBar } from '@/components/TabBar';
 import { InformationNotice } from '@/components/InformationNotice';
+import { ClientEditionProvider } from '@/lib/client-editions/context';
+import { requireClientEdition } from '@/lib/client-editions/resolve';
 import styles from './shell.module.css';
 
 /**
@@ -20,22 +22,30 @@ import styles from './shell.module.css';
  * phone, and the Reference sections' own row (`ReferenceNav`) inside Reference.
  * All three read `lib/navigation.ts`. See
  * `docs/features/client-app/edition-navigation-spec.md`.
+ *
+ * The subscriber's edition is resolved here, once, and handed to the nav
+ * through `ClientEditionProvider`; a session with none goes to `/no-access`.
+ * See `docs/features/client-app/client-edition-config-spec.md`.
  */
-export default function AppLayout({ children }: { children: React.ReactNode }) {
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const edition = await requireClientEdition();
+
   return (
-    <div className={styles.shell}>
-      <a href="#content" className={styles.skip}>
-        Skip to content
-      </a>
-      <header className={styles.header}>
-        <Nav />
-        <ReferenceNav />
-      </header>
-      <main id="content" className={styles.content}>
-        {children}
-      </main>
-      <InformationNotice />
-      <TabBar />
-    </div>
+    <ClientEditionProvider edition={edition}>
+      <div className={styles.shell}>
+        <a href="#content" className={styles.skip}>
+          Skip to content
+        </a>
+        <header className={styles.header}>
+          <Nav />
+          <ReferenceNav />
+        </header>
+        <main id="content" className={styles.content}>
+          {children}
+        </main>
+        <InformationNotice />
+        <TabBar />
+      </div>
+    </ClientEditionProvider>
   );
 }

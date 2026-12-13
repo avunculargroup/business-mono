@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { BookOpen, Newspaper, NotebookPen, UserRound, type LucideIcon } from 'lucide-react';
-import { PRIMARY, primaryFor, type PrimaryKey } from '@/lib/navigation';
+import { useClientEdition } from '@/lib/client-editions/context';
+import { PRIMARY, primaryFor, shownIn, type PrimaryKey } from '@/lib/navigation';
 import styles from './TabBar.module.css';
 
 const ICONS: Record<PrimaryKey, LucideIcon> = {
@@ -32,11 +33,12 @@ const ICONS: Record<PrimaryKey, LucideIcon> = {
  */
 export function TabBar() {
   const current = primaryFor(usePathname());
+  const edition = useClientEdition();
 
   return (
     <nav className={styles.bar} aria-label="Main">
       <ul className={styles.tabs}>
-        {PRIMARY.map((place) => {
+        {PRIMARY.filter((place) => shownIn(edition, place)).map((place) => {
           const Icon = ICONS[place.key];
           const isCurrent = current === place.key;
           return (
