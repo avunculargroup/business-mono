@@ -1,0 +1,67 @@
+import type { ClientType } from '@platform/data';
+
+/**
+ * Every route a subscriber can be granted.
+ *
+ * Media and the BTS services page are reserved: each gets a key here when it
+ * is built, and both editions allow it. A path with no key — the Reference hub,
+ * `/disclosure`, `/logout`, `/no-access`, `/not-in-edition` — is never gated by
+ * edition. Spec: `docs/features/client-app/client-edition-config-spec.md`.
+ */
+export type RouteKey =
+  | 'brief'
+  | 'editions'
+  | 'indicators'
+  | 'signals'
+  | 'register'
+  | 'library'
+  | 'prepare'
+  | 'account';
+
+/** Every page whose header copy the config owns. */
+export type PageKey =
+  | 'editions'
+  | 'indicators'
+  | 'signals'
+  | 'register'
+  | 'library'
+  | 'reference'
+  | 'prepare'
+  | 'prepareTemplate'
+  | 'account'
+  | 'notInEdition';
+
+/** The Reference hub's groups. Ecosystem went with the Directory. */
+export type ReferenceGroupKey = 'markets' | 'precedent';
+
+/**
+ * One Minute edition: what its subscribers see.
+ *
+ * Plain and serialisable — no functions, no reads — so the server layout can
+ * hand it straight to client components. Copy that needs a value carries a
+ * `{name}` token for `fill()`.
+ *
+ * Entitlement is not decided here alone. `routes` drives the nav and the
+ * middleware, and RLS refuses the rows regardless: the config says what is
+ * relevant, the database says what is allowed.
+ */
+export interface ClientEditionConfig {
+  key: ClientType;
+  /** Shown on Account. Placeholder until the edition names are decided. */
+  name: string;
+  /** Routes this edition may reach. Anything absent is refused. */
+  routes: ReadonlyArray<RouteKey>;
+  /** Signals change-type prefixes, most relevant first. Ordering only; hides nothing. */
+  signalWeights: ReadonlyArray<string>;
+  copy: {
+    ledes: Readonly<Record<PageKey, string>>;
+    /** The Brief's margin rail, keyed by section. */
+    briefMargin: Readonly<Record<'report' | 'findings' | 'changes' | 'indicators', string>>;
+    /** A past edition's margin: `report` also closes a quiet day. */
+    pastEditionMargin: Readonly<Record<'report' | 'findings', string>>;
+    /** Reference hub and sub-nav text, keyed by RouteKey. */
+    referenceDescriptions: Readonly<Partial<Record<RouteKey, string>>>;
+    /** Reference hub group captions. */
+    referenceCaptions: Readonly<Record<ReferenceGroupKey, string>>;
+  };
+}
