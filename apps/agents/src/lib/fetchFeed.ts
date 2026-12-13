@@ -72,9 +72,28 @@ export async function fetchText(
 // blocks the direct request can't. The XML is handed to rss-parser via
 // parseString. X-Return-Format: html keeps Jina's response as raw markup so the
 // feed XML survives for the parser.
+// One pause before retrying a direct fetch that failed below HTTP.
+const NETWORK_RETRY_DELAY_MS = 1_000;
+
+// A direct fetch that never got an HTTP response ("fetch failed": a reset,
+// DNS or TLS blip) is retried once before Jina. Bitcoin Magazine's anchor.fm
+// feed failed that way on 3 days in 8 in Dec 2026, and Jina then refused it
+// with a 422, so the source was lost for the day. An HTTP status is a real
+// answer from the server and goes straight to Jina as before.
+async function fetchDirect(feedUrl: string): Promise<string> {
+  const headers = { 'User-Agent': BROWSER_UA, Accept: FEED_ACCEPT };
+  try {
+    return await fetchText(feedUrl, headers);
+  } catch (err) {
+    if (err instanceof Error && err.message.startsWith('HTTP ')) throw err;
+    await new Promise((resolve) => setTimeout(resolve, NETWORK_RETRY_DELAY_MS));
+    return await fetchText(feedUrl, headers);
+  }
+}
+
 async function fetchFeedXml(feedUrl: string): Promise<string> {
   try {
-    return await fetchText(feedUrl, { 'User-Agent': BROWSER_UA, Accept: FEED_ACCEPT });
+    return await fetchDirect(feedUrl);
   } catch (directErr) {
     try {
       return await fetchText(`https://r.jina.ai/${encodeURIComponent(feedUrl)}`, {

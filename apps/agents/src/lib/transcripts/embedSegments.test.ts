@@ -221,12 +221,39 @@ describe('embedEpisodeSegments', () => {
     fake.__setResponses('transcript_segments', [
       { data: null, error: null }, // delete
       { data: null, error: null }, // batch 1
-      { data: null, error: { message: 'canceling statement due to statement timeout' } },
+      { data: null, error: { message: 'duplicate key value violates unique constraint' } },
     ]);
     await expect(embedEpisodeSegments('ep-1', drafts(60))).rejects.toThrow(
-      'transcript_segments insert failed: canceling statement due to statement timeout',
+      'transcript_segments insert failed: duplicate key value violates unique constraint',
     );
     const inserts = fake.__buildersFor('transcript_segments').filter((b) => b.insert.mock.calls.length > 0);
     expect(inserts).toHaveLength(2);
+  });
+
+  // Replays the 13 Dec failure: a 25-row batch hit the 8s statement timeout.
+  const TIMEOUT = { data: null, error: { message: 'canceling statement due to statement timeout' } };
+  const OK = { data: null, error: null };
+  const insertSizes = () =>
+    fake
+      .__buildersFor('transcript_segments')
+      .filter((b) => b.insert.mock.calls.length > 0)
+      .map((b) => (b.insert.mock.calls[0]![0] as unknown[]).length);
+
+  it('splits a batch that hits the statement timeout and writes every row', async () => {
+    fake.__setResponses('transcript_segments', [OK, TIMEOUT, OK, OK]);
+    await expect(embedEpisodeSegments('ep-1', drafts(25))).resolves.toEqual({ segments: 25 });
+    expect(insertSizes()).toEqual([25, 13, 12]);
+  });
+
+  it('keeps halving until a batch fits', async () => {
+    fake.__setResponses('transcript_segments', [OK, TIMEOUT, TIMEOUT, OK, OK, OK]);
+    await embedEpisodeSegments('ep-1', drafts(25));
+    expect(insertSizes()).toEqual([25, 13, 7, 6, 12]);
+  });
+
+  it('throws when a single row still times out', async () => {
+    fake.__setResponses('transcript_segments', [OK, TIMEOUT, TIMEOUT]);
+    await expect(embedEpisodeSegments('ep-1', drafts(2))).rejects.toThrow(/statement timeout/);
+    expect(insertSizes()).toEqual([2, 1]);
   });
 });

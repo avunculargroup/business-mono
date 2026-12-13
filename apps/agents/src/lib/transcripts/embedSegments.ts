@@ -187,11 +187,27 @@ export async function embedEpisodeSegments(
   }));
 
   for (let i = 0; i < rows.length; i += INSERT_BATCH_SIZE) {
-    const { error: insError } = await client
-      .from('transcript_segments')
-      .insert(rows.slice(i, i + INSERT_BATCH_SIZE));
-    if (insError) throw new Error(`transcript_segments insert failed: ${insError.message}`);
+    await insertSegmentRows(client, rows.slice(i, i + INSERT_BATCH_SIZE));
   }
 
   return { segments: rows.length };
+}
+
+/**
+ * Inserts one batch, halving it on a statement timeout. Every row updates the
+ * HNSW index, which slows as the table grows, so a batch that fit under the
+ * 8s timeout in October no longer always does (Dec 2026: 25 rows timed out at
+ * ~38k rows). A timed-out statement rolls back whole, so retrying the halves
+ * cannot duplicate rows. Any other error, or a single row timing out, throws.
+ */
+async function insertSegmentRows(client: SegmentsClient, rows: SegmentInsert[]): Promise<void> {
+  const { error } = await client.from('transcript_segments').insert(rows);
+  if (!error) return;
+  if (rows.length > 1 && /statement timeout/i.test(error.message)) {
+    const mid = Math.ceil(rows.length / 2);
+    await insertSegmentRows(client, rows.slice(0, mid));
+    await insertSegmentRows(client, rows.slice(mid));
+    return;
+  }
+  throw new Error(`transcript_segments insert failed: ${error.message}`);
 }
