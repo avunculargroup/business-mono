@@ -65,10 +65,23 @@ export type NewsExtraction = z.infer<typeof newsExtractionSchema>;
 // A roundup's stories: metadata comes from one whole-body call, key points
 // from one call per section (see splitRoundupSections).
 const newsMetadataSchema = newsExtractionSchema.omit({ key_points: true });
+// The count is steered in the description and capped in code (capSectionPoints)
+// rather than by .max(): a section returned with five points failed validation
+// on both attempts and lost all of its key points, not just the fifth.
+const MAX_SECTION_POINTS = 4;
 const sectionKeyPointsSchema = z.object({
-  key_points: z.array(keyPointSchema).min(1).max(4)
+  key_points: z.array(keyPointSchema).min(1)
     .describe('1–4 key points from THIS section only, each classified as new, background or opinion.'),
 });
+
+/** Trims a section to MAX_SECTION_POINTS in article order, keeping `new` points first. */
+function capSectionPoints<P extends { kind: string }>(points: P[]): P[] {
+  if (points.length <= MAX_SECTION_POINTS) return points;
+  const keep = new Set(
+    [...points.filter((p) => p.kind === 'new'), ...points.filter((p) => p.kind !== 'new')].slice(0, MAX_SECTION_POINTS),
+  );
+  return points.filter((p) => keep.has(p));
+}
 
 /**
  * An item published within this many hours of extraction is fresh and must
@@ -293,7 +306,7 @@ async function extractRoundup(
   ]);
 
   if (!meta?.data) return null;
-  const points = (perSection as Array<z.infer<typeof keyPointSchema>[]>).flat();
+  const points = (perSection as Array<z.infer<typeof keyPointSchema>[]>).flatMap(capSectionPoints);
   if (points.length === 0) return null;
   if (fresh && !hasNew(points)) flags.push('no_new_key_points');
 
