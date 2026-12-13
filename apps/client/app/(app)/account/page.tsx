@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { CLIENT_EDITIONS } from '@/lib/client-editions';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
 import page from '@/components/Page.module.css';
 import styles from './account.module.css';
@@ -48,7 +49,7 @@ export default async function AccountPage() {
               <div className={styles.row}>
                 <span className={styles.label}>Type</span>
                 <span className={styles.value}>
-                  {subscription.clientType === 'smsf' ? 'SMSF' : 'Corporate'}
+                  {CLIENT_EDITIONS[subscription.clientType].name}
                 </span>
               </div>
               <div className={styles.row}>
