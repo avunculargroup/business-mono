@@ -61,19 +61,25 @@ navigation only: routes stay flat. `lib/navigation.ts` holds the places and sect
 top bar, the phone tab bar, the Reference sub-nav and the `/reference` hub all read from it.
 See [the edition and navigation spec](../../docs/features/client-app/edition-navigation-spec.md).
 
+Each Minute edition — `corporate` and `smsf`, from `client_accounts.client_type` — has one config
+in `lib/client-editions/` holding its routes, page copy and Signals ordering. The `(app)` layout
+resolves it once per request and fails closed to `/no-access`; the nav shows only the routes an
+edition allows, the middleware refuses the rest, and RLS refuses the rows. Today that keeps the
+Register corporate-only. See [the client edition config spec](../../docs/features/client-app/client-edition-config-spec.md).
+
 | Route | Purpose |
 |---|---|
 | `/` | The Brief, laid out as a dated edition: report, findings, what changed since the previous brief, latest indicators. Three states, not two — see below |
-| `/reference` | The Reference hub: the six sections below in three groups, with counts where a read gives them |
+| `/reference` | The Reference hub: the sections below in two groups, filtered by edition, with counts where a read gives them |
 | `/editions` · `/editions/[date]` | Every past Brief by date, grouped by month, 30 to a page; one edition as published (Report and Findings only). See [the editions spec](../../docs/features/client-app/editions-spec.md) |
 | `/signals` | What changed at the vendors and registers that matter |
 | `/indicators` | Macro and on-chain series, as reference data |
-| `/register` · `/register/[slug]` | Precedent research. Implementation facts only, each row citable into a pack |
-| `/directory` | Service providers, free listing, no call to action on a financial product |
-| `/directory/how-we-make-money` | Generated from `commercial_relationships`, never hand-maintained |
+| `/register` · `/register/[slug]` | Precedent research. Implementation facts only, each row citable into a pack. Corporate edition only |
 | `/library` | Reference layer, sectioned by `client_type` |
 | `/prepare` · `/prepare/[slug]` | Board papers, trustee minutes, auditor evidence packs |
 | `/account` | Seats, subscription, disclosure history. Deliberately thin |
+| `/account/how-we-make-money` | Generated from `commercial_relationships`, never hand-maintained. Linked from Account and the footer |
+| `/not-in-edition` | Where the middleware sends a route outside the subscriber's edition. Names no other edition |
 
 Outside the authenticated shell, because neither gate applies yet:
 
@@ -147,9 +153,10 @@ app/
   disclosure/         # the blocking gate
   invite/[token]/     # accepting an invitation
   login/ logout/ no-access/
-components/           # Lockup, Nav, ReferenceNav, TabBar, Markdown, EmptyDay, Freshness, DirectoryCard, …
+components/           # Lockup, Nav, ReferenceNav, TabBar, Markdown, EmptyDay, Freshness, …
 lib/
-  gates.ts            # the two gates, as a pure decision
+  gates.ts            # the gates (session, subscriber, disclosure, edition), as a pure decision
+  client-editions/    # one config per edition: routes, page copy, Signals weights
   navigation.ts       # the three places and the Reference sections, one list for every nav
   edition.ts          # the Brief's masthead date, lede and previous-brief pick (pure)
   repositories.ts     # per-request client context

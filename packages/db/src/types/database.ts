@@ -10742,6 +10742,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      current_client_type: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       delete_social_credential: {
         Args: { p_social_account_id: string }
         Returns: undefined
