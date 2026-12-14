@@ -23,6 +23,19 @@ See [`features/client-app/build-progress.md`](./features/client-app/build-progre
 
 ---
 
+## 2026-12-14 — Subscribers lose the Directory's tables
+
+`20261214090000_remove_directory_client_reads.sql` drops `products_services_client_read`,
+`advisors_partners_client_disclosure_read` and `commercial_relationships_client_read`. Team
+policies, columns and `no_fees_mvp` are unchanged.
+
+Why: the Directory left Minute, and How we make money no longer lists arrangements, so nothing
+in `apps/client` reads these tables. A grant that outlives its reader is the shape
+`apps/client/lib/boundary.test.ts` guards against. Signals keeps `ecosystem_changes_client_read`
+and needs none of the three, because it reads `entity_name` from the change row.
+
+---
+
 ## 2026-12-13 — The Register is corporate-only
 
 `20261213000000_register_corporate_only.sql` adds `current_client_type()`, a `SECURITY DEFINER`

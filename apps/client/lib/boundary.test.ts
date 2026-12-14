@@ -177,7 +177,9 @@ describe('the Minute dependency boundary', () => {
  * `engagement_model` that allows 'revenue_share' — which `no_fees_mvp` does not
  * reach, so an advisor on a revenue share could appear in the directory while
  * `/directory/how-we-make-money` truthfully reported no fees. See
- * `supabase/migrations/20260912060000_close_advisor_client_read.sql`.
+ * `supabase/migrations/20260912060000_close_advisor_client_read.sql`. The
+ * Directory has since gone, and with it every subscriber grant on the vendor
+ * registers (`20261214090000_remove_directory_client_reads.sql`).
  */
 describe('what subscribers are granted in the database', () => {
   const MIGRATIONS = fileURLToPath(new URL('../../../supabase/migrations', import.meta.url));
@@ -206,23 +208,29 @@ describe('what subscribers are granted in the database', () => {
     ).toBe(true);
   });
 
-  it('still lets the disclosure route name an advisor BTS has an arrangement with', () => {
-    // The narrow grant that replaced the broad one, and it is not optional.
-    // `disclosures()` resolves entity names for both entity_types; with no
-    // grant at all an advisor relationship renders as "Unnamed entity" —
-    // disclosing that an arrangement exists while hiding who it is with, on
-    // the one page whose entire purpose is candour about BTS's own revenue.
+  it.each([
+    ['products_services', 'products_services_client_read'],
+    ['advisors_partners', 'advisors_partners_client_disclosure_read'],
+    ['commercial_relationships', 'commercial_relationships_client_read'],
+  ])('leaves subscribers no grant on %s now the Directory is gone', (table, policy) => {
+    // The Directory and the arrangements table on How we make money were the
+    // only readers. These are the internal vendor registers now, and Signals
+    // carries entity_name on ecosystem_changes, so it needs none of them. See
+    // `supabase/migrations/20261214090000_remove_directory_client_reads.sql`.
     const sql = migrationSql();
+    const created = sql.lastIndexOf(`CREATE POLICY "${policy}"`);
+    const dropped = sql.lastIndexOf(`DROP POLICY IF EXISTS "${policy}" ON ${table}`);
 
-    expect(sql).toContain('CREATE POLICY "advisors_partners_client_disclosure_read"');
-    // Scoped by an existence check against commercial_relationships, so an
-    // advisor with no arrangement stays invisible.
-    expect(sql).toMatch(/advisors_partners_client_disclosure_read[\s\S]{0,600}commercial_relationships/);
+    expect(created === -1 || dropped > created, `${policy} is still granted`).toBe(true);
   });
 
   it('has no advisors domain on the client contract', () => {
     // The compile-time half of the same rule. A domain here would be the
     // natural next step after a grant, and the two should fail together.
     expect(CLIENT_READ_DOMAINS).not.toContain('advisors');
+  });
+
+  it('has no directory domain on the client contract', () => {
+    expect(CLIENT_READ_DOMAINS).not.toContain('directory');
   });
 });
