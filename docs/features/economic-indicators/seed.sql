@@ -48,10 +48,10 @@ VALUES
 -- 3. US M2 money supply --------------------------------------
 ( 'US M2 Money Supply', 'US M2', 'us', 'money_supply', 'fred',
   'M2SL', NULL,
-  'usd_billion', 1, 'weekly',
+  'usd_billion', 1, 'daily',
   true, NULL, true,
-  'M2SL = seasonally adjusted, monthly, USD billions. Weekly poll is ample '
-  || 'for monthly data. M2REAL exists if you ever want the inflation-adjusted '
+  'M2SL = seasonally adjusted, monthly, USD billions. Polled daily so a new '
+  || 'print lands the morning after release. M2REAL exists if you ever want the inflation-adjusted '
   || 'cut, but the nominal line is the debasement chart.' ),
 
 -- 4. AU broad money ------------------------------------------
@@ -68,7 +68,7 @@ VALUES
 -- 5. US CPI --------------------------------------------------
 ( 'US CPI (All Items)', 'US CPI', 'us', 'inflation', 'fred',
   'CPIAUCSL', NULL,
-  'index', 1, 'weekly',
+  'index', 1, 'daily',
   true, NULL, true,
   'CPIAUCSL = All Urban Consumers, All Items, SA, index (1982–84=100). Store '
   || 'the index level and compute YoY inflation % in the view (keeps one '
