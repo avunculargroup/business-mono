@@ -1204,6 +1204,19 @@ materiality floors, series) and defended it; the new copy says what the reader g
 
 ---
 
+### 2026-12-14 — plain desktop nav links
+
+Chris found the desktop top bar's links gimmicky: every link was a padded, rounded hit area with
+a hover fill, and the current one sat on a grey pill with the gold line inset along its bottom,
+so the bar read as a row of buttons. They are now plain text links, spaced like the Reference
+sub-nav, and the current link has a 3px `--color-accent-base` underline with ink text at weight
+600 and no background. Hover changes the text colour only. A transparent 3px border holds the
+underline's space on every link, so moving between places does not shift the bar. Desktop only:
+the phone tab bar is unchanged, and so is `aria-current="page"`. This supersedes the
+`--color-surface-subtle` background in the
+[edition spec's top bar](./edition-navigation-spec.md#desktop--901px) and the 2px underline in the
+entry above; the spec is left as written.
+
 ### 2026-12-14 — favicon, home-screen icon and the mark on sign-in
 
 Minute had no favicon, and `/favicon.ico` returned 404. Chris asked for the BTS mark there and
