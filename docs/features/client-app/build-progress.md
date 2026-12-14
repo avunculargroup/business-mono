@@ -1249,6 +1249,26 @@ read as late for most of its life.
   turn late for a few days before each Monday release. The client views carry no release date to
   judge it by.
 
+### 2026-12-14 — sign-in links that work on a phone
+
+The redirect was already right in production (auth logs showed magic-link sign-ins completing
+through `/auth/callback`), but the link was PKCE, which only works in the browser that asked for
+it. Phone mail apps open links in a browser of their own, and Microsoft 365's Safe Links fetches
+a link before the reader does, which spends a one-time token.
+
+- **`/auth/confirm`** replaces `/auth/callback` for new links. The email carries a `token_hash`;
+  the page renders a button and verifies nothing until it is pressed (`app/actions/confirm.ts`),
+  then redeems an invitation if one rode along. Every redirect is to a fixed relative path.
+- **A typed code** on `/login` and `/invite/[token]` covers "asked on the laptop, read on the
+  phone". On the invite page the address still comes from the invitation, never the form.
+- **`/login?error=link`** now says what happened. It used to show a blank form.
+- **Branded templates** in `supabase/templates/` (Magic Link for sign-in, Confirm signup for
+  invitations), checked by `lib/authEmails.test.ts`. They are pasted into the hosted project by
+  hand, after this deploys, and the redirect allow-list becomes `…/auth/**`. Both steps are in
+  the README.
+- **Kept:** `/auth/callback`, for links sent before the template change. Remove it once the
+  auth logs show no `grant_type: pkce` for a week.
+
 ## Open, and deliberately so
 
 - **A1, now "was the not-advice position assessed against Minute specifically".** Outstanding,

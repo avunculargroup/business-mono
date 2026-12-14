@@ -1,7 +1,7 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
-import { siteOrigin } from '@/lib/siteUrl';
+import { confirmUrl } from '@/lib/authLinks';
 
 /**
  * Send the sign-in link for an invitation.
@@ -14,7 +14,7 @@ import { siteOrigin } from '@/lib/siteUrl';
 export async function acceptInvite(
   _previous: { message: string } | null,
   formData: FormData,
-): Promise<{ message: string }> {
+): Promise<{ message: string; sent?: boolean }> {
   const token = String(formData.get('token') ?? '');
   if (!token) return { message: 'This invitation link is not valid.' };
 
@@ -37,13 +37,14 @@ export async function acceptInvite(
       // The one place in the app where an auth user may be created, and it is
       // gated on a live invitation rather than on a form field.
       shouldCreateUser: true,
-      // The token rides along so the callback can redeem it once there is a
-      // session to redeem it for.
-      emailRedirectTo: `${siteOrigin()}/auth/callback?invite=${encodeURIComponent(token)}`,
+      // The token rides along so the confirm action can redeem it once there
+      // is a session to redeem it for.
+      emailRedirectTo: confirmUrl({ invite: token }),
     },
   });
 
   return {
-    message: `A sign-in link is on its way to ${invite.email}. Open it on this device.`,
+    message: `A sign-in link and code are on their way to ${invite.email}. Open the link, or enter the code below.`,
+    sent: true,
   };
 }
