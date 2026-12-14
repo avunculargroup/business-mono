@@ -9,9 +9,10 @@
  * adapter is expected (a fixtures one, if the client app ever gets a demo
  * surface), and a per-adapter harness would be written twice.
  *
- * Assertion 6 is deliberately not here — it is a render-layer property and
- * belongs in a component test. It is listed at the bottom so it is not
- * forgotten, which is what the bundle asks for.
+ * Assertion 6 is retired. It was a render-layer property of the Directory's
+ * card (a financial product carries no call to action), and went with the
+ * Directory in December 2026. The numbering is kept so the rest still match the
+ * bundle.
  */
 import { describe, expect, it } from 'vitest';
 import type { ReadContext } from '../context';
@@ -392,9 +393,6 @@ export function describeClientContract(adapter: ClientAdapterUnderTest): void {
         ['indicators.latest', () => ctx.indicators.latest(read)],
         ['register.list', () => ctx.register.list(read)],
         ['register.bySlug', () => ctx.register.bySlug(read, 'any')],
-        ['directory.list', () => ctx.directory.list(read)],
-        ['directory.disclosures', () => ctx.directory.disclosures(read)],
-        ['directory.inclusionCriteria', () => ctx.directory.inclusionCriteria(read)],
         ['library.sections', () => ctx.library.sections(read, 'corporate')],
         ['library.entry', () => ctx.library.entry(read, 'any')],
         ['prepare.templates', () => ctx.prepare.templates(read, 'corporate')],
@@ -434,15 +432,3 @@ export function describeClientContract(adapter: ClientAdapterUnderTest): void {
     });
   });
 }
-
-/**
- * Assertion 6, which is not in this file on purpose.
- *
- * `DirectoryEntry.isFinancialProduct === true` must mean the rendered card
- * emits no anchor and no contact action. That is a property of the component,
- * not of the adapter, so it is asserted in
- * `apps/client/components/DirectoryCard.test.tsx`. It is named here because the
- * bundle asks for it to be listed where the other seven live, so that a reader
- * checking the eight off finds all eight.
- */
-export const ASSERTION_6_LIVES_IN = 'apps/client/components/DirectoryCard.test.tsx';

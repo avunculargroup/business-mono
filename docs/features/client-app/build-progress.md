@@ -1233,6 +1233,25 @@ on the sign-in page.
   `references/naming.md` records both, and takes the favicon and app tile off variant 4: a word
   does not survive 16px.
 
+### 2026-12-14 — the Directory's data, and How we make money rewritten
+
+The launch plan's "Remove the Directory" and "How we make money" tasks. The pages went on
+12-13; this takes out what was left underneath them.
+
+- **Data layer.** `ClientDirectoryRepository`, `DirectoryEntry` and `CommercialDisclosure` are
+  gone from `@platform/data`, both adapters and the contract suite, so there are nine client
+  read domains. Assertion 6 (a financial product's card carries no call to action) was a
+  property of `DirectoryCard` and is retired; the other numbers are kept.
+- **RLS.** `20261214090000_remove_directory_client_reads.sql` drops the subscriber policies on
+  `products_services`, `advisors_partners` and `commercial_relationships`. The team policies
+  stay: those are the internal vendor registers that Signals and wallet watch run on. Signals
+  is unaffected, because `ecosystem_changes` carries `entity_name` on the row. `no_fees_mvp`
+  stays. `boundary.test.ts` now fails if any of the three grants comes back.
+- **How we make money.** Copy only, from the edition config (`ledes.howWeMakeMoney` and
+  `copy.howWeMakeMoney`, shared by both editions): subscriptions, BTS's workshops, facilitation
+  and coaching, and no referral fees or paid placement. The arrangements table, which read
+  `commercial_relationships` (no rows live), is gone with the grant.
+
 ## Open, and deliberately so
 
 - **A1, now "was the not-advice position assessed against Minute specifically".** Outstanding,

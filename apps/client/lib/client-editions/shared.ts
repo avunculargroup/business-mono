@@ -31,6 +31,9 @@ export const SHARED_COPY: ClientEditionConfig['copy'] = {
     // Overridden by each edition.
     prepareTemplate: '',
     account: '{name}: your subscription, who has a seat, and the Service Statement you have read.',
+    howWeMakeMoney:
+      'Bitcoin Treasury Solutions earns from two things: Minute subscriptions, and the workshops, '
+      + 'facilitation and coaching it runs for organisations.',
     notInEdition: 'Your Minute subscription does not include this section.',
   },
   briefMargin: {
@@ -122,4 +125,24 @@ export const SHARED_COPY: ClientEditionConfig['copy'] = {
       'When a new version of the Service Statement is published, you will be asked to read it '
       + 'before you continue. We record which version you read and when.',
   },
+  howWeMakeMoney: [
+    {
+      heading: 'Subscriptions',
+      body:
+        'Subscribers pay for Minute directly, and subscriptions are what keep it running.',
+    },
+    {
+      heading: 'Workshops, facilitation and coaching',
+      body:
+        'We also run workshops, facilitate board and trustee sessions, and coach finance '
+        + 'teams. Each is a separate engagement, agreed and invoiced on its own terms, and you '
+        + 'can subscribe to Minute without ever taking one up.',
+    },
+    {
+      heading: 'No referral fees or paid placement',
+      body:
+        'We take no referral fees, in either direction, from any provider, platform or professional. '
+        + 'No one pays to appear in Minute or to change how they appear.',
+    },
+  ],
 };

@@ -347,53 +347,6 @@ export interface ClientRegisterRepository {
 }
 
 // ============================================================
-// Directory
-// ============================================================
-
-export interface DirectoryEntry {
-  id: string;
-  name: string;
-  category: string;
-  australianOwned: boolean;
-  /**
-   * DAP or TCP under s764A(1) as amended April 2026.
-   *
-   * When true the card renders with no outbound link and no contact action. The
-   * absence of a call to action is the structural difference between reporting
-   * on a provider and distributing one.
-   */
-  isFinancialProduct: boolean;
-  regulatoryStatus: {
-    status: string;
-    asAt: string;
-    sourceName: string;
-    sourceUrl?: string;
-  } | null;
-  /**
-   * `null` means BTS has no relationship with the entity. Rendered
-   * affirmatively, not as blank space — both are statements.
-   */
-  disclosure: string | null;
-}
-
-export interface CommercialDisclosure {
-  entityName: string;
-  relationshipType: string;
-  direction: string;
-  /** Widen only with legal advice behind it. `no_fees_mvp` enforces it in the DB. */
-  feeBasis: 'none';
-  disclosureText: string;
-  startedAt: string | null;
-}
-
-export interface ClientDirectoryRepository {
-  list(ctx: ReadContext): Promise<DirectoryEntry[]>;
-  inclusionCriteria(ctx: ReadContext): Promise<string[]>;
-  /** Powers `/directory/how-we-make-money`. Generated, never hand-maintained. */
-  disclosures(ctx: ReadContext): Promise<CommercialDisclosure[]>;
-}
-
-// ============================================================
 // Library
 // ============================================================
 
@@ -615,7 +568,6 @@ export interface ClientDataContext {
   signals: ClientSignalRepository;
   indicators: ClientIndicatorRepository;
   register: ClientRegisterRepository;
-  directory: ClientDirectoryRepository;
   library: ClientLibraryRepository;
   prepare: ClientPrepareRepository;
   compliance: ClientComplianceRepository;
@@ -636,7 +588,6 @@ export const CLIENT_READ_DOMAINS = [
   'signals',
   'indicators',
   'register',
-  'directory',
   'library',
   'prepare',
   'compliance',
