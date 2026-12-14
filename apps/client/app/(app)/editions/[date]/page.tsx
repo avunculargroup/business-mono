@@ -5,6 +5,7 @@ import { EmptyDay } from '@/components/EmptyDay';
 import { EditionSection, FindingList, Masthead, Stated } from '@/components/edition/Edition';
 import { Markdown } from '@/components/Markdown';
 import { editionDate, editionDay, editionLede, isEditionKey } from '@/lib/edition';
+import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
 import styles from './edition.module.css';
 
@@ -30,9 +31,14 @@ export default async function EditionPage({
   const { date } = await params;
   if (!isEditionKey(date)) notFound();
 
-  const repositories = await requireClientRepositories();
+  const [repositories, edition] = await Promise.all([
+    requireClientRepositories(),
+    requireClientEdition(),
+  ]);
   const brief = await repositories.brief.byDate(readContext(), date);
   if (!brief) notFound();
+
+  const margin = edition.copy.pastEditionMargin;
 
   const day = editionDay(brief.publishedAt);
   const populated = !brief.isQuietDay;
@@ -49,7 +55,7 @@ export default async function EditionPage({
 
       {populated ? (
         <>
-          <EditionSection id="report" number="01" label="Report" margin={MARGIN}>
+          <EditionSection id="report" number="01" label="Report" margin={margin.report}>
             <Markdown>{brief.narration}</Markdown>
             {brief.findings.length === 0 ? (
               <Stated>This brief carries narration without individual findings attached.</Stated>
@@ -61,7 +67,7 @@ export default async function EditionPage({
               id="findings"
               number="02"
               label="Findings"
-              margin="A finding appears only after it clears a materiality floor."
+              margin={margin.findings}
             >
               <FindingList findings={brief.findings} />
             </EditionSection>
@@ -77,7 +83,7 @@ export default async function EditionPage({
             }
             asAt={brief.publishedAt}
           />
-          <p className={styles.note}>{MARGIN}</p>
+          <p className={styles.note}>{margin.report}</p>
         </div>
       )}
 
@@ -98,6 +104,3 @@ export default async function EditionPage({
   );
 }
 
-const MARGIN =
-  'As published on this date. What changed and the indicators are not reconstructed for '
-  + 'past editions.';

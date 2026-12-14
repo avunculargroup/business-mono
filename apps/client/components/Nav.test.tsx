@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
+import { renderInEdition } from '@/test/edition';
 
 let pathname = '/';
 vi.mock('next/navigation', () => ({ usePathname: () => pathname }));
@@ -14,7 +15,7 @@ function currentLabels(): string[] {
 
 describe('Nav', () => {
   it('shows the BTS mark beside the lockup, hidden from assistive technology', () => {
-    render(<Nav />);
+    renderInEdition(<Nav />);
 
     const home = screen.getByRole('link', { name: 'Minute, by Bitcoin Treasury Solutions' });
     const mark = home.querySelector('img');
@@ -23,7 +24,7 @@ describe('Nav', () => {
   });
 
   it('offers the three places and Account, not the eight routes', () => {
-    render(<Nav />);
+    renderInEdition(<Nav />);
 
     const nav = screen.getByRole('navigation', { name: 'Main' });
     const labels = Array.from(nav.querySelectorAll('a')).map((a) => a.textContent);
@@ -37,15 +38,26 @@ describe('Nav', () => {
     ['/account', 'Account'],
   ])('marks exactly one item current on %s', (path, label) => {
     pathname = path;
-    render(<Nav />);
+    renderInEdition(<Nav />);
 
     expect(currentLabels()).toEqual([label]);
   });
 
   it('marks nothing current on a path in no place', () => {
     pathname = '/registers';
-    render(<Nav />);
+    renderInEdition(<Nav />);
 
     expect(currentLabels()).toEqual([]);
+  });
+});
+
+describe('Nav by edition', () => {
+  it.each(['corporate', 'smsf'] as const)('shows all four places in the %s edition', (edition) => {
+    pathname = '/';
+    renderInEdition(<Nav />, edition);
+
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    const labels = Array.from(nav.querySelectorAll('a')).map((a) => a.textContent);
+    expect(labels).toEqual(['The Brief', 'Reference', 'Prepare', 'Account']);
   });
 });

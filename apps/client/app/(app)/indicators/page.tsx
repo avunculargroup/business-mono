@@ -3,6 +3,7 @@ import type { IndicatorReading } from '@platform/data';
 import { ChangeFigure } from '@/components/ChangeFigure';
 import { EmptyDay } from '@/components/EmptyDay';
 import { Freshness } from '@/components/Freshness';
+import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
 import page from '@/components/Page.module.css';
 import styles from './indicators.module.css';
@@ -25,7 +26,10 @@ export const metadata: Metadata = { title: 'Indicators' };
  * `docs/features/client-app/indicator-change-spec.md`.
  */
 export default async function IndicatorsPage() {
-  const repositories = await requireClientRepositories();
+  const [repositories, edition] = await Promise.all([
+    requireClientRepositories(),
+    requireClientEdition(),
+  ]);
   const ctx = readContext();
 
   const series = await repositories.indicators.latest(ctx);
@@ -34,10 +38,7 @@ export default async function IndicatorsPage() {
     <>
       <header className={page.header}>
         <h1 className={page.title}>Indicators</h1>
-        <p className={page.lede}>
-          Macro and on-chain series, as reference data. Each carries its source and its update
-          cadence. Nothing here is a reading, a score or a view; the figures are the figures.
-        </p>
+        <p className={page.lede}>{edition.copy.ledes.indicators}</p>
       </header>
 
       {series.length === 0 ? (

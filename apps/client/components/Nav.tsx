@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { PRIMARY, primaryFor } from '@/lib/navigation';
+import { useClientEdition } from '@/lib/client-editions/context';
+import { PRIMARY, primaryFor, shownIn } from '@/lib/navigation';
 import { Lockup } from './Lockup';
 import styles from './Nav.module.css';
 
@@ -19,11 +20,14 @@ import styles from './Nav.module.css';
  *
  * At phone width the links are hidden and `TabBar` carries the same four
  * places. Both are `aria-label="Main"`, and only one is displayed at a time.
+ * Both show only the places the subscriber's edition allows.
  */
 export function Nav() {
   const current = primaryFor(usePathname());
-  const places = PRIMARY.filter((place) => place.key !== 'account');
-  const account = PRIMARY.find((place) => place.key === 'account');
+  const edition = useClientEdition();
+  const shown = PRIMARY.filter((place) => shownIn(edition, place));
+  const places = shown.filter((place) => place.key !== 'account');
+  const account = shown.find((place) => place.key === 'account');
 
   return (
     <div className={styles.bar}>

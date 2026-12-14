@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { Brief } from '@platform/data';
 import { EmptyDay } from '@/components/EmptyDay';
 import { editionDate, editionMonth, editionPath } from '@/lib/edition';
+import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
 import page from '@/components/Page.module.css';
 import styles from './editions.module.css';
@@ -28,7 +29,10 @@ export default async function EditionsPage({
   const { page: requested } = await searchParams;
   const current = Math.max(1, Math.floor(Number(requested)) || 1);
 
-  const repositories = await requireClientRepositories();
+  const [repositories, edition] = await Promise.all([
+    requireClientRepositories(),
+    requireClientEdition(),
+  ]);
   const archive = await repositories.brief.archive(readContext(), {
     limit: PAGE_SIZE,
     offset: (current - 1) * PAGE_SIZE,
@@ -38,10 +42,7 @@ export default async function EditionsPage({
     <>
       <header className={page.header}>
         <h1 className={page.title}>Editions</h1>
-        <p className={page.lede}>
-          Every Brief Minute has published, newest first. An edition shows what was published
-          that day: its report and findings.
-        </p>
+        <p className={page.lede}>{edition.copy.ledes.editions}</p>
       </header>
 
       {archive.total === 0 ? (

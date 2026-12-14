@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
+import { renderInEdition } from '@/test/edition';
 
 let pathname = '/';
 vi.mock('next/navigation', () => ({ usePathname: () => pathname }));
@@ -8,7 +9,7 @@ import { TabBar } from './TabBar';
 
 describe('TabBar', () => {
   it('has four tabs, each named by its visible label', () => {
-    render(<TabBar />);
+    renderInEdition(<TabBar />);
 
     for (const name of ['The Brief', 'Reference', 'Prepare', 'Account']) {
       expect(screen.getByRole('link', { name })).toBeInTheDocument();
@@ -17,7 +18,7 @@ describe('TabBar', () => {
   });
 
   it('hides its icons from assistive technology', () => {
-    render(<TabBar />);
+    renderInEdition(<TabBar />);
 
     const icons = document.querySelectorAll('svg');
     expect(icons).toHaveLength(4);
@@ -27,15 +28,26 @@ describe('TabBar', () => {
   it.each([
     ['/', 'The Brief'],
     ['/register/x', 'Reference'],
-    ['/directory/how-we-make-money', 'Reference'],
+    ['/account/how-we-make-money', 'Account'],
     ['/prepare/y', 'Prepare'],
     ['/account', 'Account'],
   ])('marks exactly one tab current on %s', (path, label) => {
     pathname = path;
-    render(<TabBar />);
+    renderInEdition(<TabBar />);
 
     const current = document.querySelectorAll('[aria-current="page"]');
     expect(current).toHaveLength(1);
     expect(current[0]).toHaveTextContent(label);
+  });
+});
+
+describe('TabBar by edition', () => {
+  it.each(['corporate', 'smsf'] as const)('shows all four places in the %s edition', (edition) => {
+    pathname = '/';
+    renderInEdition(<TabBar />, edition);
+
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    const labels = Array.from(nav.querySelectorAll('a')).map((a) => a.textContent);
+    expect(labels).toEqual(['The Brief', 'Reference', 'Prepare', 'Account']);
   });
 });

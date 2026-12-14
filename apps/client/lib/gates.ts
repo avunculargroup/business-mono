@@ -1,5 +1,8 @@
+import type { ClientType } from '@platform/data';
+import { allows, routeFor, toClientEdition } from './client-editions';
+
 /**
- * The two gates, as a pure decision.
+ * The gates, as a pure decision.
  *
  * Extracted from `middleware.ts` so it can be tested without a request, a
  * cookie jar or a Supabase client. The middleware does the I/O and calls this;
@@ -26,6 +29,11 @@ export interface GateInput {
   /** Null when the session is not a subscriber at all — staff, or no row. */
   isSubscriber: boolean;
   disclosureCurrent: boolean;
+  /**
+   * The account's `client_type`. Null when it could not be read — which, for an
+   * active subscriber, is a session with no edition and is refused.
+   */
+  edition: ClientType | null;
 }
 
 export type GateDecision =
@@ -38,16 +46,22 @@ function startsWithAny(pathname: string, prefixes: readonly string[]): boolean {
   );
 }
 
+/** Where a route outside the subscriber's edition goes. Inside the shell. */
+export const NOT_IN_EDITION = '/not-in-edition';
+
 /**
- * Authenticated, then disclosure-current. In that order, always.
+ * Authenticated, subscriber, disclosure-current, then edition. In that order,
+ * always.
  *
  * The order matters and is not interchangeable: asking whether a disclosure is
  * current for a session that does not exist is a question with no answer, and
  * the version that answers it anyway is the version that lets an unauthenticated
- * request through on a null.
+ * request through on a null. The edition rule comes last, so an
+ * un-acknowledged trustee asking for `/register` still sees the Service
+ * Statement first.
  */
 export function decideGate(input: GateInput): GateDecision {
-  const { pathname, hasSession, isSubscriber, disclosureCurrent } = input;
+  const { pathname, hasSession, isSubscriber, disclosureCurrent, edition } = input;
 
   const isPublic = startsWithAny(pathname, PUBLIC_PREFIXES);
 
@@ -83,6 +97,22 @@ export function decideGate(input: GateInput): GateDecision {
   // teach the subscriber to click through it without reading.
   if (startsWithAny(pathname, ['/disclosure'])) {
     return { kind: 'redirect', to: '/' };
+  }
+
+  // Gate three: the edition. A subscriber with none is refused outright rather
+  // than given one; a route the edition does not include goes to a page inside
+  // the shell that says so. A path with no RouteKey is not the edition's to
+  // refuse. RLS refuses the rows regardless — this is the middle layer.
+  const config = toClientEdition(edition);
+  if (!config) {
+    return pathname === '/no-access' || startsWithAny(pathname, ['/logout'])
+      ? { kind: 'allow' }
+      : { kind: 'redirect', to: '/no-access' };
+  }
+
+  const route = routeFor(pathname);
+  if (route && !allows(config, route)) {
+    return { kind: 'redirect', to: NOT_IN_EDITION };
   }
 
   return { kind: 'allow' };

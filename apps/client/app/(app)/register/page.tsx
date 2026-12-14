@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ClientRegisterEntry } from '@platform/data';
 import { EmptyDay } from '@/components/EmptyDay';
+import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
 import page from '@/components/Page.module.css';
 import styles from './register.module.css';
@@ -20,7 +21,10 @@ export const metadata: Metadata = { title: 'Register' };
  * alphabetical by entity within tier. No ranking, because a ranking is a view.
  */
 export default async function RegisterPage() {
-  const repositories = await requireClientRepositories();
+  const [repositories, edition] = await Promise.all([
+    requireClientRepositories(),
+    requireClientEdition(),
+  ]);
   const entries = await repositories.register.list(readContext());
 
   const byTier = new Map<string, ClientRegisterEntry[]>();
@@ -32,11 +36,7 @@ export default async function RegisterPage() {
     <>
       <header className={page.header}>
         <h1 className={page.title}>Register</h1>
-        <p className={page.lede}>
-          Entities that have disclosed a bitcoin position, as reported. Every figure carries
-          its basis and the date it was true. Where something has not been disclosed, the entry
-          says so rather than leaving a gap.
-        </p>
+        <p className={page.lede}>{edition.copy.ledes.register}</p>
       </header>
 
       {entries.length === 0 ? (

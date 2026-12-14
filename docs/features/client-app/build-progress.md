@@ -1155,6 +1155,34 @@ so the hand-added view types matched. The check against HQ still needs a subscri
 - **Components.** The masthead, numbered section, finding card and their styles moved to
   `components/edition/`, so a past edition and today's Brief render a finding the same way.
 
+### 2026-12-13 — the client edition config
+
+[The client edition config spec](./client-edition-config-spec.md), all seven steps.
+
+- **Config.** `lib/client-editions/` holds `corporate` and `smsf` over a shared base: routes,
+  Signals weights and every lede, margin line and Reference caption and description, moved word
+  for word. `toClientEdition()` never defaults. Two additions to the spec's shape:
+  `pastEditionMargin` for `/editions/[date]`, and `referenceCaptions` for the hub's group
+  captions, which the spec moves into the config without naming a field. The Account lede
+  carries a `{name}` token as well as the Prepare template's `{count}`.
+- **Resolve.** `requireClientEdition()` redirects a session with no edition to `/no-access`.
+  The `?? 'corporate'` fallbacks in Library, Signals and Prepare are gone.
+- **Navigation.** `PRIMARY` and `REFERENCE_SECTIONS` entries carry a `route`; the Reference hub
+  entry's is `null`, because the hub has no RouteKey and every edition reaches it. The hub skips
+  the meta read for a section it hides.
+- **Directory.** Removed, with the Ecosystem group and `DirectoryCard`. How we make money moved
+  to `/account/how-we-make-money` with its copy unchanged, including its lede's mention of "the
+  directory", which is the rewrite's to fix. Its back link now reads "← Account".
+- **Gate.** The middleware reads `client_type` through the `client_users` query it already
+  makes. An active subscriber with no edition goes to `/no-access` (and may reach `/logout`);
+  an out-of-edition route goes to `/not-in-edition`. The rule runs after the disclosure gate.
+- **RLS.** `20261213000000_register_corporate_only.sql` adds `current_client_type()` and narrows
+  the four Register policies. Checked against a stub Postgres with Supabase's default function
+  grants: corporate reads one row from each table; SMSF, a disabled seat and anon read none. The
+  policy list came from the migrations, not from `pg_policies` on the live database.
+- **Steps 4 and 5 are one commit,** because the hub's copy and the Directory's removal rewrite
+  the same lines.
+
 ---
 
 ## Open, and deliberately so

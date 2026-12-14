@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import type { ClientType } from '@platform/data';
 import { EmptyDay } from '@/components/EmptyDay';
 import { LocalPacks } from './LocalPacks';
+import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
 import page from '@/components/Page.module.css';
 import styles from './prepare.module.css';
@@ -22,22 +22,19 @@ export const metadata: Metadata = { title: 'Prepare' };
  * is a client component, because the server has never seen it and cannot.
  */
 export default async function PreparePage() {
-  const repositories = await requireClientRepositories();
+  const [repositories, edition] = await Promise.all([
+    requireClientRepositories(),
+    requireClientEdition(),
+  ]);
   const ctx = readContext();
 
-  const session = await repositories.session.current(ctx);
-  const clientType: ClientType = session?.clientType ?? 'corporate';
-  const templates = await repositories.prepare.templates(ctx, clientType);
+  const templates = await repositories.prepare.templates(ctx, edition.key);
 
   return (
     <>
       <header className={page.header}>
         <h1 className={page.title}>Prepare</h1>
-        <p className={page.lede}>
-          Work through a structured set of questions and take away a document that reads as
-          though someone who understood the obligations wrote it. The questions are ours. The
-          answers are yours, and they stay on this device.
-        </p>
+        <p className={page.lede}>{edition.copy.ledes.prepare}</p>
       </header>
 
       {/* Said once, plainly, at the top. No modal, no "are you sure", no
