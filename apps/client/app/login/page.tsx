@@ -17,6 +17,11 @@ export default function LoginPage() {
     <div className={styles.page}>
       <div className={styles.card}>
         <header className={styles.header}>
+          {/* The BTS mark above the stacked lockup: the parent brand at the
+              door, as the top bar carries it inside. Decorative, because the
+              lockup beside it already names both. Plain <img> as in Nav. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/bts-logo.svg" alt="" width={40} height={40} className={styles.mark} />
           <Lockup variant="stacked" />
         </header>
 

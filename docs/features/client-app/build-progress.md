@@ -1217,6 +1217,22 @@ the phone tab bar is unchanged, and so is `aria-current="page"`. This supersedes
 [edition spec's top bar](./edition-navigation-spec.md#desktop--901px) and the 2px underline in the
 entry above; the spec is left as written.
 
+### 2026-12-14 — favicon, home-screen icon and the mark on sign-in
+
+Minute had no favicon, and `/favicon.ico` returned 404. Chris asked for the BTS mark there and
+on the sign-in page.
+
+- **Next's file conventions, no `metadata.icons`.** `app/icon.svg` is a byte copy of the skill
+  asset and joins `public/bts-logo.svg` under `lib/brandMark.test.ts`. `app/favicon.ico`
+  (16, 32 and 48px frames) and `app/apple-icon.png` (180px, the mark flattened on `--color-bg`,
+  because iOS fills transparency with black) are rendered from the same SVG. The middleware
+  matcher already skips `favicon.ico` and every `.svg` and `.png` path, so the icons are served
+  before the auth gate without a change to it.
+- **Sign-in** sets the mark at 40px above the stacked lockup, 20px apart and left-aligned with
+  the card, decorative like the app-bar mark. The page copy from the rewrite is unchanged.
+  `references/naming.md` records both, and takes the favicon and app tile off variant 4: a word
+  does not survive 16px.
+
 ## Open, and deliberately so
 
 - **A1, now "was the not-advice position assessed against Minute specifically".** Outstanding,
