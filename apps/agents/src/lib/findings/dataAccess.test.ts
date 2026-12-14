@@ -20,6 +20,8 @@ const config: FindingConfig = {
     mayer_multiple: { key: 'mayer_multiple', group: 'trend_valuation', label: 'Mayer Multiple', source: 'onchain_derived', granularity: 'daily', indicatorId: 'oc-2' },
     // Hash-ribbons state series is loaded separately, never as a numeric metric.
     hash_ribbons: { key: 'hash_ribbons', group: 'network_security', label: 'Hash Ribbons', source: 'onchain_derived', granularity: 'daily', indicatorId: 'oc-3' },
+    // View-derived metric with no stored rows — its latest date comes from v_onchain_dashboard.
+    mvrv: { key: 'mvrv', group: 'behaviour_valuation', label: 'MVRV', source: 'onchain_derived', granularity: 'daily', indicatorId: 'oc-4' },
     'macro:us_m2': { key: 'macro:us_m2', group: 'money_supply', label: 'US M2', source: 'macro', granularity: 'monthly', indicatorId: 'ec-1' },
   },
   metricConfig: {},
@@ -40,9 +42,13 @@ beforeEach(() => {
   });
   fakeSupabase.__setResponse('v_indicator_series', {
     data: [
-      { period_date: '2026-05-01', value: 21000 },
-      { period_date: '2026-06-01', value: 21200 },
+      { period_date: '2026-05-01', value: 21000, released_at: '2026-06-25' },
+      { period_date: '2026-06-01', value: 21200, released_at: '2026-07-14' },
     ],
+    error: null,
+  });
+  fakeSupabase.__setResponse('v_onchain_dashboard', {
+    data: [{ key: 'mvrv', observed_at: '2026-07-17' }],
     error: null,
   });
   fakeSupabase.__setResponse('v_btc_trend', {
@@ -73,6 +79,11 @@ describe('loadObservationBundle', () => {
     expect(bundle.series['hash_rate'].latestObservedAt).toBe('2026-07-18');
     expect(bundle.series['macro:us_m2'].granularity).toBe('monthly');
     expect(bundle.series['macro:us_m2'].points).toHaveLength(2);
+    expect(bundle.series['macro:us_m2'].latestReleasedAt).toBe('2026-07-14');
+
+    // View-derived metric: no points, but its latest date is known.
+    expect(bundle.series['mvrv'].points).toEqual([]);
+    expect(bundle.series['mvrv'].latestObservedAt).toBe('2026-07-17');
 
     // Derived trend metric pivoted out of v_btc_trend, nulls skipped.
     expect(bundle.series['mayer_multiple'].points).toEqual([

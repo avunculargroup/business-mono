@@ -27,6 +27,10 @@ export interface MetricSeries {
   // Oldest → newest, all dates <= asOf.
   points: SeriesPoint[];
   latestObservedAt: string | null;
+  // Macro only: the date the newest stored print landed (`released_at`). Monthly
+  // series are dated by period start and published weeks later, so freshness is
+  // judged by when a print last arrived, not by the period it describes.
+  latestReleasedAt?: string | null;
 }
 
 export interface HashRibbonPoint {
@@ -68,18 +72,43 @@ async function loadOnchainSeries(entry: CatalogEntry, asOf: string): Promise<Ser
     .map((r: { observed_at: string; value: number }) => ({ date: r.observed_at, value: Number(r.value) }));
 }
 
-async function loadMacroSeries(entry: CatalogEntry, asOf: string): Promise<SeriesPoint[]> {
+async function loadMacroSeries(
+  entry: CatalogEntry,
+  asOf: string,
+): Promise<{ points: SeriesPoint[]; latestReleasedAt: string | null }> {
   const { data, error } = await db
     .from('v_indicator_series')
-    .select('period_date, value')
+    .select('period_date, value, released_at')
     .eq('indicator_id', entry.indicatorId)
     .gte('period_date', sinceISO(asOf, lookbackDays(entry)))
     .lte('period_date', asOf)
     .order('period_date', { ascending: true });
   if (error) throw new Error(`v_indicator_series read failed for ${entry.key}: ${error.message}`);
-  return (data ?? [])
-    .filter((r: { value: number | null }) => r.value != null)
-    .map((r: { period_date: string; value: number }) => ({ date: r.period_date, value: Number(r.value) }));
+  const rows = (data ?? []).filter((r: { value: number | null }) => r.value != null) as Array<{
+    period_date: string;
+    value: number;
+    released_at: string | null;
+  }>;
+  const released = rows.map((r) => r.released_at).filter((d): d is string => !!d && d <= asOf).sort();
+  return {
+    points: rows.map((r) => ({ date: r.period_date, value: Number(r.value) })),
+    latestReleasedAt: released.length ? released[released.length - 1] : null,
+  };
+}
+
+// Derived on-chain metrics outside the v_btc_trend pivot (mvrv, realised_price,
+// fee_share, etf_flow_streak) have no stored rows — they are computed in views.
+// v_onchain_dashboard carries each one's latest date, which is all staleness
+// needs; without it every such metric reads as "no stored observations".
+async function loadDerivedLatest(keys: string[]): Promise<Record<string, string>> {
+  if (keys.length === 0) return {};
+  const { data, error } = await db.from('v_onchain_dashboard').select('key, observed_at').in('key', keys);
+  if (error) throw new Error(`v_onchain_dashboard read failed: ${error.message}`);
+  const out: Record<string, string> = {};
+  for (const r of (data ?? []) as Array<{ key: string; observed_at: string | null }>) {
+    if (r.observed_at) out[r.key] = r.observed_at;
+  }
+  return out;
 }
 
 // One v_btc_trend read pivots into every derived trend series.
@@ -125,31 +154,44 @@ async function loadHashRibbons(asOf: string): Promise<HashRibbonPoint[]> {
 export async function loadObservationBundle(asOf: string, config: FindingConfig): Promise<ObservationBundle> {
   const entries = Object.values(config.catalog);
   const trendKeys = new Set(Object.values(TREND_KEY_BY_COLUMN));
+  const viewDerivedKeys = entries
+    .filter((e) => e.source === 'onchain_derived' && !trendKeys.has(e.key) && e.key !== 'hash_ribbons')
+    .map((e) => e.key);
 
-  const [trendByKey, hashRibbons, ...perEntry] = await Promise.all([
+  type Loaded = [CatalogEntry, SeriesPoint[], string | null];
+  const [trendByKey, hashRibbons, derivedLatest, ...perEntry] = await Promise.all([
     loadTrendSeries(asOf),
     loadHashRibbons(asOf),
-    ...entries.map(async (entry): Promise<[CatalogEntry, SeriesPoint[]]> => {
+    loadDerivedLatest(viewDerivedKeys),
+    ...entries.map(async (entry): Promise<Loaded> => {
       // Derived trend metrics come from the v_btc_trend pivot; hash_ribbons'
       // state series is loaded separately (its numeric row would be meaningless).
-      if (trendKeys.has(entry.key) || entry.key === 'hash_ribbons') return [entry, []];
-      const points =
-        entry.source === 'macro' ? await loadMacroSeries(entry, asOf) : await loadOnchainSeries(entry, asOf);
-      return [entry, points];
+      if (trendKeys.has(entry.key) || entry.key === 'hash_ribbons') return [entry, [], null];
+      if (entry.source === 'macro') {
+        const { points, latestReleasedAt } = await loadMacroSeries(entry, asOf);
+        return [entry, points, latestReleasedAt];
+      }
+      return [entry, await loadOnchainSeries(entry, asOf), null];
     }),
   ]);
 
   const series: Record<string, MetricSeries> = {};
-  for (const [entry, points] of perEntry) {
+  for (const [entry, points, latestReleasedAt] of perEntry) {
     const resolved = trendKeys.has(entry.key) ? trendByKey[entry.key] ?? [] : points;
     if (entry.key === 'hash_ribbons') continue; // state series, not a numeric metric
+    const viewLatest = derivedLatest[entry.key];
     series[entry.key] = {
       key: entry.key,
       group: entry.group,
       label: entry.label,
       granularity: entry.granularity,
       points: resolved,
-      latestObservedAt: resolved.length ? resolved[resolved.length - 1].date : null,
+      latestObservedAt: resolved.length
+        ? resolved[resolved.length - 1].date
+        : viewLatest && viewLatest <= asOf
+          ? viewLatest
+          : null,
+      ...(entry.source === 'macro' ? { latestReleasedAt } : {}),
     };
   }
 

@@ -17,6 +17,11 @@ describe('Freshness', () => {
     expect(screen.getByText(/expected every 92 days/)).toBeInTheDocument();
   });
 
+  it('does not flag a monthly print that is simply waiting for its next release', () => {
+    render(<Freshness asAt="2026-07-01" expectedCadenceDays={31} now={NOW} />);
+    expect(screen.queryByText(/expected every/)).not.toBeInTheDocument();
+  });
+
   it('says so when a figure carries no date at all', () => {
     render(<Freshness asAt="" now={NOW} />);
     expect(screen.getByText('No date stated')).toBeInTheDocument();
