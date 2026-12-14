@@ -29,6 +29,7 @@ export type PageKey =
   | 'prepare'
   | 'prepareTemplate'
   | 'account'
+  | 'howWeMakeMoney'
   | 'notInEdition';
 
 /** Every empty state the config owns: a page or section with nothing to show. */
@@ -93,5 +94,7 @@ export interface ClientEditionConfig {
      */
     emptyStates: Readonly<Record<EmptyStateKey, { headline: string; detail: string }>>;
     notes: Readonly<Record<NoteKey, string>>;
+    /** How we make money: one section per source of revenue, then what BTS does not take. */
+    howWeMakeMoney: ReadonlyArray<{ heading: string; body: string }>;
   };
 }

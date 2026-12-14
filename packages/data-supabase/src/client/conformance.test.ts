@@ -273,9 +273,6 @@ function seed(
     })),
     error: null,
   });
-  client.__setResponse('products_services', { data: [], error: null });
-  client.__setResponse('advisors_partners', { data: [], error: null });
-  client.__setResponse('commercial_relationships', { data: [], error: null });
   client.__setResponse('client_library_sections', { data: [], error: null });
   client.__setResponse('client_library_entries', { data: [], error: null });
   client.__setResponse('prepare_templates', {
