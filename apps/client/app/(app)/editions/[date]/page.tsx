@@ -58,7 +58,7 @@ export default async function EditionPage({
           <EditionSection id="report" number="01" label="Report" margin={margin.report}>
             <Markdown>{brief.narration}</Markdown>
             {brief.findings.length === 0 ? (
-              <Stated>This brief carries narration without individual findings attached.</Stated>
+              <Stated>{edition.copy.notes.reportWithoutFindings}</Stated>
             ) : null}
           </EditionSection>
 
@@ -76,11 +76,8 @@ export default async function EditionPage({
       ) : (
         <div className={styles.quiet}>
           <EmptyDay
-            headline="Nothing cleared the materiality floor"
-            detail={
-              brief.narration
-              || 'No movement in the monitored series or registers was material enough to report.'
-            }
+            headline={edition.copy.emptyStates.pastQuiet.headline}
+            detail={brief.narration || edition.copy.emptyStates.pastQuiet.detail}
             asAt={brief.publishedAt}
           />
           <p className={styles.note}>{margin.report}</p>

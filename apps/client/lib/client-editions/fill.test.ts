@@ -17,6 +17,6 @@ describe('fill', () => {
 
   it('fills the Prepare template lede', () => {
     const lede = fill(CLIENT_EDITIONS.corporate.copy.ledes.prepareTemplate, { count: 4 });
-    expect(lede.startsWith('4 lines of enquiry.')).toBe(true);
+    expect(lede.startsWith('4 lines of enquiry ')).toBe(true);
   });
 });

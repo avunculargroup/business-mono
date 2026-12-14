@@ -39,23 +39,15 @@ export default async function PreparePage() {
 
       {/* Said once, plainly, at the top. No modal, no "are you sure", no
           repetition — the honest cost of local-only storage, stated. */}
-      <p className={styles.localNotice}>
-        Packs are stored in this browser on this device. They are never sent to Bitcoin
-        Treasury Solutions and we cannot recover one for you. Use{' '}
-        <strong>Download working copy</strong> to keep a backup, or to hand a draft to a
-        co-trustee.
-      </p>
+      <p className={styles.localNotice}>{edition.copy.notes.prepareStorage}</p>
 
       <section className={page.section}>
         <h2 className={page.sectionTitle}>Start something</h2>
 
         {templates.length === 0 ? (
           <EmptyDay
-            headline="No templates are available yet"
-            detail={
-              'Every template is reviewed before it is published, because a template that '
-              + 'states a conclusion would state it in every document generated from it.'
-            }
+            headline={edition.copy.emptyStates.prepareNone.headline}
+            detail={edition.copy.emptyStates.prepareNone.detail}
           />
         ) : (
           <div className={styles.templates}>

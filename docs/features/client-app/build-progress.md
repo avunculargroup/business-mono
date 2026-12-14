@@ -1183,6 +1183,25 @@ so the hand-added view types matched. The check against HQ still needs a subscri
 - **Steps 4 and 5 are one commit,** because the hub's copy and the Directory's removal rewrite
   the same lines.
 
+### 2026-12-14 — the copy rewrite
+
+The launch plan's "Page copy" task. The old copy described how Minute was built (narrators,
+materiality floors, series) and defended it; the new copy says what the reader gets.
+
+- **Into the config.** `copy` gains `emptyStates` (ten, each a headline and detail; the two
+  quiet-day details are fallbacks behind the Brief's own narration) and `notes` (eight short
+  in-page lines: the Prepare storage notice, the Register entry's section note, the Account
+  notes and three one-line absences). `LocalPacks` reads its line through `useClientEdition()`,
+  and the Register entry page now resolves the edition.
+- **Per edition.** The Signals, Prepare and Prepare template ledes and the storage notice now
+  differ by edition, alongside the Library lede: Signals names which changes each edition sees
+  first (from `signalWeights`), and Prepare names each edition's documents and who asks the
+  questions. The Prepare ledes name today's templates, so a new template means a lede edit.
+- **Left in place.** Sign-in, invite and no-access copy, which runs before an edition is known,
+  was rewritten where it sits. The information-only notice, the Service Statement gate, How we
+  make money and the PackEditor's controls were not touched: the first two carry the
+  not-advice position and wait on the adviser, the third is its own task.
+
 ---
 
 ## Open, and deliberately so

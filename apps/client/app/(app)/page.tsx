@@ -40,6 +40,8 @@ export default async function BriefPage() {
   ]);
   const ctx = readContext();
   const rail = edition.copy.briefMargin;
+  const empty = edition.copy.emptyStates;
+  const notes = edition.copy.notes;
 
   // `indicators.latest` is one row per series — the figure and its change,
   // without the history behind them.
@@ -89,22 +91,12 @@ export default async function BriefPage() {
       ) : null}
 
       {brief === null ? (
-        <EmptyDay
-          headline="No brief has published yet"
-          detail={
-            'This is not a quiet day — it is an empty one. Nothing has been published to your '
-            + 'account so far. The first brief will appear here.'
-          }
-        />
+        <EmptyDay headline={empty.briefNone.headline} detail={empty.briefNone.detail} />
       ) : brief.isQuietDay ? (
         <div className={styles.quiet}>
           <EmptyDay
-            headline="Nothing cleared the materiality floor"
-            detail={
-              brief.narration
-              || 'No movement in the monitored series or registers was material enough to report. '
-                + 'That is a finding in itself, and it is the most common one.'
-            }
+            headline={empty.briefQuiet.headline}
+            detail={brief.narration || empty.briefQuiet.detail}
             asAt={brief.publishedAt}
           />
         </div>
@@ -116,7 +108,7 @@ export default async function BriefPage() {
               /* Narration without findings. Unusual, and stated rather than
                  hidden — a reader should be able to tell that the rows are
                  absent from the data rather than from the page. */
-              <Stated>This brief carries narration without individual findings attached.</Stated>
+              <Stated>{notes.reportWithoutFindings}</Stated>
             ) : null}
           </EditionSection>
 
@@ -130,7 +122,7 @@ export default async function BriefPage() {
 
       {changes !== null ? (
         <EditionSection id="changes" number={number('changes')} label="What changed" margin={rail.changes}>
-          <WhatChanged signals={changes} />
+          <WhatChanged signals={changes} none={notes.briefNoChanges} />
         </EditionSection>
       ) : null}
 
@@ -164,11 +156,9 @@ type SectionId = 'report' | 'findings' | 'changes' | 'indicators';
  * arrow weight beyond the plain one. Each row goes to the signals page, which
  * carries the source.
  */
-function WhatChanged({ signals }: { signals: Signal[] }) {
+function WhatChanged({ signals, none }: { signals: Signal[]; none: string }) {
   if (signals.length === 0) {
-    return (
-      <Stated>No changes on the watched registers since the previous Brief.</Stated>
-    );
+    return <Stated>{none}</Stated>;
   }
 
   return (
@@ -309,7 +299,7 @@ function RecentDays({ briefs, currentId }: { briefs: Brief[]; currentId?: string
                   {/* The first finding's own words, not a count. A row reading
                       "3 findings" tells a subscriber how much they missed
                       without telling them whether any of it mattered. */}
-                  {brief.findings[0]?.headline || 'Narration only'}
+                  {brief.findings[0]?.headline || 'Summary only'}
                   {brief.findings.length > 1 ? (
                     <span className={styles.recentMore}>
                       {' '}

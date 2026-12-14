@@ -22,15 +22,15 @@ export default function LoginPage() {
 
         <h1 className={styles.title}>Sign in</h1>
         <p className={styles.lede}>
-          Enter the address your invitation was sent to and we will email you a link. There is
-          no password to remember.
+          Enter the email address your invitation went to and we will send you a sign-in link.
+          No password needed.
         </p>
 
         <LoginForm />
 
         <p className={styles.note}>
-          Minute is available by invitation. If you do not have an account and would like one,
-          contact Bitcoin Treasury Solutions directly.
+          Minute is by invitation. To ask about a subscription, contact Bitcoin Treasury
+          Solutions.
         </p>
       </div>
     </div>

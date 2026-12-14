@@ -41,11 +41,8 @@ export default async function RegisterPage() {
 
       {entries.length === 0 ? (
         <EmptyDay
-          headline="No entries yet"
-          detail={
-            'Each entry is reviewed before it is published, one at a time. No entry has '
-            + 'cleared review yet.'
-          }
+          headline={edition.copy.emptyStates.registerNone.headline}
+          detail={edition.copy.emptyStates.registerNone.detail}
         />
       ) : (
         [...byTier.entries()].map(([tier, tierEntries]) => (

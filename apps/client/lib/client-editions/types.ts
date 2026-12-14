@@ -31,6 +31,30 @@ export type PageKey =
   | 'account'
   | 'notInEdition';
 
+/** Every empty state the config owns: a page or section with nothing to show. */
+export type EmptyStateKey =
+  | 'briefNone'
+  | 'briefQuiet'
+  | 'pastQuiet'
+  | 'editionsNone'
+  | 'editionsPageEmpty'
+  | 'indicatorsNone'
+  | 'signalsNone'
+  | 'registerNone'
+  | 'libraryNone'
+  | 'prepareNone';
+
+/** Short lines inside a page: notices, section notes and one-line absences. */
+export type NoteKey =
+  | 'briefNoChanges'
+  | 'reportWithoutFindings'
+  | 'prepareStorage'
+  | 'prepareNoPacks'
+  | 'registerFacts'
+  | 'accountInvoicing'
+  | 'accountSeats'
+  | 'accountAcknowledgements';
+
 /** The Reference hub's groups. Ecosystem went with the Directory. */
 export type ReferenceGroupKey = 'markets' | 'precedent';
 
@@ -63,5 +87,11 @@ export interface ClientEditionConfig {
     referenceDescriptions: Readonly<Partial<Record<RouteKey, string>>>;
     /** Reference hub group captions. */
     referenceCaptions: Readonly<Record<ReferenceGroupKey, string>>;
+    /**
+     * `detail` on the two quiet-day states is a fallback: the Brief's own
+     * narration is shown when there is any.
+     */
+    emptyStates: Readonly<Record<EmptyStateKey, { headline: string; detail: string }>>;
+    notes: Readonly<Record<NoteKey, string>>;
   };
 }

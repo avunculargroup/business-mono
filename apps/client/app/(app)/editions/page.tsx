@@ -47,13 +47,13 @@ export default async function EditionsPage({
 
       {archive.total === 0 ? (
         <EmptyDay
-          headline="No brief has published yet"
-          detail="Each Brief is kept here once it publishes. The first one will appear in this list."
+          headline={edition.copy.emptyStates.editionsNone.headline}
+          detail={edition.copy.emptyStates.editionsNone.detail}
         />
       ) : archive.items.length === 0 ? (
         <EmptyDay
-          headline="No editions on this page"
-          detail="The archive is shorter than this. The first page has the latest editions."
+          headline={edition.copy.emptyStates.editionsPageEmpty.headline}
+          detail={edition.copy.emptyStates.editionsPageEmpty.detail}
         />
       ) : (
         months(archive.items).map(([month, briefs]) => (
@@ -99,7 +99,7 @@ function EditionRow({ brief }: { brief: Brief }) {
       ) : (
         <span className={styles.summary}>
           {/* The first finding's own words, as on the Brief's recent days. */}
-          {brief.findings[0]?.headline || 'Narration only'}
+          {brief.findings[0]?.headline || 'Summary only'}
           {brief.findings.length > 1 ? (
             <span className={styles.more}> and {brief.findings.length - 1} more</span>
           ) : null}

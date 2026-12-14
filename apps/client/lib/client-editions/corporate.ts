@@ -22,10 +22,24 @@ export const CORPORATE: ClientEditionConfig = {
     ...SHARED_COPY,
     ledes: {
       ...SHARED_COPY.ledes,
+      signals:
+        'Changes at custodians, exchanges, regulators and standard-setters, each dated and '
+        + 'sourced. Accounting and treasury changes are listed first.',
       library:
-        'Reference material for taking a treasury question through a board and past an auditor. '
-        + 'Sections on accounting treatment, board policy and audit committee questions sit '
-        + 'alongside the shared material.',
+        'Reference notes for taking a bitcoin treasury question to a board and an auditor, '
+        + 'covering accounting treatment, board policy and audit committee questions.',
+      prepare:
+        'Answer the questions a board or auditor will ask, and take away a draft board paper, '
+        + 'audit committee note or treasury policy.',
+      prepareTemplate:
+        '{count} lines of enquiry a board or auditor will raise, each with the reason it comes '
+        + 'up and the latest figures where they apply. What you write stays on this device.',
+    },
+    notes: {
+      ...SHARED_COPY.notes,
+      prepareStorage:
+        'Packs are saved in this browser only. We cannot see them or recover them, so use '
+        + 'Download working copy to keep a backup or to pass a draft to a colleague.',
     },
   },
 };

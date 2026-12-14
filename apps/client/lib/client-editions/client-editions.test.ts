@@ -52,11 +52,23 @@ describe('CLIENT_EDITIONS', () => {
     expect(allows(CLIENT_EDITIONS.corporate, 'register')).toBe(true);
   });
 
-  it('differs between editions only where it should: the Library lede', () => {
+  it('differs between editions only where the job differs', () => {
     const { corporate, smsf } = CLIENT_EDITIONS;
-    expect(corporate.copy.ledes.library).not.toBe(smsf.copy.ledes.library);
-    for (const key of PAGE_KEYS.filter((page) => page !== 'library')) {
-      expect(smsf.copy.ledes[key], key).toBe(corporate.copy.ledes[key]);
+    const differs: PageKey[] = ['signals', 'library', 'prepare', 'prepareTemplate'];
+    for (const key of PAGE_KEYS) {
+      if (differs.includes(key)) expect(smsf.copy.ledes[key], key).not.toBe(corporate.copy.ledes[key]);
+      else expect(smsf.copy.ledes[key], key).toBe(corporate.copy.ledes[key]);
+    }
+    expect(smsf.copy.notes.prepareStorage).not.toBe(corporate.copy.notes.prepareStorage);
+  });
+
+  it.each(Object.values(CLIENT_EDITIONS))('$key has every empty state and note filled in', (edition) => {
+    for (const [key, state] of Object.entries(edition.copy.emptyStates)) {
+      expect(state.headline, key).toMatch(/\S/);
+      expect(state.detail, key).toMatch(/\S/);
+    }
+    for (const [key, note] of Object.entries(edition.copy.notes)) {
+      expect(note, key).toMatch(/\S/);
     }
   });
 

@@ -50,7 +50,7 @@ describe('IndicatorsPage', () => {
     });
     render(await IndicatorsPage());
 
-    expect(screen.getByText('No series are currently available')).toBeInTheDocument();
+    expect(screen.getByText(CLIENT_EDITIONS.corporate.copy.emptyStates.indicatorsNone.headline)).toBeInTheDocument();
   });
 
   it('takes its lede from the edition config', async () => {

@@ -41,8 +41,7 @@ export default async function InvitePage({
           <>
             <h1 className={styles.title}>This invitation is no longer valid</h1>
             <p className={styles.lede}>
-              It may have expired, been withdrawn, or already been used. Invitations are
-              single-use and time-limited.
+              It may have expired, been withdrawn or already been used.
             </p>
             <p className={styles.note}>
               Contact Bitcoin Treasury Solutions for a new one. If you have already set up your
@@ -61,8 +60,8 @@ export default async function InvitePage({
             <InviteForm token={token} />
 
             <p className={styles.note}>
-              If that is not your address, this link was not meant for you — please tell
-              Bitcoin Treasury Solutions rather than using it.
+              If that is not your address, please do not use this link. Let Bitcoin Treasury
+              Solutions know instead.
             </p>
           </>
         )}

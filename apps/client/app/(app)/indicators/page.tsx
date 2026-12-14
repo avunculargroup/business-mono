@@ -43,11 +43,8 @@ export default async function IndicatorsPage() {
 
       {series.length === 0 ? (
         <EmptyDay
-          headline="No series are currently available"
-          detail={
-            'No indicator is reporting observations to your account. This is a state on our '
-            + 'side rather than a quiet market.'
-          }
+          headline={edition.copy.emptyStates.indicatorsNone.headline}
+          detail={edition.copy.emptyStates.indicatorsNone.detail}
         />
       ) : (
         <div className={styles.grid}>
