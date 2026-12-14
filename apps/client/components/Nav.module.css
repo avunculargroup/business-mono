@@ -20,42 +20,42 @@
   display: flex;
   flex: 1;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-5);
 }
 
 .links {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-5);
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
+/* Plain text links, as in ReferenceNav. The transparent border holds the
+   underline's space so the current link does not shift the bar. */
 .link {
   display: block;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
+  padding: var(--space-2) 0;
+  border-bottom: 3px solid transparent;
   font-size: var(--text-sm);
   font-weight: 500;
   color: var(--color-text-secondary);
   text-decoration: none;
   white-space: nowrap;
-  transition: background var(--duration-fast) var(--ease-default);
+  transition: color var(--duration-fast) var(--ease-default);
 }
 
 .link:hover {
-  background: var(--color-surface-hover);
   color: var(--color-text-primary);
 }
 
-/* Ink text on the subtle surface, with a gold line along the bottom edge. Gold
-   as a line marks a place; gold as a dot is freshness (see Freshness). */
+/* Ink text with a bold gold line underneath, and nothing behind it. Gold as a
+   line marks a place; gold as a dot is freshness (see Freshness). */
 .current {
   color: var(--color-text-primary);
-  background: var(--color-surface-subtle);
   font-weight: 600;
-  box-shadow: inset 0 -2px 0 var(--color-accent-base);
+  border-bottom-color: var(--color-accent-base);
 }
 
 .account {
