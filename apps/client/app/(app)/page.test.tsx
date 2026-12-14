@@ -180,7 +180,7 @@ describe('BriefPage as an edition', () => {
     render(await BriefPage());
 
     expect(
-      screen.getByText('No changes on the watched registers since the previous Brief.'),
+      screen.getByText(CLIENT_EDITIONS.corporate.copy.notes.briefNoChanges),
     ).toBeInTheDocument();
   });
 
@@ -240,7 +240,7 @@ describe('BriefPage as an edition', () => {
     );
     render(await BriefPage());
 
-    expect(screen.getByText('Nothing cleared the materiality floor')).toBeInTheDocument();
+    expect(screen.getByText(CLIENT_EDITIONS.corporate.copy.emptyStates.briefQuiet.headline)).toBeInTheDocument();
     expect(screen.getByText('Nothing moved past the floor today.')).toBeInTheDocument();
     expect(screen.getByText('A quiet day.')).toBeInTheDocument();
     expect(document.getElementById('report')).toBeNull();

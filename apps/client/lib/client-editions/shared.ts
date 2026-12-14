@@ -3,66 +3,123 @@ import type { ClientEditionConfig } from './types';
 /**
  * Copy and settings both editions share.
  *
- * Moved word for word from the pages that used to hold it. The rewrite is a
- * separate task and starts here. A string lives in this file unless the
- * editions differ, and each edition overrides only its own.
+ * A string lives in this file unless the editions differ, and each edition
+ * overrides only its own. The copy rules are in the launch plan's "Page copy"
+ * section: a lede says what the reader can do or find out, in their terms, in
+ * about twenty words; a guarantee appears under a heading only where it changes
+ * how the page is used; and nothing describes how Minute is built.
  */
 export const SHARED_COPY: ClientEditionConfig['copy'] = {
   ledes: {
     editions:
-      'Every Brief Minute has published, newest first. An edition shows what was published '
-      + 'that day: its report and findings.',
+      'Every Brief since Minute began, newest first. Open any date to read it as it was '
+      + 'published.',
     indicators:
-      'Macro and on-chain series, as reference data. Each carries its source and its update '
-      + 'cadence. Nothing here is a reading, a score or a view; the figures are the figures.',
-    signals:
-      'What has changed at the vendors, registers and standards that matter. Every entry is '
-      + 'a stated change with a date and a source. A release is an event, not news — nothing '
-      + 'here is characterised as good or bad.',
+      'The latest bitcoin network and economic figures, each with its source and how often '
+      + 'it updates.',
+    // Overridden by each edition.
+    signals: '',
     register:
-      'Entities that have disclosed a bitcoin position, as reported. Every figure carries '
-      + 'its basis and the date it was true. Where something has not been disclosed, the entry '
-      + 'says so rather than leaving a gap.',
+      'How organisations that hold bitcoin handled accounting, custody and disclosure, as they '
+      + 'reported it. Each fact is dated and sourced, and gaps are marked.',
     // Overridden by each edition.
     library: '',
     reference:
-      'Everything Minute keeps. The Brief is the front page; each item in it links to its page '
-      + 'here.',
-    prepare:
-      'Work through a structured set of questions and take away a document that reads as '
-      + 'though someone who understood the obligations wrote it. The questions are ours. The '
-      + 'answers are yours, and they stay on this device.',
-    prepareTemplate:
-      '{count} lines of enquiry. Each one is a question a board, a co-trustee or an auditor '
-      + 'will ask, with the reason it gets asked and the current state of any relevant fact. '
-      + 'What you write stays on this device.',
-    account: '{name} — subscription, seats, and what has been acknowledged.',
-    notInEdition: 'This section is not part of your edition of Minute.',
+      'Past Briefs, the figures and changes behind them, and reference material, in one place.',
+    // Overridden by each edition.
+    prepare: '',
+    // Overridden by each edition.
+    prepareTemplate: '',
+    account: '{name}: your subscription, who has a seat, and the Service Statement you have read.',
+    notInEdition: 'Your Minute subscription does not include this section.',
   },
   briefMargin: {
-    report: 'Narrated from the findings below. The narrator never sees raw series.',
+    report: 'A summary of the findings below, which carry the figures and their sources.',
     findings:
-      'A finding appears only after it clears a materiality floor. On days when none does, '
-      + 'the Brief says so.',
+      'Listed when a change passes a set threshold, with the figures and sources behind it. '
+      + 'Days with none are marked as quiet days.',
     changes:
-      'Changes on the registers and provider pages Minute watches. Each row links to its source.',
-    indicators: 'Shown in one colour. A rise is a figure, not news.',
+      'Changes at providers and on public registers since the previous Brief. Open one to see '
+      + 'its source.',
+    indicators: 'The latest figures and the change since the previous reading.',
   },
   pastEditionMargin: {
-    report:
-      'As published on this date. What changed and the indicators are not reconstructed for '
-      + 'past editions.',
-    findings: 'A finding appears only after it clears a materiality floor.',
+    report: 'As published on the day. Changes and indicators appear on the current Brief only.',
+    findings: 'Listed when a change passes a set threshold, with the figures and sources behind it.',
   },
   referenceDescriptions: {
     editions: 'Every past Brief, by date.',
-    indicators: 'Each series with its source and update cadence.',
-    signals: 'Changes on the registers and provider pages Minute watches.',
-    register: 'Entities holding bitcoin: what each disclosed, and where.',
-    library: 'Dated, reviewed reference material for your role.',
+    indicators: 'Latest figures, with sources and how often each updates.',
+    signals: 'Dated changes at providers, regulators and standard-setters.',
+    register: 'How organisations holding bitcoin handled accounting, custody and disclosure.',
+    library: 'Reference notes, each dated and reviewed.',
   },
   referenceCaptions: {
-    markets: 'What the numbers did, and when',
+    markets: 'Figures and changes, with dates',
     precedent: 'How others handled accounting, custody and disclosure',
+  },
+  emptyStates: {
+    briefNone: {
+      headline: 'No Brief yet',
+      detail: 'Your first Brief will appear here once it is published.',
+    },
+    briefQuiet: {
+      headline: 'Nothing to report',
+      detail:
+        'None of the figures or registers Minute tracks changed enough to report. Most days '
+        + 'are like this.',
+    },
+    pastQuiet: {
+      headline: 'Nothing to report',
+      detail: 'None of the figures or registers Minute tracks changed enough to report.',
+    },
+    editionsNone: {
+      headline: 'No Briefs yet',
+      detail: 'Each Brief is kept here once it is published.',
+    },
+    editionsPageEmpty: {
+      headline: 'No editions on this page',
+      detail: 'There are fewer editions than this. The first page has the latest.',
+    },
+    indicatorsNone: {
+      headline: 'No figures available',
+      detail: 'No figures are coming through at the moment. The fault is on our side.',
+    },
+    signalsNone: {
+      headline: 'No changes recorded yet',
+      detail: 'When a provider, register or standard that Minute tracks changes, it is listed here.',
+    },
+    registerNone: {
+      headline: 'No entries yet',
+      detail: 'Entries appear here as each one is reviewed and published.',
+    },
+    libraryNone: {
+      headline: 'No reference notes yet',
+      detail: 'Notes appear here as each one is reviewed and published.',
+    },
+    prepareNone: {
+      headline: 'No templates yet',
+      detail: 'Templates appear here as each one is reviewed and published.',
+    },
+  },
+  notes: {
+    briefNoChanges: 'No changes since the previous Brief.',
+    reportWithoutFindings: 'No individual findings are listed with this Brief.',
+    // Overridden by each edition.
+    prepareStorage: '',
+    prepareNoPacks:
+      'Nothing in progress on this device. Start from a template above, or open one and import '
+      + 'a working copy someone has sent you.',
+    registerFacts:
+      'The accounting standard, custody arrangement, legal basis and disclosure each '
+      + 'organisation used, as reported. Current values, gains and share prices are not '
+      + 'included.',
+    accountInvoicing:
+      'Invoices are sent separately, outside the app. If a renewal date is close and you have '
+      + 'not heard from us, get in touch.',
+    accountSeats: 'To add or remove a seat, contact Bitcoin Treasury Solutions.',
+    accountAcknowledgements:
+      'When a new version of the Service Statement is published, you will be asked to read it '
+      + 'before you continue. We record which version you read and when.',
   },
 };

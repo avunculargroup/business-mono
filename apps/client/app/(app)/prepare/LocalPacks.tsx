@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { listPacks, type StoredPack } from '@/lib/prepare/store';
+import { useClientEdition } from '@/lib/client-editions/context';
 import page from '@/components/Page.module.css';
 import styles from './prepare.module.css';
 
@@ -15,6 +16,7 @@ import styles from './prepare.module.css';
  * be on a server.
  */
 export function LocalPacks() {
+  const edition = useClientEdition();
   const [packs, setPacks] = useState<StoredPack[] | null>(null);
 
   useEffect(() => {
@@ -34,10 +36,7 @@ export function LocalPacks() {
       <h2 className={page.sectionTitle}>On this device</h2>
 
       {packs.length === 0 ? (
-        <p className={page.lede}>
-          Nothing in progress. Start from a template above, or import a working copy someone
-          has sent you from the pack screen.
-        </p>
+        <p className={page.lede}>{edition.copy.notes.prepareNoPacks}</p>
       ) : (
         <ul className={styles.packs}>
           {packs.map((pack) => (

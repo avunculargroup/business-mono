@@ -22,11 +22,11 @@ export default function NoAccessPage() {
           <Lockup variant="stacked" />
         </header>
 
-        <h1 className={styles.title}>This account cannot open Minute</h1>
+        <h1 className={styles.title}>This address does not have a Minute seat</h1>
         <p className={styles.lede}>
-          You are signed in, but this address is not an active Minute seat. That usually means
-          one of two things: the seat has been disabled, or this is a Bitcoin Treasury
-          Solutions staff account, which uses the internal platform instead.
+          You are signed in, but this email address has no active seat. Either the seat has been
+          turned off, or this is a Bitcoin Treasury Solutions staff address, which signs in to
+          the internal platform.
         </p>
 
         <p className={styles.note}>

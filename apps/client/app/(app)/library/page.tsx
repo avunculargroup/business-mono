@@ -42,11 +42,8 @@ export default async function LibraryPage() {
 
       {populated.length === 0 ? (
         <EmptyDay
-          headline="No entries have been published"
-          detail={
-            'The library is written and reviewed before it is published, entry by entry. '
-            + 'Nothing has cleared review yet.'
-          }
+          headline={edition.copy.emptyStates.libraryNone.headline}
+          detail={edition.copy.emptyStates.libraryNone.detail}
         />
       ) : (
         <div className={styles.layout}>

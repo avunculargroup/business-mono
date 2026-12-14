@@ -3,7 +3,14 @@ import type { ClientEditionConfig, RouteKey } from './types';
 import { CORPORATE } from './corporate';
 import { SMSF } from './smsf';
 
-export type { ClientEditionConfig, PageKey, ReferenceGroupKey, RouteKey } from './types';
+export type {
+  ClientEditionConfig,
+  EmptyStateKey,
+  NoteKey,
+  PageKey,
+  ReferenceGroupKey,
+  RouteKey,
+} from './types';
 export { fill } from './fill';
 
 /**

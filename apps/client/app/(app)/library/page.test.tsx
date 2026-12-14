@@ -67,7 +67,7 @@ describe('LibraryPage', () => {
     });
     render(await LibraryPage());
 
-    expect(screen.getByText('No entries have been published')).toBeInTheDocument();
+    expect(screen.getByText(CLIENT_EDITIONS.corporate.copy.emptyStates.libraryNone.headline)).toBeInTheDocument();
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   });
 

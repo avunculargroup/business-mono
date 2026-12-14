@@ -40,11 +40,8 @@ export default async function SignalsPage() {
 
       {ordered.length === 0 ? (
         <EmptyDay
-          headline="Nothing has changed"
-          detail={
-            'No monitored provider, register or standard has moved in a way worth reporting. '
-            + 'A quiet week in this feed is a good week, and it is the usual one.'
-          }
+          headline={edition.copy.emptyStates.signalsNone.headline}
+          detail={edition.copy.emptyStates.signalsNone.detail}
         />
       ) : (
         <ul className={styles.list}>

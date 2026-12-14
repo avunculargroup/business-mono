@@ -49,7 +49,7 @@ describe('EditionPage', () => {
     const { populated } = await fixtureDates();
     render(await EditionPage(params(populated)));
 
-    expect(screen.getByText(/not reconstructed for past editions/)).toBeInTheDocument();
+    expect(screen.getByText(CLIENT_EDITIONS.corporate.copy.pastEditionMargin.report)).toBeInTheDocument();
     expect(document.getElementById('changes')).toBeNull();
     expect(document.getElementById('indicators')).toBeNull();
   });
@@ -58,8 +58,8 @@ describe('EditionPage', () => {
     const { quiet } = await fixtureDates();
     render(await EditionPage(params(quiet)));
 
-    expect(screen.getByText('Nothing cleared the materiality floor')).toBeInTheDocument();
-    expect(screen.getByText(/not reconstructed for past editions/)).toBeInTheDocument();
+    expect(screen.getByText(CLIENT_EDITIONS.corporate.copy.emptyStates.pastQuiet.headline)).toBeInTheDocument();
+    expect(screen.getByText(CLIENT_EDITIONS.corporate.copy.pastEditionMargin.report)).toBeInTheDocument();
   });
 
   it('ends with the way to the archive and to today', async () => {

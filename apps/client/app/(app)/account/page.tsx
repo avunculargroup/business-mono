@@ -63,10 +63,7 @@ export default async function AccountPage() {
                 <span className={styles.value}>{subscription.renewsAt ?? '—'}</span>
               </div>
             </div>
-            <p className={styles.note}>
-              Invoicing is handled directly rather than through the app. If a renewal date is
-              approaching and you have not heard from us, please get in touch.
-            </p>
+            <p className={styles.note}>{edition.copy.notes.accountInvoicing}</p>
           </section>
 
           <section className={page.section}>
@@ -81,10 +78,7 @@ export default async function AccountPage() {
                 </li>
               ))}
             </ul>
-            <p className={styles.note}>
-              Seats are added and removed by Bitcoin Treasury Solutions. Contact us to change
-              who has access.
-            </p>
+            <p className={styles.note}>{edition.copy.notes.accountSeats}</p>
           </section>
         </>
       ) : (
@@ -106,11 +100,7 @@ export default async function AccountPage() {
             ))}
           </ul>
         )}
-        <p className={styles.note}>
-          When a new version of the Service Statement is published, you will be asked to read
-          it before continuing. Each acknowledgement is recorded against the version you were
-          shown.
-        </p>
+        <p className={styles.note}>{edition.copy.notes.accountAcknowledgements}</p>
       </section>
 
       <p className={styles.note}>
