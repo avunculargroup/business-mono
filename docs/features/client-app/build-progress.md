@@ -1233,6 +1233,22 @@ on the sign-in page.
   `references/naming.md` records both, and takes the favicon and app tile off variant 4: a word
   does not survive 16px.
 
+### 2026-12-14 — freshness allows for publication lag
+
+Chris saw metrics marked late that were on schedule. The warning tone fired once a figure was
+one cadence old, but a figure is dated by the period it describes: next-day on-chain and FRED
+figures are two days old most mornings, and a monthly print is dated by period start and
+published weeks later (US M2 for October lands at the end of November), so every monthly series
+read as late for most of its life.
+
+- **`lib/freshness.ts`** holds the rule, `isPastDue(age, cadence)`, shared by `Freshness` and the
+  pack appendix in `lib/prepare/compose.ts`. Allowance: 3 days on a daily cadence, 7 on weekly,
+  and a full period plus 40 days on anything longer (monthly 102, quarterly 224). The text still
+  names the declared cadence, so a feed that has really stopped reads exactly as before.
+- **Not covered:** FRED's broad dollar index is daily-valued but published weekly, so it can still
+  turn late for a few days before each Monday release. The client views carry no release date to
+  judge it by.
+
 ### 2026-12-14 — usage counts for the go/no-go review
 
 The launch plan's go/no-go asks whether half of trustees open the Brief weekly, and nothing could

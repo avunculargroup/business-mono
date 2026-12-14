@@ -110,8 +110,10 @@ Free, keyless, JSON REST. Base `https://mempool.space/api`. One adapter, several
 - **`difficulty`** / **`next_difficulty_adjustment`** → `GET /v1/difficulty-adjustment`. Returns
   `difficultyChange` (the forward estimate %, → `next_difficulty_adjustment`), plus retarget date
   and remaining blocks (use for the ETA sub-line). Current difficulty is in the hashrate response.
-- **`pool_concentration_top`** → `GET /v1/mining/hashrate/pools/1m`. Returns each pool's `share`
-  (fraction). Emit the max share × 100 as a percent; an `Unknown` bucket exists — handle it.
+- **`pool_concentration_top`** → `GET /v1/mining/pools/1m`. Returns `pools[]` with each pool's
+  `blockCount` and the window's total `blockCount`. Emit the top pool's blocks ÷ total × 100 as a
+  percent; an `Unknown` bucket exists — handle it. (Not `/v1/mining/hashrate/pools/1m`: that one
+  returns a bare array of per-pool hashrate history and never parsed.)
 - **`miner_revenue_total`** / **`miner_fees_total`** → `GET /v1/mining/reward-stats/[blockCount]`
   (last 144 blocks ≈ a day — the shipped window) returns `totalReward` and `totalFee` in sats. Emit
   both (the view derives `fee_share`). **Settled: sats → BTC, ÷ 1e8.** Both arrive as strings or
