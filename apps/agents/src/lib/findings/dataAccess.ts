@@ -167,6 +167,8 @@ export async function loadObservationBundle(asOf: string, config: FindingConfig)
       // Derived trend metrics come from the v_btc_trend pivot; hash_ribbons'
       // state series is loaded separately (its numeric row would be meaningless).
       if (trendKeys.has(entry.key) || entry.key === 'hash_ribbons') return [entry, [], null];
+      // View-derived metrics have no stored rows to read; their date comes from loadDerivedLatest.
+      if (viewDerivedKeys.includes(entry.key)) return [entry, [], null];
       if (entry.source === 'macro') {
         const { points, latestReleasedAt } = await loadMacroSeries(entry, asOf);
         return [entry, points, latestReleasedAt];
