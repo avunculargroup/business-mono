@@ -2,11 +2,9 @@ import type {
   Brief,
   ClientRegisterEntry,
   ClientSubscription,
-  CommercialDisclosure,
   ComplianceDocument,
   CompanyIdentity,
   CompanyProfile,
-  DirectoryEntry,
   IndicatorReading,
   IndicatorSeries,
   LibrarySection,
@@ -351,57 +349,6 @@ export function registerEntries(anchor: Date): ClientRegisterEntry[] {
     },
   ];
 }
-
-export function directoryEntries(anchor: Date): DirectoryEntry[] {
-  return [
-    {
-      id: 'dir-custodian',
-      name: 'A custody provider',
-      category: 'treasury_management',
-      australianOwned: true,
-      // The card renders with no anchor at all. Assertion 6 lives in the
-      // component test, and this is the row it needs.
-      isFinancialProduct: true,
-      regulatoryStatus: {
-        status: 'Registered, transition arrangements apply',
-        asAt: onDate(anchor, -10),
-        sourceName: 'ASIC register',
-        sourceUrl: 'https://example.invalid/asic',
-      },
-      disclosure: null,
-    },
-    {
-      id: 'dir-hardware',
-      name: 'A hardware wallet maker',
-      category: 'wallet_hardware',
-      australianOwned: false,
-      isFinancialProduct: false,
-      regulatoryStatus: null,
-      disclosure: 'BTS refers subscribers to this provider. No fee is paid either way.',
-    },
-  ];
-}
-
-export function commercialDisclosures(anchor: Date): CommercialDisclosure[] {
-  return [
-    {
-      entityName: 'A hardware wallet maker',
-      relationshipType: 'reciprocal_referral',
-      direction: 'mutual',
-      // Widened only with legal advice behind it. `no_fees_mvp` enforces it in
-      // the database; the type enforces it here.
-      feeBasis: 'none',
-      disclosureText: 'BTS refers subscribers to this provider. No fee is paid either way.',
-      startedAt: onDate(anchor, -200),
-    },
-  ];
-}
-
-export const INCLUSION_CRITERIA = [
-  'Listed because BTS has assessed the provider, not because it asked to be.',
-  'No provider pays to appear, and none can.',
-  'A provider that is a financial product carries no call to action.',
-];
 
 export function librarySections(anchor: Date): Array<LibrarySection & { clientType: string }> {
   return [

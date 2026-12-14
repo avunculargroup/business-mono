@@ -12,6 +12,7 @@ const PAGE_KEYS: PageKey[] = [
   'prepare',
   'prepareTemplate',
   'account',
+  'howWeMakeMoney',
   'notInEdition',
 ];
 
@@ -69,6 +70,10 @@ describe('CLIENT_EDITIONS', () => {
     }
     for (const [key, note] of Object.entries(edition.copy.notes)) {
       expect(note, key).toMatch(/\S/);
+    }
+    for (const section of edition.copy.howWeMakeMoney) {
+      expect(section.heading).toMatch(/\S/);
+      expect(section.body, section.heading).toMatch(/\S/);
     }
   });
 
