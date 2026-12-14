@@ -1213,8 +1213,7 @@ materiality floors, series) and defended it; the new copy says what the reader g
   adviser.
 - **What it caught.** The Brief's indicator table header and the Reference count said
   "series" (now "Indicator" and "N indicators"), and the `/prepare` export's cited-facts note
-  had a "rather than". How we make money also had three, but its rewrite in #463 removes them,
-  so this change leaves that page alone and depends on #463 merging first.
+  had a "rather than". How we make money also had three, which its rewrite in #463 removed.
 - **Dates.** The Digital Assets Framework Act received assent on **8 April 2026** and
   **commences on 8 April 2027**, so DAPs and TCPs are financial products from commencement,
   not from assent. `assumptions.md` now gives both dates. The MVP spec ("since the April 2026
