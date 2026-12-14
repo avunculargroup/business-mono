@@ -338,6 +338,36 @@ describe('staleness computor', () => {
     const flow = makeSeries('etf_net_flow', 'etf_flows', 'daily', dailyPoints(values, daysBefore(AS_OF, 3)), 'ETF Net Flow');
     expect(computeStaleness(makeBundle(AS_OF, [flow]), makeConfig())).toHaveLength(0);
   });
+
+  it('judges a monthly macro print by when it landed, not the period it describes', () => {
+    // An April print published mid-June is current on 18 July, though its period is 108 days old.
+    const m2 = { ...makeSeries('macro:us_m2', 'money_supply', 'monthly', [{ date: '2026-04-01', value: 22000 }], 'US M2'), latestReleasedAt: '2026-06-12' };
+    expect(computeStaleness(makeBundle(AS_OF, [m2]), makeConfig())).toHaveLength(0);
+
+    const silent = { ...m2, latestReleasedAt: '2026-05-20' }; // 59 days with no new print
+    const findings = computeStaleness(makeBundle(AS_OF, [silent]), makeConfig());
+    expect(findings).toHaveLength(1);
+    expect(findings[0].observed).toBe(59);
+  });
+
+  it('allows for publication lag on a monthly series with no release date', () => {
+    const m2 = makeSeries('macro:us_m2', 'money_supply', 'monthly', [{ date: '2026-05-01', value: 22000 }], 'US M2');
+    expect(computeStaleness(makeBundle(AS_OF, [m2]), makeConfig())).toHaveLength(0);
+  });
+
+  it('gives the weekly-published dollar index until the next release', () => {
+    const values = noise(7, 30).map((j) => 120 + j);
+    const dxy = makeSeries('macro:dxy', 'fx', 'daily', dailyPoints(values, daysBefore(AS_OF, 11)), 'DXY');
+    expect(computeStaleness(makeBundle(AS_OF, [dxy]), makeConfig())).toHaveLength(0);
+    const late = makeSeries('macro:dxy', 'fx', 'daily', dailyPoints(values, daysBefore(AS_OF, 13)), 'DXY');
+    expect(computeStaleness(makeBundle(AS_OF, [late]), makeConfig())).toHaveLength(1);
+  });
+
+  it('does not call a view-derived metric empty when its latest date is known', () => {
+    // mvrv has no stored rows; the bundle carries its view date with no points.
+    const mvrv = { ...makeSeries('mvrv', 'behaviour_valuation', 'daily', [], 'MVRV'), latestObservedAt: daysBefore(AS_OF, 1) };
+    expect(computeStaleness(makeBundle(AS_OF, [mvrv]), makeConfig())).toHaveLength(0);
+  });
 });
 
 describe('computeFindings fan-out', () => {

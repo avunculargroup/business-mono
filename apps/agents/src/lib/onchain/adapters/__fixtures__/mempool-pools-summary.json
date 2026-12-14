@@ -1,0 +1,10 @@
+{
+  "pools": [
+    { "poolId": 111, "name": "Foundry USA", "link": "https://foundrydigital.com", "blockCount": 1240, "rank": 1, "emptyBlocks": 0, "slug": "foundryusa" },
+    { "poolId": 44, "name": "AntPool", "link": "https://www.antpool.com", "blockCount": 760, "rank": 2, "emptyBlocks": 0, "slug": "antpool" },
+    { "poolId": 73, "name": "ViaBTC", "link": "https://viabtc.com", "blockCount": 480, "rank": 3, "emptyBlocks": 1, "slug": "viabtc" },
+    { "poolId": 0, "name": "Unknown", "link": "", "blockCount": 120, "rank": 4, "emptyBlocks": 0, "slug": "unknown" }
+  ],
+  "blockCount": 4000,
+  "lastEstimatedHashrate": 1.05e21
+}

@@ -106,6 +106,19 @@ describe('parsePools', () => {
     expect(res.observations[0].value).toBeCloseTo(60, 5);
   });
 
+  it('reads the /v1/mining/pools summary, dividing by the window total block count', () => {
+    // Real shape: no share field; the top-level blockCount is the window total.
+    const res = parsePools(fixture('mempool-pools-summary.json'));
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.observations[0].value).toBeCloseTo(31, 5); // 1240 / 4000
+  });
+
+  it('rejects the hashrate/pools history array (the endpoint it used to call)', () => {
+    const res = parsePools([{ timestamp: 1765584000, avgHashrate: 3.2e20, share: 0.29, poolName: 'Foundry USA' }]);
+    expect(res.ok).toBe(false);
+  });
+
   it('parse error when there is no usable pool data', () => {
     const res = parsePools({ pools: [] });
     expect(res.ok).toBe(false);
