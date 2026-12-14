@@ -1,11 +1,11 @@
-import type { ArtefactType, ClientWriteRepository, Fact } from '@platform/data';
+import type { ArtefactType, ClientSection, ClientWriteRepository, Fact } from '@platform/data';
 import type { Json } from '@platform/db';
 import type { ClientAdapterContext } from './context';
 
 /**
  * The entire write surface of `apps/client`.
  *
- * Two methods. Neither accepts free text, and neither can be given any: the
+ * Three methods. None accepts free text, and none can be given any: the
  * tables behind them have no column a sentence could land in. That is the
  * not-advice boundary expressed as a schema rather than as a rule anyone has to
  * remember.
@@ -55,9 +55,24 @@ export function createClientWriteRepository(
         // a Fact holds only strings, which its own type already guarantees.
         fact_snapshot: input.factSnapshot as unknown as NonNullable<Json>,
         event: input.event,
+        // Which seat, for the usage counts. The insert policy pins it to
+        // auth.uid(), so this is stated rather than trusted.
+        client_user_id: adapter.principal.userId,
       });
 
       if (error) throw error;
+    },
+
+    async recordVisit(section: ClientSection): Promise<void> {
+      const { error } = await adapter.client.from('client_section_visits').insert({
+        client_user_id: adapter.principal.userId,
+        account_id: adapter.principal.accountId,
+        section,
+      });
+
+      // One row per seat, section and day: the second open today hits the
+      // unique index, and that is the dedupe working rather than a failure.
+      if (error && error.code !== '23505') throw error;
     },
   };
 }

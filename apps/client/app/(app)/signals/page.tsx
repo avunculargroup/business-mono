@@ -4,6 +4,7 @@ import { EmptyDay } from '@/components/EmptyDay';
 import { Freshness } from '@/components/Freshness';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
+import { noteVisit } from '@/lib/usage';
 import page from '@/components/Page.module.css';
 import styles from './signals.module.css';
 
@@ -20,6 +21,7 @@ function weight(signal: Signal, order: ReadonlyArray<string>): number {
 
 export default async function SignalsPage() {
   const repositories = await requireClientRepositories();
+  noteVisit(repositories, 'signals');
   const ctx = readContext();
 
   const [edition, signals] = await Promise.all([

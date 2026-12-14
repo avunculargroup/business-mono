@@ -51,7 +51,7 @@ export type {
   VariantGateDecision,
   VariantReview,
 } from './repositories/campaigns';
-export { CLIENT_READ_DOMAINS } from './repositories/client';
+export { CLIENT_READ_DOMAINS, CLIENT_SECTIONS } from './repositories/client';
 export type {
   AbsentFact,
   ArtefactType,
@@ -74,6 +74,7 @@ export type {
   ClientSignalRepository,
   ClientSubscription,
   ClientType,
+  ClientSection,
   ClientWriteRepository,
   CommercialDisclosure,
   CompanyIdentity,

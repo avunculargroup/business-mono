@@ -9,6 +9,7 @@ import { Markdown } from '@/components/Markdown';
 import { editionDate, editionDay, editionLede, editionPath, previousBrief } from '@/lib/edition';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
+import { noteVisit } from '@/lib/usage';
 import styles from './brief.module.css';
 
 export const metadata: Metadata = { title: 'The Brief' };
@@ -38,6 +39,7 @@ export default async function BriefPage() {
     requireClientRepositories(),
     requireClientEdition(),
   ]);
+  noteVisit(repositories, 'brief');
   const ctx = readContext();
   const rail = edition.copy.briefMargin;
   const empty = edition.copy.emptyStates;

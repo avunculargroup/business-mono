@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { CiteInAPack } from './CiteInAPack';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
+import { noteVisit } from '@/lib/usage';
 import page from '@/components/Page.module.css';
 import styles from '../register.module.css';
 
@@ -38,6 +39,7 @@ export default async function RegisterEntryPage({
     requireClientRepositories(),
     requireClientEdition(),
   ]);
+  noteVisit(repositories, 'register');
   const entry = await repositories.register.bySlug(readContext(), slug);
 
   if (!entry) notFound();

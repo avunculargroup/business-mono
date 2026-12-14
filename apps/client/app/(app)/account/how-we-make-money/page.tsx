@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
+import { noteVisit } from '@/lib/usage';
 import page from '@/components/Page.module.css';
 import styles from './how-we-make-money.module.css';
 
@@ -22,6 +23,7 @@ export const metadata: Metadata = { title: 'How we make money' };
  */
 export default async function HowWeMakeMoneyPage() {
   const repositories = await requireClientRepositories();
+  noteVisit(repositories, 'account');
   const disclosures = await repositories.directory.disclosures(readContext());
 
   return (

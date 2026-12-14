@@ -361,9 +361,9 @@ export function createClientFixtureContext(
   };
 
   /**
-   * Both writes refuse, naming the table they would have touched.
+   * Every write refuses, naming the table it would have touched.
    *
-   * There are exactly two, and neither takes free text. A third appearing here
+   * There are exactly three, and none takes free text. A fourth appearing here
    * is the moment to ask whether the not-advice boundary is still enforced by
    * architecture or has quietly become a thing people remember.
    */
@@ -373,6 +373,9 @@ export function createClientFixtureContext(
     },
     async recordGeneration() {
       return blocked('recordGeneration', 'prepare_generations');
+    },
+    async recordVisit() {
+      return blocked('recordVisit', 'client_section_visits');
     },
   };
 

@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { requireClientRepositories } from '@/lib/repositories';
 
 /**
- * Record the acknowledgement. One of exactly two writes in the whole app.
+ * Record the acknowledgement. One of exactly three writes in the whole app.
  *
  * Takes an id and a version and nothing else — there is no free-text parameter
  * here and there is no column for one to land in. That is Rule 1 expressed at

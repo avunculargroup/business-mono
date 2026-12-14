@@ -4,6 +4,7 @@ import { Freshness } from '@/components/Freshness';
 import { Markdown } from '@/components/Markdown';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
+import { noteVisit } from '@/lib/usage';
 import page from '@/components/Page.module.css';
 import styles from './library.module.css';
 
@@ -27,6 +28,7 @@ export default async function LibraryPage() {
     requireClientRepositories(),
     requireClientEdition(),
   ]);
+  noteVisit(repositories, 'library');
   const ctx = readContext();
 
   const sections = await repositories.library.sections(ctx, edition.key);
