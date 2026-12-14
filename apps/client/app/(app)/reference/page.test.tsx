@@ -70,7 +70,7 @@ describe('ReferencePage', () => {
   it('shows counts where a read gives them', async () => {
     render(await ReferencePage());
 
-    expect(screen.getByText('2 series')).toBeInTheDocument();
+    expect(screen.getByText('2 indicators')).toBeInTheDocument();
     expect(screen.getByText(/^\d+ records?$/)).toBeInTheDocument();
     // The archive's total, read from a one-row page.
     expect(screen.getByText('2 editions')).toBeInTheDocument();
@@ -89,7 +89,7 @@ describe('ReferencePage', () => {
 
     expect(screen.queryByText(/records?$/)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^Register/ })).toBeInTheDocument();
-    expect(screen.getByText('2 series')).toBeInTheDocument();
+    expect(screen.getByText('2 indicators')).toBeInTheDocument();
   });
 
   it('shows no meta rather than a zero for an empty read', async () => {

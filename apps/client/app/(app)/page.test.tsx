@@ -206,7 +206,7 @@ describe('BriefPage as an edition', () => {
     const headers = within(table)
       .getAllByRole('columnheader')
       .map((th) => th.textContent);
-    expect(headers).toEqual(['Series', 'Latest', 'Change', 'As at']);
+    expect(headers).toEqual(['Indicator', 'Latest', 'Change', 'As at']);
 
     const btc = within(table).getByRole('row', { name: /Bitcoin spot price/ });
     expect(btc).toHaveTextContent('168342');

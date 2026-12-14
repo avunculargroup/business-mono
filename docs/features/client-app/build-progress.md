@@ -1202,6 +1202,27 @@ materiality floors, series) and defended it; the new copy says what the reader g
   make money and the PackEditor's controls were not touched: the first two carry the
   not-advice position and wait on the adviser, the third is its own task.
 
+### 2026-12-14 — the copy lint test, and the digital assets dates
+
+- **`apps/client/lib/copy.test.ts`** fails the build on the two lexical copy rules: no "not X
+  but Y", "rather than" or "nothing here is", and no narrators, materiality floors or series.
+  It walks the syntax tree, so it reads JSX text and any string or template literal with a
+  space in it, joins `+`-wrapped literals, and never sees comments, keys or class names. A
+  legitimate use goes on its `EXEMPT` list with a reason; an entry goes red once its text no
+  longer exists. The one entry today is the information-only notice, which waits on the
+  adviser.
+- **What it caught.** The Brief's indicator table header and the Reference count said
+  "series" (now "Indicator" and "N indicators"); How we make money had three "rather than"
+  (reworded, same claims); and the `/prepare` export's cited-facts note had one.
+- **Dates.** The Digital Assets Framework Act received assent on **8 April 2026** and
+  **commences on 8 April 2027**, so DAPs and TCPs are financial products from commencement,
+  not from assent. `assumptions.md` now gives both dates. The MVP spec ("since the April 2026
+  amendments") and the 0.4.0 changelog entry ("since April 2026") are point-in-time and
+  append-only, so they are left as written and this entry supersedes them. The seeded board paper, treasury
+  policy and auditor evidence templates still say "became financial products in April 2026".
+  All three are active, and a published body is immutable, so each needs a new version cut from
+  `/compliance`, not an edit here.
+
 ---
 
 ### 2026-12-14 — plain desktop nav links
