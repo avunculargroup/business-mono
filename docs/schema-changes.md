@@ -6,6 +6,18 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-15 — US CPI, US M2 and Philly Fed poll daily
+
+`20261215000000_daily_poll_us_monthly_macro.sql` is data only: it sets `poll_frequency = 'daily'`
+on the three FRED monthly series (`CPIAUCSL`, `M2SL`, `GACDFSA066MSFRBPHI`). No columns,
+constraints or types change, so `schema.sql` and the generated types are untouched.
+
+Why: `weekly` polls only on Mondays (`isDue` in `runIndicatorPoll.ts`), so a new monthly print
+could sit up to six days before it landed. FRED requests cost nothing, and the ABS monthly
+series already poll daily for the same reason. AU Broad Money stays weekly.
+
+---
+
 ## 2026-12-14 — Minute usage counts
 
 `20261214100000_client_usage_counts.sql` adds `client_section_visits` (seat, account, a
