@@ -691,7 +691,7 @@ Persisted shape: `relevance_score`, `relevance_reasoning`, `summary`, `topics`, 
 - **`relevance_score`** — composed per the formula. Must match dimension scores within ±0.01.
 - **`relevance_reasoning`** — 2–4 sentences, internal voice (can be candid). References dimensions explicitly. Never marketing copy.
 - **`summary`** — 2–3 sentences, ≤ 60 words, CFO-audience tone, follows editorial constraints. Text shown on the feed card.
-- **`topics`** — 1–5 short kebab-case tags. Prefer reusing existing topics for clustering.
+- **`topics`** — 0–5 short kebab-case tags (empty for an off-topic item or an unreadable body; extras past five are dropped in code). Prefer reusing existing topics for clustering.
 - **`suggested_curator_notes`** — *why this matters for BTS*, 1–3 sentences. Most important field. Should address: who would use this, in what context, why now.
 - **`needs_human_review`** and **`flags`** — see flagging rules below.
 

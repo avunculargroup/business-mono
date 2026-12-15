@@ -51,15 +51,21 @@ export const rubricOutputSchema = z.object({
     .describe('2–4 sentences, candid internal voice, referencing the three dimensions explicitly. Not marketing copy.'),
   summary: z.string().min(1)
     .describe('2–3 sentences, ≤60 words, CFO-audience tone. Rex\'s synthesis for a BTS reader — not a paraphrase of the author\'s voice. No quotes, no hype, no exclamation marks.'),
-  topics: z.array(z.string()).min(1).max(5)
-    .describe('1–5 short kebab-case topic tags. Reuse existing topics where possible for clustering.'),
+  // May be empty: an off-topic item, or a body that is only a login or
+  // security page, has no BTS topic, and min(1) rejected the whole score for it.
+  // The upper bound is steered here and capped in code (MAX_TOPICS), so a sixth
+  // tag costs that tag rather than the score.
+  topics: z.array(z.string())
+    .describe('0–5 short kebab-case topic tags. Reuse existing topics where possible for clustering. Leave the list empty when the item touches no BTS content pillar or the body has no readable content.'),
   suggested_curator_notes: z.string().min(1)
     .describe('Why this matters for BTS, 1–3 sentences: who would use it, in what context, why now.'),
   flags: z.array(rubricFlagEnum).default([])
-    .describe('Zero or more review flags. compliance_implication: discusses ASIC, AUSTRAC or ATO regulation, or financial-services licensing, affecting BTS or the providers it tracks. factual_uncertainty: a specific claim may not be correct/current. tone_concern: language that would not translate into BTS voice. breaking_signal: a genuinely new development that may move BTS positioning today (use sparingly — ~5% of items).'),
+    .describe('Zero or more review flags, each listed at most once. compliance_implication: discusses ASIC, AUSTRAC or ATO regulation, or financial-services licensing, affecting BTS or the providers it tracks. factual_uncertainty: a specific claim may not be correct/current. tone_concern: language that would not translate into BTS voice. breaking_signal: a genuinely new development that may move BTS positioning today (use sparingly — ~5% of items).'),
 });
 
 export type RubricOutput = z.infer<typeof rubricOutputSchema>;
+
+export const MAX_TOPICS = 5;
 
 export interface DimensionScores {
   material: number;
@@ -152,6 +158,21 @@ function getScorer(): Agent {
 
 // ── Scoring call ───────────────────────────────────────────────────────────────
 
+/**
+ * The retry instruction, naming what failed. A bare "did not satisfy the
+ * schema" left the model to repeat the same output (see generateValidated in
+ * newsExtract.ts). A cut-off response has so far been the model repeating one
+ * flag until it ran out of room, so that case says so: more room would only
+ * make the loop longer.
+ */
+export function retryNote(lastError: string | null): string {
+  const truncated = lastError?.includes('truncated') ?? false;
+  const why = truncated
+    ? 'Your previous response was cut off before it finished. Keep every field short and list each flag at most once.'
+    : `Your previous response was rejected: ${lastError ?? 'no object returned'}\nCorrect exactly that problem.`;
+  return `${why}\nReturn ONLY a valid object matching the schema — no prose, no code fences.`;
+}
+
 export interface SimilarItem {
   title: string;
   summary: string | null;
@@ -208,7 +229,7 @@ export async function scoreNewsItem(input: ScoreNewsItemInput): Promise<ScoredNe
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     const prompt = attempt === 1
       ? basePrompt
-      : `${basePrompt}\n\nYour previous response did not satisfy the schema. Return ONLY a valid object matching the schema now — no prose, no code fences.`;
+      : `${basePrompt}\n\n${retryNote(lastError)}`;
     try {
       const response = await getScorer().generate(
         [{ role: 'user', content: prompt }],
@@ -226,7 +247,7 @@ export async function scoreNewsItem(input: ScoreNewsItemInput): Promise<ScoredNe
           dimensionScores,
           relevanceReasoning: obj.relevance_reasoning,
           summary: obj.summary,
-          topics: obj.topics,
+          topics: obj.topics.slice(0, MAX_TOPICS),
           suggestedCuratorNotes: obj.suggested_curator_notes,
           flags,
           needsHumanReview: flags.length > 0,
