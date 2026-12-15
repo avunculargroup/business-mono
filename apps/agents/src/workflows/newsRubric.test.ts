@@ -15,8 +15,10 @@ vi.mock('../config/model.js', () => ({
   stepRequestContext: stepRequestContextMock,
 }));
 
-const { composeRelevanceScore, deriveFlags, RUBRIC_VERSION, scoreNewsItem, RUBRIC_SCOPE_KEY } =
-  await import('./newsRubric.js');
+const {
+  composeRelevanceScore, deriveFlags, RUBRIC_VERSION, scoreNewsItem, RUBRIC_SCOPE_KEY,
+  rubricOutputSchema, MAX_TOPICS, retryNote,
+} = await import('./newsRubric.js');
 
 describe('composeRelevanceScore', () => {
   it('weights material 0.5, novelty 0.3, citation 0.2', () => {
@@ -98,5 +100,84 @@ describe('scoreNewsItem model scope', () => {
   it('uses a caller-supplied scope key when given', async () => {
     await scoreNewsItem({ ...input, scopeKey: 'newsletterLinks.rubric_score' });
     expect(stepRequestContextMock).toHaveBeenCalledWith('newsletterLinks.rubric_score');
+  });
+});
+
+// ── Output rules: the failures seen in the Railway logs on 14–15 Dec 2026 ────
+
+// An ASIC holiday scam warning the model rightly scored as off-topic. It was
+// rejected for returning no topics, and so stored with no score at all.
+const offTopic = {
+  dimension_scores: { material: 0.1, novelty: 0.1, citation: 0.1 },
+  relevance_reasoning: 'A generic consumer scam warning with no link to any content pillar.',
+  summary: 'ASIC warns Australians about fake loan scams during the holiday season.',
+  topics: [] as string[],
+  suggested_curator_notes: 'Not relevant to BTS; ignore.',
+  flags: [],
+};
+
+describe('rubricOutputSchema topics', () => {
+  it('accepts an empty topics list for an off-topic item', () => {
+    expect(rubricOutputSchema.safeParse(offTopic).success).toBe(true);
+  });
+
+  it('accepts more than five topics, which the scorer then caps', () => {
+    const six = { ...offTopic, topics: ['asic', 'rba', 'apra', 'austrac', 'regulation', 'payments'] };
+    expect(rubricOutputSchema.safeParse(six).success).toBe(true);
+  });
+});
+
+describe('scoreNewsItem output rules', () => {
+  const input = {
+    title: 'ASIC warns of fake loan scams',
+    body: 'A long enough body to score.',
+    sourceName: 'ASIC media releases',
+    sourceTier: 'tier_1',
+    similar: [],
+  };
+  const promptOf = (i: number) => generateMock.mock.calls[i]?.[0][0].content as string;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    generateMock.mockReset();
+  });
+
+  it('scores an off-topic item with no topics', async () => {
+    generateMock.mockResolvedValueOnce({ object: offTopic });
+    const scored = await scoreNewsItem(input);
+    expect(scored).not.toBeNull();
+    expect(scored!.topics).toEqual([]);
+    expect(scored!.relevanceScore).toBe(0.1);
+  });
+
+  it('keeps the first five topics when the model returns more', async () => {
+    const topics = ['a', 'b', 'c', 'd', 'e', 'f'];
+    generateMock.mockResolvedValueOnce({ object: { ...offTopic, topics } });
+    const scored = await scoreNewsItem(input);
+    expect(scored!.topics).toEqual(topics.slice(0, MAX_TOPICS));
+  });
+
+  it('names the failed rule in the retry prompt', async () => {
+    const validationError = 'Structured output validation failed: - summary: String must contain at least 1 character(s)';
+    generateMock.mockRejectedValueOnce(new Error(validationError));
+    generateMock.mockResolvedValueOnce({ object: offTopic });
+    const scored = await scoreNewsItem(input);
+    expect(scored).not.toBeNull();
+    expect(promptOf(1)).toContain(validationError);
+  });
+
+  it('tells the model to list each flag once after a cut-off response', async () => {
+    generateMock.mockRejectedValueOnce(
+      new Error('Structured output was truncated because the model finished with reason "length".'),
+    );
+    generateMock.mockResolvedValueOnce({ object: offTopic });
+    await scoreNewsItem(input);
+    expect(promptOf(1)).toContain('list each flag at most once');
+  });
+});
+
+describe('retryNote', () => {
+  it('falls back to a plain message when no error was captured', () => {
+    expect(retryNote(null)).toContain('no object returned');
   });
 });

@@ -74,6 +74,22 @@ describe('newsExtractionSchema key_points', () => {
     expect(parsed.success).toBe(true);
   });
 
+  // A one-line market wrap ("US stock markets dropped due to risk-off
+  // sentiment") was rejected under min(2) and stored with no key points.
+  it('accepts a single key point', () => {
+    const one = { ...validExtraction(summary), key_points: [{ text: 'US stocks fell on risk-off sentiment.', kind: 'new' }] };
+    expect(newsExtractionSchema.safeParse(one).success).toBe(true);
+  });
+
+  it('still rejects an empty key_points list', () => {
+    expect(newsExtractionSchema.safeParse({ ...validExtraction(summary), key_points: [] }).success).toBe(false);
+  });
+
+  it('accepts more than seven points, which extraction then caps', () => {
+    const nine = Array.from({ length: 9 }, (_, i) => ({ text: `point ${i}`, kind: 'new' as const }));
+    expect(newsExtractionSchema.safeParse({ ...validExtraction(summary), key_points: nine }).success).toBe(true);
+  });
+
   it('rejects a kind outside new/background/opinion', () => {
     const bad = { ...validExtraction(summary), key_points: [{ text: 'a', kind: 'rumour' }, { text: 'b', kind: 'new' }] };
     expect(newsExtractionSchema.safeParse(bad).success).toBe(false);
@@ -111,6 +127,21 @@ describe('extractNewsMetadata', () => {
     // otherwise the model reproduces the same invalid output.
     const retryPrompt = generateMock.mock.calls[1]?.[0][0].content as string;
     expect(retryPrompt).toContain(validationError);
+  });
+
+  it('trims nine points to seven, keeping the new ones first', async () => {
+    const points = [
+      ...Array.from({ length: 3 }, (_, i) => ({ text: `background ${i}`, kind: 'background' as const })),
+      ...Array.from({ length: 6 }, (_, i) => ({ text: `new ${i}`, kind: 'new' as const })),
+    ];
+    generateMock.mockResolvedValueOnce({ object: { ...validExtraction(REAL_503_CHAR_SUMMARY), key_points: points } });
+
+    const result = await extractNewsMetadata(input);
+
+    const texts = result.data!.key_points.map((p) => p.text);
+    expect(texts).toHaveLength(7);
+    // Article order is kept; the two dropped are the last background points.
+    expect(texts).toEqual(['background 0', ...Array.from({ length: 6 }, (_, i) => `new ${i}`)]);
   });
 
   it('reports the last error after both attempts fail', async () => {
