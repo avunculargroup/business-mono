@@ -50,12 +50,14 @@ export const newsExtractionSchema = z.object({
   // TEXT with no length constraint.
   summary: z.string().min(40)
     .describe('A neutral 2–3 sentence summary of the article, up to about 500 characters. Use capital B for the Bitcoin protocol/network and lowercase b for the currency unit.'),
-  // One point is enough: a short wire story or a market wrap often has only
-  // one fact worth stating, and min(2) rejected those extractions whole. The
-  // upper bound is steered here and capped in code (capPoints), for the same
-  // reason as the section cap below.
-  key_points: z.array(keyPointSchema).min(1)
-    .describe('1–7 key points capturing the main claims, numbers, names and dates, each classified as new, background or opinion.'),
+  // No lower bound: a short wire story may have one fact worth stating, and a
+  // body that is only a login or security page has none. min(2), then min(1),
+  // rejected those extractions whole, costing the item its category, summary
+  // and tags too. An empty list on a fresh item is flagged no_new_key_points
+  // for review. The upper bound is steered here and capped in code
+  // (capPoints), for the same reason as the section cap below.
+  key_points: z.array(keyPointSchema)
+    .describe('Up to 7 key points capturing the main claims, numbers, names and dates, each classified as new, background or opinion. Leave the list empty only when the article has no readable content, such as a login or security page.'),
   topic_tags: z.array(z.string()).min(2).max(8)
     .describe('2–8 lowercase, hyphenated topic tags. Examples: "etf", "rba", "asx-listed", "treasury-strategy", "mining", "regulation".'),
   australian_relevance: z.boolean()
@@ -237,7 +239,7 @@ export async function extractNewsMetadata(input: {
     headerLines(input) + `\n` +
     `Article:\n${input.content}\n\n` +
     `Extract: category (best-fit of the four values), summary (2–3 sentences, at least 40 characters, up to about 500), ` +
-    `key_points (1–7 factual points, each with kind new/background/opinion; ${AS_OF_INSTRUCTION}), ` +
+    `key_points (up to 7 factual points, each with kind new/background/opinion; ${AS_OF_INSTRUCTION}; an empty list only if the article has no readable content), ` +
     `topic_tags (2–8 lowercase hyphenated tags), australian_relevance (boolean), ` +
     `bitcoin_relevance (boolean — be honest; false if the article is unrelated even if a Bitcoin keyword appears in passing).`;
 
@@ -249,7 +251,12 @@ export async function extractNewsMetadata(input: {
 
   let data: NewsExtraction = first.data;
   const flags: ExtractionFlag[] = [];
-  if (fresh && !hasNew(data.key_points)) {
+  // No points at all means no readable content: a gap retry would only push
+  // the model to invent a "new" point, so flag it for review instead.
+  if (fresh && data.key_points.length === 0) {
+    flags.push('no_new_key_points');
+    log.warn({ title: input.title }, 'fresh item has no key points');
+  } else if (fresh && !hasNew(data.key_points)) {
     const retry = await generateValidated(newsExtractionSchema, gapPrompt(basePrompt, published, data.key_points), scopeKey);
     if (retry.data && hasNew(retry.data.key_points)) {
       data = retry.data;

@@ -17,7 +17,7 @@ vi.mock('../config/model.js', () => ({
 
 const {
   composeRelevanceScore, deriveFlags, RUBRIC_VERSION, scoreNewsItem, RUBRIC_SCOPE_KEY,
-  rubricOutputSchema, MAX_TOPICS, retryNote,
+  rubricOutputSchema, MAX_TOPICS, retryNote, flagsFromBooleans,
 } = await import('./newsRubric.js');
 
 describe('composeRelevanceScore', () => {
@@ -87,7 +87,7 @@ describe('scoreNewsItem model scope', () => {
         summary: 's',
         topics: ['macro'],
         suggested_curator_notes: 'n',
-        flags: [],
+        flags: {},
       },
     });
   });
@@ -113,7 +113,7 @@ const offTopic = {
   summary: 'ASIC warns Australians about fake loan scams during the holiday season.',
   topics: [] as string[],
   suggested_curator_notes: 'Not relevant to BTS; ignore.',
-  flags: [],
+  flags: {},
 };
 
 describe('rubricOutputSchema topics', () => {
@@ -166,13 +166,76 @@ describe('scoreNewsItem output rules', () => {
     expect(promptOf(1)).toContain(validationError);
   });
 
-  it('tells the model to list each flag once after a cut-off response', async () => {
+  it('asks for short fields after a cut-off response', async () => {
     generateMock.mockRejectedValueOnce(
       new Error('Structured output was truncated because the model finished with reason "length".'),
     );
     generateMock.mockResolvedValueOnce({ object: offTopic });
     await scoreNewsItem(input);
-    expect(promptOf(1)).toContain('list each flag at most once');
+    expect(promptOf(1)).toContain('cut off before it finished');
+  });
+
+  it('turns the flag booleans into the stored flag list', async () => {
+    generateMock.mockResolvedValueOnce({
+      object: { ...offTopic, flags: { compliance_implication: true, factual_uncertainty: false, tone_concern: false, breaking_signal: true } },
+    });
+    const scored = await scoreNewsItem(input);
+    expect(scored!.flags).toEqual(['compliance_implication', 'breaking_signal']);
+    expect(scored!.needsHumanReview).toBe(true);
+  });
+
+  it('scores an item whose summary and curator notes are blank', async () => {
+    generateMock.mockResolvedValueOnce({ object: { ...offTopic, summary: '', suggested_curator_notes: '' } });
+    const scored = await scoreNewsItem(input);
+    expect(scored).not.toBeNull();
+    expect(generateMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ── Output rules: the failures seen in the Railway logs on 16 Dec 2026 ───────
+
+describe('rubricOutputSchema flags', () => {
+  it('is one boolean per flag, so a flag cannot be repeated', () => {
+    const shape = rubricOutputSchema.shape.flags.removeDefault().shape;
+    expect(Object.keys(shape).sort()).toEqual(
+      ['breaking_signal', 'compliance_implication', 'factual_uncertainty', 'tone_concern'],
+    );
+  });
+
+  it('rejects the repeated-flag list that ran the model out of tokens', () => {
+    const looped = { ...offTopic, flags: ['breaking_signal', 'compliance_implication', 'compliance_implication'] };
+    expect(rubricOutputSchema.safeParse(looped).success).toBe(false);
+  });
+
+  it('defaults missing flags to false', () => {
+    const parsed = rubricOutputSchema.parse({ ...offTopic, flags: { tone_concern: true } });
+    expect(parsed.flags).toEqual({
+      compliance_implication: false, factual_uncertainty: false, tone_concern: true, breaking_signal: false,
+    });
+    const none = rubricOutputSchema.parse({ ...offTopic, flags: undefined });
+    expect(flagsFromBooleans(none.flags)).toEqual([]);
+  });
+});
+
+describe('rubricOutputSchema blank text fields', () => {
+  it('accepts a blank summary and blank curator notes', () => {
+    expect(rubricOutputSchema.safeParse({ ...offTopic, summary: '' }).success).toBe(true);
+    expect(rubricOutputSchema.safeParse({ ...offTopic, suggested_curator_notes: '' }).success).toBe(true);
+  });
+
+  it('still requires the relevance reasoning', () => {
+    expect(rubricOutputSchema.safeParse({ ...offTopic, relevance_reasoning: '' }).success).toBe(false);
+  });
+});
+
+describe('flagsFromBooleans', () => {
+  it('returns only the true flags, in a fixed order', () => {
+    expect(flagsFromBooleans({ breaking_signal: true, tone_concern: true, compliance_implication: false }))
+      .toEqual(['tone_concern', 'breaking_signal']);
+  });
+
+  it('handles a missing object', () => {
+    expect(flagsFromBooleans(undefined)).toEqual([]);
   });
 });
 
