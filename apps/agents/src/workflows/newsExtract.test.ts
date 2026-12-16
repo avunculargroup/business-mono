@@ -81,8 +81,8 @@ describe('newsExtractionSchema key_points', () => {
     expect(newsExtractionSchema.safeParse(one).success).toBe(true);
   });
 
-  it('still rejects an empty key_points list', () => {
-    expect(newsExtractionSchema.safeParse({ ...validExtraction(summary), key_points: [] }).success).toBe(false);
+  it('accepts an empty key_points list (a page with no readable content)', () => {
+    expect(newsExtractionSchema.safeParse({ ...validExtraction(summary), key_points: [] }).success).toBe(true);
   });
 
   it('accepts more than seven points, which extraction then caps', () => {
@@ -214,6 +214,18 @@ describe('extractNewsMetadata — asOf and freshness', () => {
     const { data, flags } = await extractNewsMetadata(input);
     expect(generateMock).toHaveBeenCalledTimes(2);
     expect(data).not.toBeNull();
+    expect(flags).toEqual(['no_new_key_points']);
+  });
+
+  // 16 Dec 2026: a page with no readable body came back with no key points
+  // and the whole extraction was rejected.
+  it('keeps an extraction with no key points and flags a fresh item without a gap retry', async () => {
+    generateMock.mockResolvedValue(withPoints([]));
+    const { data, reason, flags } = await extractNewsMetadata(input);
+    expect(generateMock).toHaveBeenCalledTimes(1);
+    expect(reason).toBeNull();
+    expect(data!.key_points).toEqual([]);
+    expect(data!.category).toBe('international');
     expect(flags).toEqual(['no_new_key_points']);
   });
 
