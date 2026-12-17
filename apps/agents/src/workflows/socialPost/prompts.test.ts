@@ -55,6 +55,27 @@ describe('buildEditorSelectionPrompt', () => {
     const p = buildEditorSelectionPrompt([STORY], 'V', 'Chris');
     expect(p).not.toContain('Standing feedback');
   });
+
+  it('lists stories already posted about and rules out a blocked form', () => {
+    const p = buildEditorSelectionPrompt(
+      [STORY],
+      'V',
+      'Chris',
+      [],
+      [],
+      [{ id: 'n-1', title: 'RBA sells half its gold', topic_tags: [] }],
+      'contrarian_take',
+    );
+    expect(p).toContain('## Already posted about recently');
+    expect(p).toContain('- RBA sells half its gold');
+    expect(p).toContain('Do NOT choose **contrarian_take** today');
+  });
+
+  it('omits the covered-stories and blocked-form lines when there are none', () => {
+    const p = buildEditorSelectionPrompt([STORY], 'V', 'Chris');
+    expect(p).not.toContain('Already posted about');
+    expect(p).not.toContain('Do NOT choose');
+  });
 });
 
 describe('buildSocialPostPrompt', () => {
@@ -176,6 +197,20 @@ describe('buildSocialPostPrompt', () => {
     });
     expect(p).toContain('Do not repeat yourself');
     expect(p).toContain('- The RBA held rates again.');
+  });
+
+  it('injects phrases to avoid when supplied', () => {
+    const p = buildSocialPostPrompt({
+      story: STORY,
+      form: 'teach',
+      platform: 'linkedin',
+      platformSpec: LINKEDIN_SPEC,
+      voiceBlock: 'V',
+      founderName: 'Chris',
+      repeatedPhrases: ['measuring stick'],
+    });
+    expect(p).toContain('turned up in more than one recent post');
+    expect(p).toContain('- measuring stick');
   });
 
   it('injects the standing-feedback block when supplied and omits it otherwise', () => {

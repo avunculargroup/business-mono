@@ -2,7 +2,7 @@ import type { Platform, FormatConfigCtx } from '../variant/schemas.js';
 import { platformFormatRules } from '../variant/prompts.js';
 import type { StoryCandidate } from './select.js';
 import { SOCIAL_POST_FORMS, type SocialPostForm } from './forms.js';
-import { buildRepetitionBlock } from './history.js';
+import { buildRepetitionBlock, type CoveredStory } from './history.js';
 
 /** How hard to lean on brevity today — a soft nudge, varied per run. Platform
  *  hard limits (char ceiling) always win regardless. */
@@ -62,6 +62,8 @@ export function buildEditorSelectionPrompt(
   founderName: string,
   recentForms: SocialPostForm[] = [],
   guidelines: string[] = [],
+  coveredStories: CoveredStory[] = [],
+  blockedForm: SocialPostForm | null = null,
 ): string {
   const lines = candidates.map((c, i) => candidateLine(c, i)).join('\n\n');
   const formOptions = Object.entries(SOCIAL_POST_FORMS)
@@ -72,6 +74,14 @@ export function buildEditorSelectionPrompt(
         ', ',
       )}. Prefer variety — bias away from these unless a different form would clearly serve this story worse. Humans post shapes, not templates.`
     : '';
+  const noRepeatForm = blockedForm
+    ? `\n\nDo NOT choose **${blockedForm}** today: it was the form of each of the last few posts.`
+    : '';
+  const alreadyCovered = coveredStories.length
+    ? `\n\n## Already posted about recently
+${founderName} has already posted about the stories below. Do NOT pick a candidate about the same event or subject, even from a different outlet or with a new angle — readers see it as the same post again. Pick a different subject.
+${coveredStories.map((c) => `- ${c.title}`).join('\n')}`
+    : '';
   const standingFeedback = guidelines.length
     ? `\n\n## Standing feedback from ${founderName}
 ${founderName} has given this standing feedback on past drafts — weigh it when picking the story and form:
@@ -80,12 +90,12 @@ ${guidelines.map((g) => `- ${g}`).join('\n')}`
   return `You are choosing one Bitcoin/treasury news story for ${founderName} to post about today, and the form their post should take.
 
 Pick the SINGLE story from the candidates below that best fits ${founderName}'s individual voice and the topics they are credible on — not simply the highest-ranked story. Then choose the post form:
-${formOptions}${rotation}
+${formOptions}${rotation}${noRepeatForm}
 
 Return the verbatim candidate index, the form, and a one-line rationale.
 
 ## ${founderName}'s voice (the fit signal)
-${voiceBlock}${standingFeedback}
+${voiceBlock}${standingFeedback}${alreadyCovered}
 
 ## Candidates
 ${lines}`;
@@ -107,6 +117,8 @@ export function buildSocialPostPrompt(params: {
   founderName: string;
   /** Openers used on recent drafts for this account — Charlie must not reuse them. */
   recentOpenings?: string[];
+  /** Phrases recent drafts for this account kept reusing — Charlie must avoid them. */
+  repeatedPhrases?: string[];
   /** Soft brevity nudge for the day; platform hard limits still win. */
   lengthTarget?: LengthTarget;
   /** Retrieved opener/closer exemplars — how this founder tends to open and close. */
@@ -125,6 +137,7 @@ export function buildSocialPostPrompt(params: {
     formatConfig,
     founderName,
     recentOpenings = [],
+    repeatedPhrases = [],
     lengthTarget = 'standard',
     cadenceBlock = '',
     guidelinesBlock = '',
@@ -134,7 +147,7 @@ export function buildSocialPostPrompt(params: {
   const allowThread = platform === 'twitter_x' && formatConfig?.thread_style !== 'single-only';
 
   const formBlock = SOCIAL_POST_FORMS[form].generateInstruction;
-  const repetitionBlock = buildRepetitionBlock(recentOpenings);
+  const repetitionBlock = buildRepetitionBlock(recentOpenings, repeatedPhrases);
   const lengthNudge = LENGTH_NUDGE[lengthTarget];
 
   const formatBlock = allowThread
