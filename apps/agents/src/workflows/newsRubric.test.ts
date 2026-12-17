@@ -18,6 +18,7 @@ vi.mock('../config/model.js', () => ({
 const {
   composeRelevanceScore, deriveFlags, RUBRIC_VERSION, scoreNewsItem, RUBRIC_SCOPE_KEY,
   rubricOutputSchema, MAX_TOPICS, retryNote, flagsFromBooleans,
+  RUBRIC_OUTPUT_EXAMPLE, RUBRIC_MAX_OUTPUT_TOKENS,
 } = await import('./newsRubric.js');
 
 describe('composeRelevanceScore', () => {
@@ -242,5 +243,35 @@ describe('flagsFromBooleans', () => {
 describe('retryNote', () => {
   it('falls back to a plain message when no error was captured', () => {
     expect(retryNote(null)).toContain('no object returned');
+  });
+});
+
+describe('RUBRIC_OUTPUT_EXAMPLE', () => {
+  // The example in the system prompt is the model's only guide to key order,
+  // so it must stay a valid output with every key, in schema order.
+  it('is a valid rubric output', () => {
+    expect(rubricOutputSchema.safeParse(RUBRIC_OUTPUT_EXAMPLE).success).toBe(true);
+  });
+
+  it('lists every key in schema order, with every flag', () => {
+    expect(Object.keys(RUBRIC_OUTPUT_EXAMPLE)).toEqual(Object.keys(rubricOutputSchema.shape));
+    expect(Object.keys(RUBRIC_OUTPUT_EXAMPLE.flags)).toEqual([
+      'compliance_implication', 'factual_uncertainty', 'tone_concern', 'breaking_signal',
+    ]);
+  });
+});
+
+describe('RUBRIC_MAX_OUTPUT_TOKENS', () => {
+  it('bounds a runaway well below the old 4096', () => {
+    expect(RUBRIC_MAX_OUTPUT_TOKENS).toBeLessThanOrEqual(2048);
+  });
+});
+
+describe('retryNote after a cut-off response', () => {
+  it('asks for the keys in order and an object that ends', () => {
+    const note = retryNote('Structured output was truncated because the model finished with reason "length".');
+    expect(note).toContain('cut off');
+    expect(note).toContain('order shown');
+    expect(note).toContain('end the object after flags');
   });
 });

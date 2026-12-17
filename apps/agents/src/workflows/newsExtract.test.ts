@@ -90,6 +90,19 @@ describe('newsExtractionSchema key_points', () => {
     expect(newsExtractionSchema.safeParse({ ...validExtraction(summary), key_points: nine }).success).toBe(true);
   });
 
+  // A page that could not be fetched came back with key_points [] and
+  // topic_tags [], and min(2) on the tags rejected the whole extraction.
+  it('accepts empty topic_tags (a page with no readable content)', () => {
+    expect(
+      newsExtractionSchema.safeParse({ ...validExtraction(summary), key_points: [], topic_tags: [] }).success,
+    ).toBe(true);
+  });
+
+  it('accepts more than eight topic tags, which extraction then caps', () => {
+    const ten = Array.from({ length: 10 }, (_, i) => `tag-${i}`);
+    expect(newsExtractionSchema.safeParse({ ...validExtraction(summary), topic_tags: ten }).success).toBe(true);
+  });
+
   it('rejects a kind outside new/background/opinion', () => {
     const bad = { ...validExtraction(summary), key_points: [{ text: 'a', kind: 'rumour' }, { text: 'b', kind: 'new' }] };
     expect(newsExtractionSchema.safeParse(bad).success).toBe(false);
@@ -142,6 +155,15 @@ describe('extractNewsMetadata', () => {
     expect(texts).toHaveLength(7);
     // Article order is kept; the two dropped are the last background points.
     expect(texts).toEqual(['background 0', ...Array.from({ length: 6 }, (_, i) => `new ${i}`)]);
+  });
+
+  it('trims ten topic tags to eight, in order', async () => {
+    const tags = Array.from({ length: 10 }, (_, i) => `tag-${i}`);
+    generateMock.mockResolvedValueOnce({ object: { ...validExtraction(REAL_503_CHAR_SUMMARY), topic_tags: tags } });
+
+    const result = await extractNewsMetadata(input);
+
+    expect(result.data!.topic_tags).toEqual(tags.slice(0, 8));
   });
 
   it('reports the last error after both attempts fail', async () => {

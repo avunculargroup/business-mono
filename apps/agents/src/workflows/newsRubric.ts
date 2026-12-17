@@ -121,6 +121,22 @@ export function deriveFlags(d: DimensionScores, llmFlags: readonly RubricLlmFlag
 
 // ── System prompt ──────────────────────────────────────────────────────────────
 
+/**
+ * The shape shown to the model, keys in schema order. DeepSeek's JSON mode does
+ * not apply the schema while it writes, and without an example the model once
+ * wrote flags straight after dimension_scores with stray commas, then padded
+ * with spaces until it hit the token limit. A test keeps this valid against
+ * rubricOutputSchema.
+ */
+export const RUBRIC_OUTPUT_EXAMPLE = {
+  dimension_scores: { material: 0.5, novelty: 0.5, citation: 0.5 },
+  relevance_reasoning: 'Two to four sentences.',
+  summary: 'Two to three sentences.',
+  topics: ['etf-flows'],
+  suggested_curator_notes: 'One to three sentences.',
+  flags: { compliance_implication: false, factual_uncertainty: false, tone_concern: false, breaking_signal: false },
+} satisfies RubricOutput;
+
 const RUBRIC_SYSTEM_PROMPT = `You are Rex, the research analyst for Bitcoin Treasury Solutions (BTS). You score one inbound research item at a time against a fixed rubric and return a single JSON object — no prose preamble, no markdown wrapper.
 
 BTS POSITIONING
@@ -165,7 +181,11 @@ WHAT YOU MUST NOT DO
 - Don't apply different rubrics by source type — a podcast and a newsletter are scored identically.
 - Don't write summaries in the source's voice, and don't quote the source — paraphrase.
 
-Return ONLY a JSON object matching the requested schema.`;
+OUTPUT FORMAT
+Return ONLY one JSON object with exactly these keys, in this order, and end it as soon as the last key is written. Every flag is present and true or false. Example of the shape (the values are placeholders):
+${JSON.stringify(RUBRIC_OUTPUT_EXAMPLE, null, 2)}`;
+
+export const RUBRIC_MAX_OUTPUT_TOKENS = 1536;
 
 let scorerAgent: Agent | null = null;
 function getScorer(): Agent {
@@ -176,7 +196,12 @@ function getScorer(): Agent {
       instructions: RUBRIC_SYSTEM_PROMPT,
       model: dynamicModelFor(RUBRIC_SCOPE_KEY),
       // Low temperature: the rubric should produce stable scores for the same input.
-      defaultOptions: { modelSettings: { temperature: 0.2, maxOutputTokens: 4096 } },
+      // A whole score is a few hundred tokens. The cap only bounds a runaway:
+      // when the model's JSON goes wrong it pads with spaces to the limit, and
+      // at 4096 each such attempt cost several thousand tokens and seconds
+      // before the retry could run. 1536 leaves three times the room a real
+      // score needs.
+      defaultOptions: { modelSettings: { temperature: 0.2, maxOutputTokens: RUBRIC_MAX_OUTPUT_TOKENS } },
     });
   }
   return scorerAgent;
@@ -187,14 +212,16 @@ function getScorer(): Agent {
 /**
  * The retry instruction, naming what failed. A bare "did not satisfy the
  * schema" left the model to repeat the same output (see generateValidated in
- * newsExtract.ts). A cut-off response was the model repeating one flag until
- * it ran out of room; flags are now booleans so that loop cannot recur, and
- * the note only asks for short fields: more room would not help.
+ * newsExtract.ts). A cut-off response was first the model repeating one flag
+ * until it ran out of room (flags are now booleans, so that loop cannot
+ * recur), then the model writing the flags out of order with stray commas and
+ * padding with spaces to the limit. More room would not help either, so the
+ * note asks for the keys in order and an object that ends.
  */
 export function retryNote(lastError: string | null): string {
   const truncated = lastError?.includes('truncated') ?? false;
   const why = truncated
-    ? 'Your previous response was cut off before it finished. Keep every field short.'
+    ? 'Your previous response was cut off before it finished. Keep every field short, write the keys in the order shown, and end the object after flags.'
     : `Your previous response was rejected: ${lastError ?? 'no object returned'}\nCorrect exactly that problem.`;
   return `${why}\nReturn ONLY a valid object matching the schema — no prose, no code fences.`;
 }
