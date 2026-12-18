@@ -90,16 +90,23 @@ export interface ResolvedSelection {
  * Resolve the editor's raw pick against the candidate list. Out-of-range or
  * missing picks fall back to the top-ranked candidate (the list arrives ordered
  * by relevance_score) with the share_with_context form — never throws as long as
- * there is at least one candidate.
+ * there is at least one candidate. A pick of `blockedForm` (the form used on the
+ * last few posts) is swapped for share_with_context, or flat_observation when
+ * share_with_context is the blocked one, so no shape runs three days straight.
  */
 export function resolveSelection(
   candidates: StoryCandidate[],
   pick: EditorSelection | null,
+  blockedForm: SocialPostForm | null = null,
 ): ResolvedSelection {
   const inRange =
     pick !== null && Number.isInteger(pick.story_index) && pick.story_index >= 0 && pick.story_index < candidates.length;
   const story = inRange ? candidates[pick!.story_index]! : candidates[0]!;
-  const form: SocialPostForm = inRange ? pick!.form : 'share_with_context';
-  const rationale = inRange ? pick!.rationale : 'Fallback: top-ranked story, shared with context.';
+  let form: SocialPostForm = inRange ? pick!.form : 'share_with_context';
+  let rationale = inRange ? pick!.rationale : 'Fallback: top-ranked story, shared with context.';
+  if (form === blockedForm) {
+    form = blockedForm === 'share_with_context' ? 'flat_observation' : 'share_with_context';
+    rationale = `${rationale} (Form switched to ${form}: ${blockedForm} was used on the last few posts.)`;
+  }
   return { story, form, rationale };
 }

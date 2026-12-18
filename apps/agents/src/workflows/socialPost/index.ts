@@ -17,7 +17,16 @@ import { charlieVariantSchema, lexVerdictSchema, type Platform, type CharlieVari
 import { buildSocialPostRow, buildThreadSegmentRows, type DisclaimerRef } from './persist.js';
 import { buildEditorSelectionPrompt, buildSocialPostPrompt, type PlatformSpecLite, type LengthTarget } from './prompts.js';
 import { editorSelectionSchema, isHookEligible, mapNewsRowToCandidate, resolveSelection, type StoryCandidate } from './select.js';
-import { toRecentPosts, extractOpeningLines, recentForms, type RecentPost } from './history.js';
+import {
+  toRecentPosts,
+  extractOpeningLines,
+  recentForms,
+  blockedForm,
+  isRecentlyCovered,
+  repeatedPhrases,
+  type CoveredStory,
+  type RecentPost,
+} from './history.js';
 import { toGuidelines, buildGuidelinesBlock } from './guidelines.js';
 import { scoreAiTells, aiTellRewriteInstruction } from './aiTell.js';
 import { sendSocialDraft, type SocialDraftPost } from '../../lib/sendSocialDraft.js';
@@ -60,6 +69,8 @@ interface FounderAccount {
 const DEFAULT_PLATFORMS: Platform[] = ['linkedin', 'twitter_x'];
 const CANDIDATE_LIMIT = 30;
 const RECENT_POST_LIMIT = 10;
+// How far back a posted story still counts as "already covered" for topic picks.
+const COVERED_DAYS = 7;
 
 /**
  * A deterministic per-day, per-founder brevity target, so length varies across
@@ -196,7 +207,7 @@ export async function runSocialPost(routine: RoutineInput): Promise<RoutineOutco
     [...accounts.values()].map(async (account) => {
       const { data: recentRows, error: recentErr } = await db
         .from('content_items')
-        .select('title, body, is_thread, post_form, created_at')
+        .select('title, body, is_thread, post_form, created_at, news_item_id')
         .eq('social_account_id', account.id)
         .eq('source', 'charlie')
         .order('created_at', { ascending: false })
@@ -207,6 +218,46 @@ export async function runSocialPost(routine: RoutineInput): Promise<RoutineOutco
       recentByAccount.set(account.id, toRecentPosts(recentRows));
     }),
   );
+
+  // ── Stories already posted about: no repeat of the same story or subject ───
+  // The editor only ever saw today's candidates, so a big story covered by a new
+  // outlet each day (or the same item still inside the lookback window) was
+  // picked again and again. Rule those out before the editor sees the list.
+  const coveredSince = Date.now() - COVERED_DAYS * 24 * 60 * 60 * 1000;
+  const coveredIds = [
+    ...new Set(
+      [...recentByAccount.values()]
+        .flat()
+        .filter((p) => p.news_item_id && Date.parse(p.created_at) >= coveredSince)
+        .map((p) => p.news_item_id as string),
+    ),
+  ];
+  let coveredStories: CoveredStory[] = [];
+  if (coveredIds.length > 0) {
+    const { data: coveredRows, error: coveredErr } = await db
+      .from('news_items')
+      .select('id, title, topic_tags')
+      .in('id', coveredIds);
+    if (coveredErr) {
+      log.warn({ error: coveredErr.message }, 'covered news_items read failed');
+    }
+    coveredStories = ((coveredRows ?? []) as Array<{ id: string; title: string | null; topic_tags: unknown }>).map(
+      (r) => ({
+        id: r.id,
+        title: r.title ?? '',
+        topic_tags: Array.isArray(r.topic_tags) ? (r.topic_tags as string[]) : [],
+      }),
+    );
+    // A failed or partial read still rules out the exact items already used.
+    for (const id of coveredIds) {
+      if (!coveredStories.some((c) => c.id === id)) coveredStories.push({ id, title: '', topic_tags: [] });
+    }
+  }
+  const fresh = candidates.filter((c) => !isRecentlyCovered(c, coveredStories));
+  if (fresh.length === 0) {
+    const summary = `Every story in the last ${lookbackHours}h repeats a subject ${founderName} posted about in the last ${COVERED_DAYS} days, so no draft today.`;
+    return { ...base, status: 'success', error: null, result: { summary, sources: [] } };
+  }
 
   const lengthTarget = pickLengthTarget(founderId);
 
@@ -232,12 +283,26 @@ export async function runSocialPost(routine: RoutineInput): Promise<RoutineOutco
   const selectionVoice = await resolveVoiceContext({ accountId: selectionAccount.id, platform: selectionAccount.platform });
   const selectionVoiceBlock = formatResolvedVoice(selectionVoice);
   const selectionRecentForms = recentForms(recentByAccount.get(selectionAccount.id) ?? []);
+  const selectionBlockedForm = blockedForm(recentByAccount.get(selectionAccount.id) ?? []);
   const selectionGuidelines = guidelinesByAccount.get(selectionAccount.id) ?? [];
 
   let pick = null;
   try {
     const resp = await editor.generate(
-      [{ role: 'user', content: buildEditorSelectionPrompt(candidates, selectionVoiceBlock, founderName, selectionRecentForms, selectionGuidelines) }],
+      [
+        {
+          role: 'user',
+          content: buildEditorSelectionPrompt(
+            fresh,
+            selectionVoiceBlock,
+            founderName,
+            selectionRecentForms,
+            selectionGuidelines,
+            coveredStories.filter((c) => c.title),
+            selectionBlockedForm,
+          ),
+        },
+      ],
       {
         requestContext: stepRequestContext('social_post.editor_select'),
         structuredOutput: { schema: editorSelectionSchema, errorStrategy: 'fallback', fallbackValue: null },
@@ -247,7 +312,7 @@ export async function runSocialPost(routine: RoutineInput): Promise<RoutineOutco
   } catch (err) {
     log.warn({ err }, 'editor selection failed');
   }
-  const { story, form, rationale } = resolveSelection(candidates, pick);
+  const { story, form, rationale } = resolveSelection(fresh, pick, selectionBlockedForm);
   const storyQuery = `${story.title}\n${story.summary}`;
   // Did the source story carry figures? Feeds the linter's grounding check.
   const storyHasNumbers = /\d/.test(story.summary) || story.key_points.some((k) => /\d/.test(k));
@@ -282,6 +347,10 @@ export async function runSocialPost(routine: RoutineInput): Promise<RoutineOutco
       const cadenceBlock = formatCadenceExemplars(cadence.snippets);
       const formatConfig = extractFormatConfig(voice.profile);
       const recentOpenings = extractOpeningLines(recentByAccount.get(account.id) ?? []);
+      const phrasesToAvoid = repeatedPhrases(
+        recentByAccount.get(account.id) ?? [],
+        `${story.title}\n${story.summary}\n${story.key_points.join('\n')}`,
+      );
 
       const promptParams = {
         story,
@@ -292,6 +361,7 @@ export async function runSocialPost(routine: RoutineInput): Promise<RoutineOutco
         formatConfig,
         founderName,
         recentOpenings,
+        repeatedPhrases: phrasesToAvoid,
         lengthTarget,
         cadenceBlock,
         guidelinesBlock: buildGuidelinesBlock(guidelinesByAccount.get(account.id) ?? []),
