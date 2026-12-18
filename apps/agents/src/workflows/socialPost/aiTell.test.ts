@@ -38,6 +38,12 @@ describe('scoreAiTells', () => {
     expect(scoreAiTells('One clean line — with a single dash and the figure 42.').emDashes).toBe(1);
     expect(scoreAiTells('One clean line — with a single dash and the figure 42.').score).toBeLessThan(AI_TELL_THRESHOLD);
   });
+
+  it('flags engagement bait and announcing the form as stock filler', () => {
+    const bait = scoreAiTells('Here is my contrarian take on the 4.35% hold. Agree? Comment YES below.');
+    expect(bait.stockPhrases).toEqual(expect.arrayContaining(['contrarian take', 'agree?', 'comment yes']));
+    expect(bait.score).toBeGreaterThanOrEqual(AI_TELL_THRESHOLD);
+  });
 });
 
 describe('aiTellRewriteInstruction', () => {

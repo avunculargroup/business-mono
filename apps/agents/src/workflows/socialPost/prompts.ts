@@ -92,6 +92,35 @@ ${lines}`;
 }
 
 /**
+ * The founder's standing writing rules for social posts (LinkedIn best practice,
+ * applied to X where they fit). They sit after the platform notes and above the
+ * brand voice, and win over both where they disagree: the shared campaign
+ * platform rules (1,200–2,500 characters, hashtags at the end) and the
+ * platform_specs hashtag guidance were written before these rules.
+ */
+export function writingRules(platform: Platform, founderName: string): string {
+  const common = [
+    `- Hook: the first two lines carry the most surprising true fact in the story. Never announce the form ("here's my contrarian take", "hot take", "unpopular opinion"); just say the thing.`,
+    `- One clear idea per post, with a practical lesson a CFO, treasurer or board member could act on.`,
+    `- Show expertise by explaining why it happened and what it means, not by claiming credentials.`,
+    `- Check every figure, date and quote against the story above, and say what the source says. Never imply the source said something it didn't.`,
+    `- Bring bitcoin in only when the story is actually about bitcoin. Do not bolt a bitcoin angle onto a story that has none.`,
+    `- No engagement bait: no "Agree?", "Comment YES", "Tag someone", asks to like, share or repost, and no closing question asked only to get comments.`,
+    `- No hype words (revolutionary, game-changing, unprecedented, skyrocketing, massive, to the moon) and no em-dashes or en-dashes. Use full stops and commas.`,
+    `- Hashtags: 3 at most, or none.`,
+    `- Put the source link on its own line at the very end, never in the middle of the post.`,
+  ];
+  const linkedin = [
+    `- Short paragraphs of one to three sentences. About 200 words at most; this beats the character aim in the formatting notes above.`,
+    `- Bullets only for 2 to 4 parallel takeaways. Otherwise write prose.`,
+  ];
+  const lines = platform === 'linkedin' ? [...common, ...linkedin] : common;
+  return `## Writing rules (${founderName}'s, for every post)
+These win over the formatting notes above and the brand voice below wherever they disagree.
+${lines.join('\n')}`;
+}
+
+/**
  * Build Charlie's generation prompt for one platform, given the chosen story and
  * form. Reuses the campaign platform-format rules so LinkedIn/X conventions stay
  * identical across the two features. Charlie decides is_thread (X teaching posts
@@ -181,10 +210,12 @@ ${hookBlock}
 ${groundingBlock}
 
 ## Sourcing
-- It is fine to reference or link the source story; write the post as ${founderName}'s own, not a news report.
+- Write the post as ${founderName}'s own, not a news report. Name the source where you use its facts.
+
+${writingRules(platform, founderName)}
 
 ${rewriteBlock}## Brand voice — authoritative for this post
-The brand voice below is ${founderName}'s voice for this account and governs persona, tone, vocabulary (use and avoid), signature devices, format and length, topic policy, and the Bitcoin capitalisation rule. Follow it exactly. Where it conflicts with the platform notes above, the voice wins on style; the platform's hard limits (char ceiling, fold) still stand.
+The brand voice below is ${founderName}'s voice for this account and governs persona, tone, vocabulary (use and avoid), signature devices, format and length, topic policy, and the Bitcoin capitalisation rule. Follow it exactly. Where it conflicts with the platform notes above, the voice wins on style; the platform's hard limits (char ceiling, fold) still stand. The writing rules above win over both wherever they disagree.
 
 ${voiceBlock}
 ${cadenceBlock ? `\n${cadenceBlock}\n` : ''}
