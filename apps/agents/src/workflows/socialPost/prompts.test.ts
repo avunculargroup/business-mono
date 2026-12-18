@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildEditorSelectionPrompt, buildSocialPostPrompt, type PlatformSpecLite } from './prompts.js';
+import { buildEditorSelectionPrompt, buildSocialPostPrompt, writingRules, type PlatformSpecLite } from './prompts.js';
 import type { StoryCandidate } from './select.js';
 import { SOCIAL_POST_FORMS, SOCIAL_POST_FORM_VALUES } from './forms.js';
 
@@ -282,5 +282,45 @@ describe('buildSocialPostPrompt', () => {
     });
     expect(standard).not.toContain('lean SHORT');
     expect(standard).not.toContain('Length today');
+  });
+});
+
+describe('writingRules', () => {
+  it('covers the hook, sourcing, bitcoin, bait, hype and hashtag rules on both platforms', () => {
+    for (const platform of ['linkedin', 'twitter_x'] as const) {
+      const r = writingRules(platform, 'Chris Pollard');
+      expect(r).toContain("Writing rules (Chris Pollard's");
+      expect(r).toContain('first two lines');
+      expect(r).toContain("here's my contrarian take");
+      expect(r).toContain('CFO, treasurer or board member');
+      expect(r).toContain('what the source says');
+      expect(r).toContain('only when the story is actually about bitcoin');
+      expect(r).toContain('Comment YES');
+      expect(r).toContain('no em-dashes');
+      expect(r).toContain('3 at most, or none');
+      expect(r).toContain('very end');
+    }
+  });
+
+  it('adds the length and bullet rules for LinkedIn only', () => {
+    expect(writingRules('linkedin', 'Chris')).toContain('About 200 words at most');
+    expect(writingRules('linkedin', 'Chris')).toContain('2 to 4 parallel takeaways');
+    expect(writingRules('twitter_x', 'Chris')).not.toContain('200 words');
+  });
+
+  it('sits in the post prompt above the brand voice, which defers to it', () => {
+    const p = buildSocialPostPrompt({
+      story: STORY,
+      form: 'contrarian_take',
+      platform: 'linkedin',
+      platformSpec: LINKEDIN_SPEC,
+      voiceBlock: 'CHRIS-VOICE',
+      founderName: 'Chris Pollard',
+    });
+    const rules = p.indexOf("## Writing rules (Chris Pollard's");
+    expect(rules).toBeGreaterThan(-1);
+    expect(rules).toBeLessThan(p.indexOf('## Brand voice'));
+    expect(p).toContain('The writing rules above win over both');
+    expect(p).toContain('Do not label it as a contrarian or hot take');
   });
 });
