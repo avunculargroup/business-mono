@@ -5,25 +5,17 @@
   padding: var(--space-4);
 }
 
+/* Solid grey with a calm pulse, every line in step. A grey-to-white sweep
+   blinked here, because these lines sit on white cards. */
 .line {
-  background: linear-gradient(
-    90deg,
-    var(--color-surface-subtle) 0%,
-    var(--color-surface) 50%,
-    var(--color-surface-subtle) 100%
-  );
-  background-size: 200% 100%;
+  background: var(--color-surface-subtle);
   border-radius: var(--radius-sm);
-  animation: shimmer 1.5s ease-in-out infinite;
+  animation: pulse 1.6s ease-in-out infinite;
 }
 
-.line:nth-child(odd) {
-  animation-delay: 0.15s;
-}
-
-@keyframes shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
 }
 
 @media (max-width: 767px) {
@@ -35,6 +27,5 @@
 @media (prefers-reduced-motion: reduce) {
   .line {
     animation: none;
-    background: var(--color-surface-subtle);
   }
 }

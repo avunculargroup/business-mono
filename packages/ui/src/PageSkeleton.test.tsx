@@ -44,4 +44,33 @@ describe('PageSkeleton', () => {
     expect(screen.getAllByTestId('skeleton-card')).toHaveLength(5);
     expect(screen.queryByTestId('skeleton-row')).not.toBeInTheDocument();
   });
+
+  it('renders a stack of items for the feed variant', () => {
+    render(<PageSkeleton variant="feed" cards={4} />);
+
+    expect(screen.getByRole('status')).toHaveAttribute('data-variant', 'feed');
+    expect(screen.getAllByTestId('skeleton-feed-item')).toHaveLength(4);
+    expect(screen.queryByTestId('skeleton-toolbar')).not.toBeInTheDocument();
+  });
+
+  it('renders a reading column of paragraphs for the article variant', () => {
+    render(<PageSkeleton variant="article" />);
+
+    expect(screen.getByRole('status')).toHaveAttribute('data-variant', 'article');
+    expect(screen.getAllByTestId('skeleton-paragraph')).toHaveLength(3);
+  });
+
+  it('renders one field per row for the form variant', () => {
+    render(<PageSkeleton variant="form" rows={5} />);
+
+    expect(screen.getByRole('status')).toHaveAttribute('data-variant', 'form');
+    expect(screen.getAllByTestId('skeleton-field')).toHaveLength(5);
+  });
+
+  it('draws the same markup twice, so server and client agree', () => {
+    const { container: a } = render(<PageSkeleton variant="feed" />);
+    const { container: b } = render(<PageSkeleton variant="feed" />);
+
+    expect(a.innerHTML).toBe(b.innerHTML);
+  });
 });

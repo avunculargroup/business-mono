@@ -32,3 +32,15 @@
   color: var(--color-accent-hover);
   border-bottom-color: var(--color-accent);
 }
+
+/* A tapped tab takes the current look at once and the old one lets go, while
+   its page is on the way (see LinkPending). */
+.tab:has([data-link-pending]) {
+  color: var(--color-accent-hover);
+  border-bottom-color: var(--color-accent);
+}
+
+.nav:has([data-link-pending]) .tab.active:not(:has([data-link-pending])) {
+  color: var(--color-text-secondary);
+  border-bottom-color: transparent;
+}
