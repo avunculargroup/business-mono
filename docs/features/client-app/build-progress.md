@@ -1298,6 +1298,14 @@ The launch plan's "Remove the Directory" and "How we make money" tasks. The page
   and coaching, and no referral fees or paid placement. The arrangements table, which read
   `commercial_relationships` (no rows live), is gone with the grant.
 
+### 2026-12-19 — the Brief opens at the top after the Service Statement
+
+Found in the invite phone test. The statement's button sits at the foot of a long page, and
+`acknowledgeDisclosure` ended in `redirect('/')`. Next 15.5's server-action reducer applies that
+redirect without any scroll flag, so the Brief opened at the statement's scroll position. The
+action now records and returns, and `app/disclosure/AcknowledgeForm.tsx` calls it and then
+`router.push('/')`, which scrolls to the top. The write itself is unchanged.
+
 ## Open, and deliberately so
 
 - **A1, now "was the not-advice position assessed against Minute specifically".** Outstanding,
