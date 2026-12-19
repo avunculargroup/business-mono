@@ -6,6 +6,23 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-19 — 90-day realised volatility on `v_btc_trend`
+
+`20261219100000_btc_trend_realised_vol_90d.sql` redefines `v_btc_trend` with one new column,
+`realized_vol_90d`, appended after the existing ones: the sample standard deviation of 90 daily
+log returns of the BTC/USD close × √365 × 100, NULL until 90 returns exist. Same method as
+`realized_vol_30d`. The existing columns are unchanged, so the dependent views
+(`v_btc_trend_metrics`, `v_onchain_dashboard`) stay as they are; `security_invoker` is restated.
+`schema.sql` and the `v_btc_trend` row type in the generated types are updated to match.
+
+Why: the `/prepare` fact `btc_realised_vol_90d`, bound by the board paper, trustee minute and
+investment strategy addendum templates, pointed at an onchain indicator `realised_vol_90d` that
+was never created. Every pack built from those templates listed realised volatility as "not
+available". The fact registry now reads the 90-day figure from this view. No indicator row is
+added, because nothing would store observations for it.
+
+---
+
 ## 2026-12-15 — US CPI, US M2 and Philly Fed poll daily
 
 `20261215000000_daily_poll_us_monthly_macro.sql` is data only: it sets `poll_frequency = 'daily'`
