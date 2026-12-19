@@ -58,8 +58,12 @@ export const newsExtractionSchema = z.object({
   // (capPoints), for the same reason as the section cap below.
   key_points: z.array(keyPointSchema)
     .describe('Up to 7 key points capturing the main claims, numbers, names and dates, each classified as new, background or opinion. Leave the list empty only when the article has no readable content, such as a login or security page.'),
-  topic_tags: z.array(z.string()).min(2).max(8)
-    .describe('2–8 lowercase, hyphenated topic tags. Examples: "etf", "rba", "asx-listed", "treasury-strategy", "mining", "regulation".'),
+  // No lower bound, for the same reason as key_points: a page that could not
+  // be fetched has nothing to tag, and min(2) rejected that extraction whole.
+  // The upper bound is steered here and capped in code (MAX_TOPIC_TAGS), so a
+  // ninth tag costs that tag rather than the extraction.
+  topic_tags: z.array(z.string())
+    .describe('Up to 8 lowercase, hyphenated topic tags. Examples: "etf", "rba", "asx-listed", "treasury-strategy", "mining", "regulation". Leave the list empty only when the article has no readable content, such as a login or security page.'),
   australian_relevance: z.boolean()
     .describe('true only if the article is about Australia, Australian entities, or has clear direct implications for Australian regulation, markets, or businesses.'),
   bitcoin_relevance: z.boolean()
@@ -76,6 +80,7 @@ const newsMetadataSchema = newsExtractionSchema.omit({ key_points: true });
 // on both attempts and lost all of its key points, not just the fifth.
 const MAX_SECTION_POINTS = 4;
 const MAX_ITEM_POINTS = 7;
+const MAX_TOPIC_TAGS = 8;
 const sectionKeyPointsSchema = z.object({
   key_points: z.array(keyPointSchema).min(1)
     .describe('1–4 key points from THIS section only, each classified as new, background or opinion.'),
@@ -240,7 +245,7 @@ export async function extractNewsMetadata(input: {
     `Article:\n${input.content}\n\n` +
     `Extract: category (best-fit of the four values), summary (2–3 sentences, at least 40 characters, up to about 500), ` +
     `key_points (up to 7 factual points, each with kind new/background/opinion; ${AS_OF_INSTRUCTION}; an empty list only if the article has no readable content), ` +
-    `topic_tags (2–8 lowercase hyphenated tags), australian_relevance (boolean), ` +
+    `topic_tags (up to 8 lowercase hyphenated tags; an empty list only if there is no readable content), australian_relevance (boolean), ` +
     `bitcoin_relevance (boolean — be honest; false if the article is unrelated even if a Bitcoin keyword appears in passing).`;
 
   const first = await generateValidated(newsExtractionSchema, basePrompt, scopeKey);
@@ -267,7 +272,11 @@ export async function extractNewsMetadata(input: {
   }
 
   return {
-    data: { ...data, key_points: stampKeyPointAsOf(capPoints(data.key_points, MAX_ITEM_POINTS) as KeyPoint[], input.publishedAt) },
+    data: {
+      ...data,
+      key_points: stampKeyPointAsOf(capPoints(data.key_points, MAX_ITEM_POINTS) as KeyPoint[], input.publishedAt),
+      topic_tags: data.topic_tags.slice(0, MAX_TOPIC_TAGS),
+    },
     reason: null,
     flags,
   };
@@ -295,7 +304,7 @@ async function extractRoundup(
     headerLines(input) + `\n` +
     `This is a newsletter roundup of several stories.\n\nNewsletter:\n${input.content}\n\n` +
     `Extract: category (best-fit of the four values, by the lead story), summary (2–3 sentences, at least 40 characters, up to about 500, leading with the lead story), ` +
-    `topic_tags (2–8 lowercase hyphenated tags), australian_relevance (boolean), ` +
+    `topic_tags (up to 8 lowercase hyphenated tags; an empty list only if there is no readable content), australian_relevance (boolean), ` +
     `bitcoin_relevance (boolean — be honest; false if no story meaningfully touches Bitcoin or directly relevant macro/regulatory context).`;
 
   const flags: ExtractionFlag[] = [];
@@ -322,8 +331,13 @@ async function extractRoundup(
   if (points.length === 0) return null;
   if (fresh && !hasNew(points)) flags.push('no_new_key_points');
 
+  const metaData = meta.data as z.infer<typeof newsMetadataSchema>;
   return {
-    data: { ...(meta.data as z.infer<typeof newsMetadataSchema>), key_points: stampKeyPointAsOf(points as KeyPoint[], input.publishedAt) },
+    data: {
+      ...metaData,
+      key_points: stampKeyPointAsOf(points as KeyPoint[], input.publishedAt),
+      topic_tags: metaData.topic_tags.slice(0, MAX_TOPIC_TAGS),
+    },
     reason: null,
     flags,
   };
