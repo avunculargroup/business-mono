@@ -8,10 +8,15 @@
 // A failed or malformed answer is not a dead run: the band's tier stands and
 // relevance_basis records that Rex did not confirm it.
 // Spec: docs/features/client-app/library-papers-spec.md#agent-integration
+//
+// The call goes to a small agent of its own rather than to Rex. Rex's research
+// prompt and its eleven tools were sent with every paper (about 4,000 of the
+// call's 5,000 input tokens) and this step uses none of them. The model is
+// still Rex's: the step's own scope, then Rex's, then the env default.
 
+import { Agent } from '@mastra/core/agent';
 import { z } from 'zod';
-import { rex } from '../../agents/researcher/index.js';
-import { stepRequestContext } from '../../config/model.js';
+import { dynamicModelFor, stepRequestContext } from '../../config/model.js';
 import { createLogger } from '../../lib/logger.js';
 import type { RelevanceScores } from './classify.js';
 import type { RelevanceTier } from './types.js';
@@ -48,8 +53,8 @@ export interface ConfirmInput {
   scores: RelevanceScores;
 }
 
-export function buildPrompt(input: ConfirmInput): string {
-  return `Classify how central bitcoin is to one research paper, for a register of peer-reviewed bitcoin research read by Australian CFOs and SMSF trustees.
+/** The fixed part of the task, sent once as the agent's instructions. */
+export const CONFIRM_RELEVANCE_INSTRUCTIONS = `Classify how central bitcoin is to one research paper, for a register of peer-reviewed bitcoin research read by Australian CFOs and SMSF trustees.
 
 TIERS
 - core: bitcoin is the object of study.
@@ -66,9 +71,28 @@ RULES
 - Judge from the title and abstract only. Do not use outside knowledge of the paper or its authors.
 - Do not judge quality, method or conclusions. Only how central bitcoin is.
 - If there is no abstract, decide from the title and say so in reasons.
-- Pick topics only from the allowed list.
+- Pick topics only from the allowed list.`;
 
-Deterministic first pass (term counts): bitcoin in title ${input.scores.titleBitcoin}, in abstract ${input.scores.abstractBitcoin}; crypto-generic in title ${input.scores.titleCrypto}, in abstract ${input.scores.abstractCrypto}; other named assets ${input.scores.otherAssets}; band ${input.scores.band}.
+/** Room for one verdict (a few hundred tokens); the cap only bounds a runaway. */
+export const CONFIRM_RELEVANCE_MAX_OUTPUT_TOKENS = 1024;
+
+let confirmerAgent: Agent | null = null;
+function getConfirmer(): Agent {
+  if (!confirmerAgent) {
+    confirmerAgent = new Agent({
+      id: 'paperRelevanceConfirmer',
+      name: 'paperRelevanceConfirmer',
+      instructions: CONFIRM_RELEVANCE_INSTRUCTIONS,
+      model: dynamicModelFor('rex'),
+      defaultOptions: { modelSettings: { maxOutputTokens: CONFIRM_RELEVANCE_MAX_OUTPUT_TOKENS } },
+    });
+  }
+  return confirmerAgent;
+}
+
+/** The per-paper message: the first-pass counts and the work itself. */
+export function buildPrompt(input: ConfirmInput): string {
+  return `Deterministic first pass (term counts): bitcoin in title ${input.scores.titleBitcoin}, in abstract ${input.scores.abstractBitcoin}; crypto-generic in title ${input.scores.titleCrypto}, in abstract ${input.scores.abstractCrypto}; other named assets ${input.scores.otherAssets}; band ${input.scores.band}.
 
 Title: ${input.title}
 Venue: ${input.venue ?? 'unknown'}
@@ -84,7 +108,7 @@ export async function confirmRelevance(input: ConfirmInput): Promise<RelevanceVe
   const prompt = buildPrompt(input);
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     try {
-      const response = await rex.generate([{
+      const response = await getConfirmer().generate([{
         role: 'user',
         content: attempt === 1
           ? prompt
