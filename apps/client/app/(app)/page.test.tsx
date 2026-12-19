@@ -114,7 +114,7 @@ describe('BriefPage as an edition', () => {
     id: 's1',
     entityName: 'A custody provider',
     entityId: null,
-    changeType: 'attestation_page',
+    changeType: 'policy_change',
     previousState: 'Monthly',
     currentState: 'Quarterly',
     observedAt: '2026-12-10T12:00:00Z',
@@ -171,6 +171,7 @@ describe('BriefPage as an edition', () => {
     });
     const changes = document.getElementById('changes')!;
     expect(within(changes).getByText('A custody provider')).toBeInTheDocument();
+    expect(within(changes).getByText('Terms changed')).toBeInTheDocument();
     expect(within(changes).getByText(/Monthly/)).toHaveTextContent('Monthly → Quarterly');
     expect(within(changes).getByRole('link')).toHaveAttribute('href', '/signals');
   });

@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { BookOpen, Newspaper, NotebookPen, UserRound, type LucideIcon } from 'lucide-react';
 import { useClientEdition } from '@/lib/client-editions/context';
 import { PRIMARY, primaryFor, shownIn, type PrimaryKey } from '@/lib/navigation';
+import { LinkPending } from './LinkPending';
 import styles from './TabBar.module.css';
 
 const ICONS: Record<PrimaryKey, LucideIcon> = {
@@ -50,6 +51,7 @@ export function TabBar() {
               >
                 <Icon size={22} strokeWidth={isCurrent ? 1.75 : 1.5} aria-hidden="true" />
                 <span>{place.label}</span>
+                <LinkPending />
               </Link>
             </li>
           );

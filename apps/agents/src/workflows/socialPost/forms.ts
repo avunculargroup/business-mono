@@ -43,7 +43,7 @@ export const SOCIAL_POST_FORMS = {
     editorDesc:
       'state a view that cuts against the obvious read of the story, backed by a single reason. Best when the consensus reaction misses something.',
     generateInstruction:
-      'Form: CONTRARIAN TAKE. Hold a clear view that cuts against the obvious reading of the story, and give exactly one reason for it — no more. You are allowed to be opinionated and allowed to be plainly wrong; do not hedge it into mush or stack qualifiers. State the view, give the one reason, stop.',
+      'Form: CONTRARIAN TAKE. Hold a clear view that cuts against the obvious reading of the story, and give exactly one reason for it — no more. You are allowed to be opinionated and allowed to be plainly wrong; do not hedge it into mush or stack qualifiers. State the view, give the one reason, stop. Do not label it as a contrarian or hot take; the view should speak for itself.',
   },
   small_note: {
     editorDesc:

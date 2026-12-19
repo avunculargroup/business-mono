@@ -110,6 +110,20 @@ describe('resolveSelection', () => {
     expect(res.form).toBe('share_with_context');
   });
 
+  it('swaps a form that ran on the last few posts', () => {
+    const res = resolveSelection(candidates, { story_index: 1, form: 'contrarian_take', rationale: 'fits' }, 'contrarian_take');
+    expect(res.story.id).toBe('news-1');
+    expect(res.form).toBe('share_with_context');
+    const shared = resolveSelection(candidates, { story_index: 1, form: 'share_with_context', rationale: 'fits' }, 'share_with_context');
+    expect(shared.form).toBe('flat_observation');
+  });
+
+  it('keeps a pick whose form is not blocked', () => {
+    const res = resolveSelection(candidates, { story_index: 1, form: 'teach', rationale: 'fits' }, 'contrarian_take');
+    expect(res.form).toBe('teach');
+    expect(res.rationale).toBe('fits');
+  });
+
   it('falls back when the editor produced nothing', () => {
     const res = resolveSelection(candidates, null);
     expect(res.story.id).toBe('news-0');

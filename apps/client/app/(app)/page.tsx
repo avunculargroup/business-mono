@@ -6,9 +6,17 @@ import { EmptyDay } from '@/components/EmptyDay';
 import { EditionSection, FindingList, Masthead, Stated } from '@/components/edition/Edition';
 import { Freshness } from '@/components/Freshness';
 import { Markdown } from '@/components/Markdown';
-import { editionDate, editionDay, editionLede, editionPath, previousBrief } from '@/lib/edition';
+import {
+  editionDate,
+  editionDay,
+  editionKey,
+  editionLede,
+  editionPath,
+  previousBrief,
+} from '@/lib/edition';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
+import { signalLabel } from '@/lib/signals';
 import styles from './brief.module.css';
 
 export const metadata: Metadata = { title: 'The Brief' };
@@ -114,7 +122,11 @@ export default async function BriefPage() {
 
           {brief.findings.length > 0 ? (
             <EditionSection id="findings" number={number('findings')} label="Findings" margin={rail.findings}>
-              <FindingList findings={brief.findings} />
+              <FindingList
+                findings={brief.findings}
+                briefId={brief.id}
+                briefDate={editionKey(brief)}
+              />
             </EditionSection>
           ) : null}
         </>
@@ -168,7 +180,7 @@ function WhatChanged({ signals, none }: { signals: Signal[]; none: string }) {
           <Link href="/signals" className={styles.change}>
             <span className={styles.changeEntity}>{signal.entityName}</span>
             <span className={styles.changeType}>
-              {signal.changeType.replace(/_/g, ' ')}
+              {signalLabel(signal.changeType)}
               {signal.isAbsenceSignal ? ', expected, not observed' : ''}
             </span>
             <span className={styles.transition}>

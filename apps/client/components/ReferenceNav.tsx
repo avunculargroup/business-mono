@@ -11,6 +11,7 @@ import {
   shownIn,
 } from '@/lib/navigation';
 import { useClientEdition } from '@/lib/client-editions/context';
+import { LinkPending } from './LinkPending';
 import styles from './ReferenceNav.module.css';
 
 /**
@@ -44,6 +45,7 @@ export function ReferenceNav() {
               aria-current={onHub ? 'page' : undefined}
             >
               All reference
+              <LinkPending />
             </Link>
           </li>
           {REFERENCE_SECTIONS.filter((one) => shownIn(edition, one)).map((one) => {
@@ -56,6 +58,7 @@ export function ReferenceNav() {
                   aria-current={current ? 'page' : undefined}
                 >
                   {one.label}
+                  <LinkPending />
                 </Link>
               </li>
             );

@@ -1,0 +1,20 @@
+{
+  "code": 0,
+  "message": "success",
+  "data": [
+    {
+      "date": "2026-12-12",
+      "total_net_inflow": "-196540000",
+      "total_value_traded": "3102000000",
+      "total_net_assets": "121880000000",
+      "cum_net_inflow": "57310000000"
+    },
+    {
+      "date": "2026-12-11",
+      "total_net_inflow": 98850000,
+      "total_value_traded": 2874000000,
+      "total_net_assets": 123410000000,
+      "cum_net_inflow": 57506540000
+    }
+  ]
+}

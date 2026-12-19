@@ -40,24 +40,54 @@ describe('SignalsPage', () => {
   });
 
   it('orders by the corporate weights, hiding nothing', async () => {
-    await withSignals('corporate', ['security', 'registration_status', 'accounting']);
+    await withSignals('corporate', ['release', 'staleness', 'corporate_event', 'regulatory_change']);
     render(await SignalsPage());
 
     expect(entityOrder()).toEqual([
-      'Entity accounting',
-      'Entity registration_status',
-      'Entity security',
+      'Entity regulatory_change',
+      'Entity corporate_event',
+      'Entity staleness',
+      'Entity release',
     ]);
   });
 
   it('orders by the SMSF weights, hiding nothing', async () => {
-    await withSignals('smsf', ['security', 'registration_status', 'accounting']);
+    await withSignals('smsf', ['release', 'corporate_event', 'staleness', 'regulatory_change']);
     render(await SignalsPage());
 
     expect(entityOrder()).toEqual([
-      'Entity registration_status',
-      'Entity security',
-      'Entity accounting',
+      'Entity regulatory_change',
+      'Entity staleness',
+      'Entity corporate_event',
+      'Entity release',
     ]);
+  });
+
+  it('keeps the adapter\'s date order within an unlisted type', async () => {
+    await withSignals('smsf', ['release', 'release', 'regulatory_change']);
+    render(await SignalsPage());
+
+    expect(entityOrder()).toEqual([
+      'Entity regulatory_change',
+      'Entity release',
+      'Entity release',
+    ]);
+  });
+
+  it('labels each change in plain words, not the raw type', async () => {
+    await withSignals('smsf', ['regulatory_change', 'staleness', 'release']);
+    render(await SignalsPage());
+
+    expect(screen.getByText('Register change')).toBeInTheDocument();
+    expect(screen.getByText('Attestation overdue')).toBeInTheDocument();
+    expect(screen.getByText('New version')).toBeInTheDocument();
+    expect(screen.queryByText(/regulatory change/i)).not.toBeInTheDocument();
+  });
+
+  it('tells trustees what comes first', async () => {
+    repositories = fakeClientRepositories('smsf');
+    render(await SignalsPage());
+
+    expect(screen.getByText(CLIENT_EDITIONS.smsf.copy.ledes.signals)).toBeInTheDocument();
   });
 });

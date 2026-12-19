@@ -38,6 +38,17 @@ const mono = JetBrains_Mono({
   variable: '--font-mono-loaded',
 });
 
+/**
+ * Run Minute's server in Tokyo (hnd1), next to the Supabase project.
+ *
+ * Minute's server talks to nothing but Supabase, and the database is in
+ * ap-northeast-1. From the default region (Washington DC) each call crossed
+ * the Pacific, about 150 ms a time, and The Brief makes eight in a row. Set
+ * here, the layout passes it to every page below it; the two route handlers
+ * set it themselves because a route handler has no layout.
+ */
+export const preferredRegion = 'hnd1';
+
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,

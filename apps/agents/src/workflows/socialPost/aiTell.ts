@@ -40,6 +40,17 @@ const STOCK_PHRASES = [
   'game changer',
   'now more than ever',
   'more than ever before',
+  // Announcing the form instead of making the point.
+  'contrarian take',
+  'hot take',
+  'unpopular opinion',
+  // Engagement bait (the founder's writing rules ban it outright).
+  'agree?',
+  'comment yes',
+  'tag someone',
+  'like and share',
+  'repost if',
+  'share if you',
 ];
 
 const HEDGE_WORDS = [

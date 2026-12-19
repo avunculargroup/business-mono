@@ -222,6 +222,84 @@ describe('runSocialPost', () => {
     expect(liPrompt).toContain('We keep saying the same thing.');
   });
 
+  describe('stories already posted about', () => {
+    const newsRow = (id: string, title: string, topic_tags: string[]) => ({
+      id,
+      title,
+      url: `https://news.example.com/${id}`,
+      summary: 'Summary.',
+      key_points: ['held at 4.35%'],
+      source_name: 'AFR',
+      category: 'macro',
+      relevance_score: 0.8,
+      topic_tags,
+      published_at: '2026-12-17T03:00:00Z',
+    });
+    const recentGoldPost = {
+      title: 'Gold',
+      body: 'The RBA sold gold.',
+      is_thread: false,
+      post_form: 'contrarian_take',
+      created_at: new Date().toISOString(),
+      news_item_id: 'news-old',
+    };
+    const coveredRead = {
+      data: [{ id: 'news-old', title: 'RBA sells half its gold', topic_tags: ['gold-reserves', 'rba-gold-sale', 'central-bank'] }],
+      error: null,
+    };
+
+    it('drops a candidate on a subject posted about recently and tells the editor what was covered', async () => {
+      wireHappyPath();
+      // from('news_items') order: today's candidates, then the covered-stories read.
+      fakeSupabase.__setResponses('news_items', [
+        {
+          data: [
+            newsRow('news-0', 'Another outlet on the RBA gold sale', ['gold-reserves', 'rba-gold-sales', 'central-banks']),
+            newsRow('news-1', 'ETF flows turn positive', ['etf-flows']),
+          ],
+          error: null,
+        },
+        coveredRead,
+      ]);
+      fakeSupabase.__setResponses('content_items', [
+        { data: [recentGoldPost], error: null },
+        { data: [], error: null },
+        { data: { id: 'ci-li' }, error: null },
+        { data: { id: 'ci-x' }, error: null },
+      ]);
+      // Index 0 of the list the editor saw.
+      editorGenerate.mockResolvedValue({ object: { story_index: 0, form: 'teach', rationale: 'fits' } });
+
+      const outcome = await runSocialPost(ROUTINE);
+
+      expect(outcome.status).toBe('success');
+      expect((outcome.result?.metadata as Record<string, unknown>)['story_id']).toBe('news-1');
+      const editorPrompt = editorGenerate.mock.calls[0][0][0].content as string;
+      expect(editorPrompt).toContain('## Already posted about recently');
+      expect(editorPrompt).toContain('- RBA sells half its gold');
+      expect(editorPrompt).not.toContain('Another outlet on the RBA gold sale');
+    });
+
+    it('drafts nothing when every fresh story repeats a recent subject', async () => {
+      wireHappyPath();
+      fakeSupabase.__setResponses('news_items', [
+        { data: [newsRow('news-old', 'RBA sells half its gold', ['gold-reserves'])], error: null },
+        coveredRead,
+      ]);
+      fakeSupabase.__setResponses('content_items', [
+        { data: [recentGoldPost], error: null },
+        { data: [], error: null },
+      ]);
+
+      const outcome = await runSocialPost(ROUTINE);
+
+      expect(outcome.status).toBe('success');
+      expect(outcome.result?.summary).toContain('repeats a subject');
+      expect(editorGenerate).not.toHaveBeenCalled();
+      expect(charlieGenerate).not.toHaveBeenCalled();
+    });
+  });
+
   it('feeds distilled feedback guidelines into the editor + Charlie prompts', async () => {
     wireHappyPath();
     fakeSupabase.__setResponse('account_feedback_guidelines', {

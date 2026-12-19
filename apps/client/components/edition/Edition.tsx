@@ -1,4 +1,5 @@
 import type { Finding } from '@platform/data';
+import { CiteFinding } from './CiteFinding';
 import styles from './edition.module.css';
 
 /**
@@ -78,17 +79,37 @@ const BASIS_LABEL: Record<Finding['provenance'][number]['basis'], string> = {
   derived: 'computed from this source',
 };
 
-export function FindingList({ findings }: { findings: Finding[] }) {
+/**
+ * The findings of one brief. The brief's id and date go to each row so a
+ * finding cited into a pack records which edition it came from.
+ */
+export function FindingList({
+  findings,
+  briefId,
+  briefDate,
+}: {
+  findings: Finding[];
+  briefId: string;
+  briefDate: string;
+}) {
   return (
     <ul className={styles.findings}>
       {findings.map((finding) => (
-        <FindingRow key={finding.id} finding={finding} />
+        <FindingRow key={finding.id} finding={finding} briefId={briefId} briefDate={briefDate} />
       ))}
     </ul>
   );
 }
 
-function FindingRow({ finding }: { finding: Finding }) {
+function FindingRow({
+  finding,
+  briefId,
+  briefDate,
+}: {
+  finding: Finding;
+  briefId: string;
+  briefDate: string;
+}) {
   return (
     <li className={styles.finding}>
       <div className={styles.findingHead}>
@@ -141,6 +162,15 @@ function FindingRow({ finding }: { finding: Finding }) {
           ))
         )}
       </div>
+
+      {/* Only a sourced finding is citable. A pack's appendix is what lets a
+          reader check the argument, and a finding with no source would enter
+          it with nothing to check. */}
+      {finding.provenance.length > 0 ? (
+        <div className={styles.citeRow}>
+          <CiteFinding finding={finding} briefId={briefId} briefDate={briefDate} />
+        </div>
+      ) : null}
     </li>
   );
 }
