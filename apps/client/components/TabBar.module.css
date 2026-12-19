@@ -56,4 +56,45 @@
     border-radius: 0 0 3px 3px;
     background: var(--color-accent-base);
   }
+
+  /* The tapped tab becomes current at once, before its page arrives, and the
+     old one lets go. `LinkPending` leaves the marker. Without this a tap
+     looks ignored until the server answers. */
+  .tab:has([data-link-pending]) {
+    color: var(--color-text-primary);
+    font-weight: 600;
+  }
+
+  .tab:has([data-link-pending])::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 28%;
+    right: 28%;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    background: var(--color-accent-base);
+    animation: pending 1.2s var(--ease-default) infinite;
+  }
+
+  .tabs:has([data-link-pending]) .current:not(:has([data-link-pending])) {
+    color: var(--color-text-secondary);
+    font-weight: 500;
+  }
+
+  .tabs:has([data-link-pending]) .current:not(:has([data-link-pending]))::before {
+    content: none;
+  }
+}
+
+@keyframes pending {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab:has([data-link-pending])::before {
+    animation: none;
+  }
 }
