@@ -167,10 +167,14 @@ site_url = "http://127.0.0.1:3000"
 #
 # Both spellings of the loopback host are registered because `site_url` uses one and a
 # browser opened on the other is a different origin to GoTrue. On a port other than 3000
-# (Next picks 3001 when 3000 is taken) add that exact callback too.
+# (Next picks 3001 when 3000 is taken) add that origin too.
+#
+# `/auth/**` rather than an exact path: Minute's links land on `/auth/confirm?next=%2F` or
+# `/auth/confirm?invite=…` (apps/client/lib/authLinks.ts), and an exact entry does not match a
+# query string. `/auth/callback` stays covered for links sent before the template change.
 additional_redirect_urls = [
-  "http://127.0.0.1:3000/auth/callback",
-  "http://localhost:3000/auth/callback",
+  "http://127.0.0.1:3000/auth/**",
+  "http://localhost:3000/auth/**",
 ]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600
@@ -244,10 +248,16 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
-# Uncomment to customize email template
-# [auth.email.template.invite]
-# subject = "You have been invited"
-# content_path = "./supabase/templates/invite.html"
+# Minute's two sign-in emails. The hosted project gets the same files by paste
+# (Authentication > Emails > Templates); see apps/client/README.md. Magic Link goes to an
+# existing user, Confirm signup to a new one, which is every invitation.
+[auth.email.template.magic_link]
+subject = "Your Minute sign-in link"
+content_path = "./supabase/templates/magic_link.html"
+
+[auth.email.template.confirmation]
+subject = "Your Minute invitation"
+content_path = "./supabase/templates/confirmation.html"
 
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]

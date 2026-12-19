@@ -12,7 +12,19 @@ export const metadata: Metadata = { title: 'Sign in' };
  * receives an invitation. The page says so plainly rather than leaving someone
  * hunting for a "create account" link that does not exist.
  */
-export default function LoginPage() {
+/** Why the last link did not sign anyone in, from `/auth/confirm` or `/auth/callback`. */
+const ERRORS: Record<string, string> = {
+  link: 'That link has expired or was already used. Send a new one below, or enter the code from the email.',
+};
+
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ error?: string }>;
+}) {
+  const { error } = (await searchParams) ?? {};
+  const notice = error ? ERRORS[error] : undefined;
+
   return (
     <div className={styles.page}>
       <div className={styles.card}>
@@ -30,6 +42,12 @@ export default function LoginPage() {
           Enter the email address your invitation went to and we will send you a sign-in link.
           No password needed.
         </p>
+
+        {notice ? (
+          <p className={styles.notice} role="alert">
+            {notice}
+          </p>
+        ) : null}
 
         <LoginForm />
 
