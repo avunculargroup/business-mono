@@ -11,16 +11,27 @@ export const SMSF: ClientEditionConfig = {
   key: 'smsf',
   name: 'SMSF',
   routes: ['brief', 'editions', 'indicators', 'signals', 'library', 'prepare', 'account'],
-  // A trustee cares first about whether a provider is still registered and who
-  // is holding the keys. Ordering only: the whole feed is shown.
-  signalWeights: ['registration_status', 'licensing', 'custody', 'attestation', 'security'],
+  // A trustee cares first about whether a provider is still on the register,
+  // whether its reserves are still being attested and whether it is closing a
+  // service. Ordering only: the whole feed is shown.
+  signalWeights: [
+    'regulatory_change',
+    'staleness',
+    'discontinuity',
+    'incident',
+    'advisory',
+    'policy_change',
+    'pricing_change',
+    'corporate_event',
+  ],
   copy: {
     ...SHARED_COPY,
     ledes: {
       ...SHARED_COPY.ledes,
       signals:
         'Changes at custodians, exchanges, regulators and standard-setters, each dated and '
-        + 'sourced. Registration, licensing and custody changes are listed first.',
+        + 'sourced. Register changes, overdue attestations and end of service notices are '
+        + 'listed first.',
       library:
         'Reference notes for trustees, covering the trust deed, the sole purpose test, keeping '
         + 'fund assets separate and the 30 June valuation.',

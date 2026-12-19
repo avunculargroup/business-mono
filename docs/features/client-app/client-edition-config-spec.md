@@ -86,7 +86,7 @@ export interface ClientEditionConfig {
   /** Routes this edition may reach. Anything absent is refused. */
   routes: ReadonlyArray<RouteKey>;
   /** Signals change-type prefixes, most relevant first. Ordering only; hides nothing. */
-  signalWeights: ReadonlyArray<string>;
+  signalWeights: ReadonlyArray<EcosystemChangeType>;
   copy: {
     ledes: Readonly<Record<PageKey, string>>;
     /** The Brief's margin rail, keyed by section. */
@@ -102,11 +102,11 @@ export interface ClientEditionConfig {
 |  | `corporate` | `smsf` |
 | --- | --- | --- |
 | `routes` | all eight | all except `register` |
-| `signalWeights` | accounting, treasury, licensing, registration\_status, custody | registration\_status, licensing, custody, attestation, security |
+| `signalWeights` | regulatory\_change, corporate\_event, policy\_change, pricing\_change, staleness, discontinuity, incident, advisory | regulatory\_change, staleness, discontinuity, incident, advisory, policy\_change, pricing\_change, corporate\_event |
 | `copy.ledes.library` | today's corporate Library lede | today's SMSF Library lede |
 | every other lede | from `shared.ts` | from `shared.ts` |
 
-The signal weights are today's values, moved from `signals/page.tsx`. Both Library ledes are today's, moved from `library/page.tsx`.
+The signal weights are `change_type` values from the `ecosystem_changes` CHECK, matched whole (the first set were invented names that matched nothing, corrected 19 Dec 2026). Both Library ledes are today's, moved from `library/page.tsx`.
 
 **Helpers** in `index.ts`:
 

@@ -15,16 +15,26 @@ export const CORPORATE: ClientEditionConfig = {
     'prepare',
     'account',
   ],
-  // A CFO cares first about what the accountants and the treasury tooling are
-  // doing. Ordering only: the whole feed is shown.
-  signalWeights: ['accounting', 'treasury', 'licensing', 'registration_status', 'custody'],
+  // A CFO cares first about a counterparty's standing: its register entry, its
+  // corporate events and the terms it holds the company's assets on. Ordering
+  // only: the whole feed is shown.
+  signalWeights: [
+    'regulatory_change',
+    'corporate_event',
+    'policy_change',
+    'pricing_change',
+    'staleness',
+    'discontinuity',
+    'incident',
+    'advisory',
+  ],
   copy: {
     ...SHARED_COPY,
     ledes: {
       ...SHARED_COPY.ledes,
       signals:
         'Changes at custodians, exchanges, regulators and standard-setters, each dated and '
-        + 'sourced. Accounting and treasury changes are listed first.',
+        + 'sourced. Register changes and company events are listed first.',
       library:
         'Reference notes for taking a bitcoin treasury question to a board and an auditor, '
         + 'covering accounting treatment, board policy and audit committee questions.',
