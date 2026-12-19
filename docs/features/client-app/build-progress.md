@@ -1324,6 +1324,14 @@ answer it: `last_seen_at` sat on every seat and nothing wrote it, and `recordGen
   week and edition; filter `client_type = 'smsf'` for trustees). Both are team-only in practice.
   `active_seats` in the weekly view is today's count, because seat history is not kept.
 
+### 2026-12-19 — the Brief opens at the top after the Service Statement
+
+Found in the invite phone test. The statement's button sits at the foot of a long page, and
+`acknowledgeDisclosure` ended in `redirect('/')`. Next 15.5's server-action reducer applies that
+redirect without any scroll flag, so the Brief opened at the statement's scroll position. The
+action now records and returns, and `app/disclosure/AcknowledgeForm.tsx` calls it and then
+`router.push('/')`, which scrolls to the top. The write itself is unchanged.
+
 ## Open, and deliberately so
 
 - **A1, now "was the not-advice position assessed against Minute specifically".** Outstanding,

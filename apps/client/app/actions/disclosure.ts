@@ -1,7 +1,6 @@
 'use server';
 
 import { headers } from 'next/headers';
-import { redirect } from 'next/navigation';
 import { requireClientRepositories } from '@/lib/repositories';
 
 /**
@@ -35,5 +34,7 @@ export async function acknowledgeDisclosure(formData: FormData): Promise<void> {
     ...(ipAddress ? { ipAddress } : {}),
   });
 
-  redirect('/');
+  // No redirect here. A server action's redirect keeps the scroll position, so
+  // the Brief opened partway down after a long statement. AcknowledgeForm
+  // navigates on the client instead, which starts the page at the top.
 }
