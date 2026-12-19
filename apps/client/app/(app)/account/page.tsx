@@ -1,4 +1,7 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import { CLIENT_EDITIONS, fill } from '@/lib/client-editions';
+import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
 import page from '@/components/Page.module.css';
 import styles from './account.module.css';
@@ -21,7 +24,8 @@ export default async function AccountPage() {
   const repositories = await requireClientRepositories();
   const ctx = readContext();
 
-  const [subscription, acknowledgements] = await Promise.all([
+  const [edition, subscription, acknowledgements] = await Promise.all([
+    requireClientEdition(),
     repositories.account.subscription(ctx),
     repositories.compliance.acknowledgements(ctx),
   ]);
@@ -31,8 +35,7 @@ export default async function AccountPage() {
       <header className={page.header}>
         <h1 className={page.title}>Account</h1>
         <p className={page.lede}>
-          {subscription?.displayName ?? 'Your account'} — subscription, seats, and what has been
-          acknowledged.
+          {fill(edition.copy.ledes.account, { name: subscription?.displayName ?? 'Your account' })}
         </p>
       </header>
 
@@ -48,7 +51,7 @@ export default async function AccountPage() {
               <div className={styles.row}>
                 <span className={styles.label}>Type</span>
                 <span className={styles.value}>
-                  {subscription.clientType === 'smsf' ? 'SMSF' : 'Corporate'}
+                  {CLIENT_EDITIONS[subscription.clientType].name}
                 </span>
               </div>
               <div className={styles.row}>
@@ -60,10 +63,7 @@ export default async function AccountPage() {
                 <span className={styles.value}>{subscription.renewsAt ?? '—'}</span>
               </div>
             </div>
-            <p className={styles.note}>
-              Invoicing is handled directly rather than through the app. If a renewal date is
-              approaching and you have not heard from us, please get in touch.
-            </p>
+            <p className={styles.note}>{edition.copy.notes.accountInvoicing}</p>
           </section>
 
           <section className={page.section}>
@@ -78,10 +78,7 @@ export default async function AccountPage() {
                 </li>
               ))}
             </ul>
-            <p className={styles.note}>
-              Seats are added and removed by Bitcoin Treasury Solutions. Contact us to change
-              who has access.
-            </p>
+            <p className={styles.note}>{edition.copy.notes.accountSeats}</p>
           </section>
         </>
       ) : (
@@ -103,12 +100,12 @@ export default async function AccountPage() {
             ))}
           </ul>
         )}
-        <p className={styles.note}>
-          When a new version of the Service Statement is published, you will be asked to read
-          it before continuing. Each acknowledgement is recorded against the version you were
-          shown.
-        </p>
+        <p className={styles.note}>{edition.copy.notes.accountAcknowledgements}</p>
       </section>
+
+      <p className={styles.note}>
+        <Link href="/account/how-we-make-money">How we make money</Link>
+      </p>
 
       <a href="/logout" className={styles.signOut}>
         Sign out

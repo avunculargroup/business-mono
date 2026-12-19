@@ -14,6 +14,7 @@ import {
   editionPath,
   previousBrief,
 } from '@/lib/edition';
+import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
 import styles from './brief.module.css';
 
@@ -40,8 +41,14 @@ export const metadata: Metadata = { title: 'The Brief' };
  * `docs/features/client-app/edition-navigation-spec.md`.
  */
 export default async function BriefPage() {
-  const repositories = await requireClientRepositories();
+  const [repositories, edition] = await Promise.all([
+    requireClientRepositories(),
+    requireClientEdition(),
+  ]);
   const ctx = readContext();
+  const rail = edition.copy.briefMargin;
+  const empty = edition.copy.emptyStates;
+  const notes = edition.copy.notes;
 
   // `indicators.latest` is one row per series — the figure and its change,
   // without the history behind them.
@@ -91,39 +98,29 @@ export default async function BriefPage() {
       ) : null}
 
       {brief === null ? (
-        <EmptyDay
-          headline="No brief has published yet"
-          detail={
-            'This is not a quiet day — it is an empty one. Nothing has been published to your '
-            + 'account so far. The first brief will appear here.'
-          }
-        />
+        <EmptyDay headline={empty.briefNone.headline} detail={empty.briefNone.detail} />
       ) : brief.isQuietDay ? (
         <div className={styles.quiet}>
           <EmptyDay
-            headline="Nothing cleared the materiality floor"
-            detail={
-              brief.narration
-              || 'No movement in the monitored series or registers was material enough to report. '
-                + 'That is a finding in itself, and it is the most common one.'
-            }
+            headline={empty.briefQuiet.headline}
+            detail={brief.narration || empty.briefQuiet.detail}
             asAt={brief.publishedAt}
           />
         </div>
       ) : (
         <>
-          <EditionSection id="report" number={number('report')} label="Report" margin={RAIL.report}>
+          <EditionSection id="report" number={number('report')} label="Report" margin={rail.report}>
             <Markdown>{brief.narration}</Markdown>
             {brief.findings.length === 0 ? (
               /* Narration without findings. Unusual, and stated rather than
                  hidden — a reader should be able to tell that the rows are
                  absent from the data rather than from the page. */
-              <Stated>This brief carries narration without individual findings attached.</Stated>
+              <Stated>{notes.reportWithoutFindings}</Stated>
             ) : null}
           </EditionSection>
 
           {brief.findings.length > 0 ? (
-            <EditionSection id="findings" number={number('findings')} label="Findings" margin={RAIL.findings}>
+            <EditionSection id="findings" number={number('findings')} label="Findings" margin={rail.findings}>
               <FindingList
                 findings={brief.findings}
                 briefId={brief.id}
@@ -135,13 +132,13 @@ export default async function BriefPage() {
       )}
 
       {changes !== null ? (
-        <EditionSection id="changes" number={number('changes')} label="What changed" margin={RAIL.changes}>
-          <WhatChanged signals={changes} />
+        <EditionSection id="changes" number={number('changes')} label="What changed" margin={rail.changes}>
+          <WhatChanged signals={changes} none={notes.briefNoChanges} />
         </EditionSection>
       ) : null}
 
       {series.length > 0 ? (
-        <EditionSection id="indicators" number={number('indicators')} label="Indicators" margin={RAIL.indicators}>
+        <EditionSection id="indicators" number={number('indicators')} label="Indicators" margin={rail.indicators}>
           <IndicatorTable series={series} />
         </EditionSection>
       ) : null}
@@ -163,16 +160,6 @@ type SectionId = 'report' | 'findings' | 'changes' | 'indicators';
  * Exact copy from the spec. The margin is where the edition says what it is
  * and is not.
  */
-const RAIL: Record<SectionId, string> = {
-  report: 'Narrated from the findings below. The narrator never sees raw series.',
-  findings:
-    'A finding appears only after it clears a materiality floor. On days when none does, '
-    + 'the Brief says so.',
-  changes:
-    'Changes on the registers and provider pages Minute watches. Each row links to its source.',
-  indicators: 'Shown in one colour. A rise is a figure, not news.',
-};
-
 /**
  * Register and provider-page changes since the previous edition.
  *
@@ -180,11 +167,9 @@ const RAIL: Record<SectionId, string> = {
  * arrow weight beyond the plain one. Each row goes to the signals page, which
  * carries the source.
  */
-function WhatChanged({ signals }: { signals: Signal[] }) {
+function WhatChanged({ signals, none }: { signals: Signal[]; none: string }) {
   if (signals.length === 0) {
-    return (
-      <Stated>No changes on the watched registers since the previous Brief.</Stated>
-    );
+    return <Stated>{none}</Stated>;
   }
 
   return (
@@ -325,7 +310,7 @@ function RecentDays({ briefs, currentId }: { briefs: Brief[]; currentId?: string
                   {/* The first finding's own words, not a count. A row reading
                       "3 findings" tells a subscriber how much they missed
                       without telling them whether any of it mattered. */}
-                  {brief.findings[0]?.headline || 'Narration only'}
+                  {brief.findings[0]?.headline || 'Summary only'}
                   {brief.findings.length > 1 ? (
                     <span className={styles.recentMore}>
                       {' '}

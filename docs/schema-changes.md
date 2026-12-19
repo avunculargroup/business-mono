@@ -6,6 +6,48 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-15 — US CPI, US M2 and Philly Fed poll daily
+
+`20261215000000_daily_poll_us_monthly_macro.sql` is data only: it sets `poll_frequency = 'daily'`
+on the three FRED monthly series (`CPIAUCSL`, `M2SL`, `GACDFSA066MSFRBPHI`). No columns,
+constraints or types change, so `schema.sql` and the generated types are untouched.
+
+Why: `weekly` polls only on Mondays (`isDue` in `runIndicatorPoll.ts`), so a new monthly print
+could sit up to six days before it landed. FRED requests cost nothing, and the ABS monthly
+series already poll daily for the same reason. AU Broad Money stays weekly.
+
+---
+
+## 2026-12-14 — Subscribers lose the Directory's tables
+
+`20261214090000_remove_directory_client_reads.sql` drops `products_services_client_read`,
+`advisors_partners_client_disclosure_read` and `commercial_relationships_client_read`. Team
+policies, columns and `no_fees_mvp` are unchanged.
+
+Why: the Directory left Minute, and How we make money no longer lists arrangements, so nothing
+in `apps/client` reads these tables. A grant that outlives its reader is the shape
+`apps/client/lib/boundary.test.ts` guards against. Signals keeps `ecosystem_changes_client_read`
+and needs none of the three, because it reads `entity_name` from the change row.
+
+---
+
+## 2026-12-13 — The Register is corporate-only
+
+`20261213000000_register_corporate_only.sql` adds `current_client_type()`, a `SECURITY DEFINER`
+function mirroring `current_client_account_id()`: the active subscriber's
+`client_accounts.client_type`, or `NULL` for staff, a disabled seat and anon. The subscriber
+policies on the four Register tables (`research_companies`, `research_company_facts`,
+`treasury_events`, `company_listings`) gain `AND current_client_type() = 'corporate'` and are
+otherwise restated as they were.
+
+Why: Minute's SMSF edition has no Register. The nav hides it and the middleware refuses the
+route; this keeps the rows out even if a page forgets, the same way the Library policy filters on
+`client_type`. The function stays callable by anon, as `current_client_account_id()` does,
+because policies call it; it is on `ANON_CALLABLE` in `packages/db/src/migrations.test.ts`. Spec:
+[`features/client-app/client-edition-config-spec.md`](./features/client-app/client-edition-config-spec.md).
+
+---
+
 ## 2026-12-12 — Minute's latest-reading views
 
 `20261212040000_client_indicator_latest_views.sql` adds `v_client_onchain_latest` and

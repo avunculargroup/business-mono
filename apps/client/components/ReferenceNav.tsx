@@ -8,7 +8,9 @@ import {
   REFERENCE_SECTIONS,
   isReferencePath,
   referenceSectionFor,
+  shownIn,
 } from '@/lib/navigation';
+import { useClientEdition } from '@/lib/client-editions/context';
 import styles from './ReferenceNav.module.css';
 
 /**
@@ -19,10 +21,12 @@ import styles from './ReferenceNav.module.css';
  * current. Both are rendered and the breakpoint chooses, so the markup does
  * not depend on a width the server cannot know.
  *
- * Renders nothing outside Reference.
+ * Renders nothing outside Reference, and lists only the sections the
+ * subscriber's edition allows.
  */
 export function ReferenceNav() {
   const pathname = usePathname();
+  const edition = useClientEdition();
 
   if (!isReferencePath(pathname)) return null;
 
@@ -42,7 +46,7 @@ export function ReferenceNav() {
               All reference
             </Link>
           </li>
-          {REFERENCE_SECTIONS.map((one) => {
+          {REFERENCE_SECTIONS.filter((one) => shownIn(edition, one)).map((one) => {
             const current = section?.href === one.href;
             return (
               <li key={one.href}>

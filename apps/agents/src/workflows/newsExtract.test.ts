@@ -74,6 +74,35 @@ describe('newsExtractionSchema key_points', () => {
     expect(parsed.success).toBe(true);
   });
 
+  // A one-line market wrap ("US stock markets dropped due to risk-off
+  // sentiment") was rejected under min(2) and stored with no key points.
+  it('accepts a single key point', () => {
+    const one = { ...validExtraction(summary), key_points: [{ text: 'US stocks fell on risk-off sentiment.', kind: 'new' }] };
+    expect(newsExtractionSchema.safeParse(one).success).toBe(true);
+  });
+
+  it('accepts an empty key_points list (a page with no readable content)', () => {
+    expect(newsExtractionSchema.safeParse({ ...validExtraction(summary), key_points: [] }).success).toBe(true);
+  });
+
+  it('accepts more than seven points, which extraction then caps', () => {
+    const nine = Array.from({ length: 9 }, (_, i) => ({ text: `point ${i}`, kind: 'new' as const }));
+    expect(newsExtractionSchema.safeParse({ ...validExtraction(summary), key_points: nine }).success).toBe(true);
+  });
+
+  // A page that could not be fetched came back with key_points [] and
+  // topic_tags [], and min(2) on the tags rejected the whole extraction.
+  it('accepts empty topic_tags (a page with no readable content)', () => {
+    expect(
+      newsExtractionSchema.safeParse({ ...validExtraction(summary), key_points: [], topic_tags: [] }).success,
+    ).toBe(true);
+  });
+
+  it('accepts more than eight topic tags, which extraction then caps', () => {
+    const ten = Array.from({ length: 10 }, (_, i) => `tag-${i}`);
+    expect(newsExtractionSchema.safeParse({ ...validExtraction(summary), topic_tags: ten }).success).toBe(true);
+  });
+
   it('rejects a kind outside new/background/opinion', () => {
     const bad = { ...validExtraction(summary), key_points: [{ text: 'a', kind: 'rumour' }, { text: 'b', kind: 'new' }] };
     expect(newsExtractionSchema.safeParse(bad).success).toBe(false);
@@ -111,6 +140,30 @@ describe('extractNewsMetadata', () => {
     // otherwise the model reproduces the same invalid output.
     const retryPrompt = generateMock.mock.calls[1]?.[0][0].content as string;
     expect(retryPrompt).toContain(validationError);
+  });
+
+  it('trims nine points to seven, keeping the new ones first', async () => {
+    const points = [
+      ...Array.from({ length: 3 }, (_, i) => ({ text: `background ${i}`, kind: 'background' as const })),
+      ...Array.from({ length: 6 }, (_, i) => ({ text: `new ${i}`, kind: 'new' as const })),
+    ];
+    generateMock.mockResolvedValueOnce({ object: { ...validExtraction(REAL_503_CHAR_SUMMARY), key_points: points } });
+
+    const result = await extractNewsMetadata(input);
+
+    const texts = result.data!.key_points.map((p) => p.text);
+    expect(texts).toHaveLength(7);
+    // Article order is kept; the two dropped are the last background points.
+    expect(texts).toEqual(['background 0', ...Array.from({ length: 6 }, (_, i) => `new ${i}`)]);
+  });
+
+  it('trims ten topic tags to eight, in order', async () => {
+    const tags = Array.from({ length: 10 }, (_, i) => `tag-${i}`);
+    generateMock.mockResolvedValueOnce({ object: { ...validExtraction(REAL_503_CHAR_SUMMARY), topic_tags: tags } });
+
+    const result = await extractNewsMetadata(input);
+
+    expect(result.data!.topic_tags).toEqual(tags.slice(0, 8));
   });
 
   it('reports the last error after both attempts fail', async () => {
@@ -183,6 +236,18 @@ describe('extractNewsMetadata — asOf and freshness', () => {
     const { data, flags } = await extractNewsMetadata(input);
     expect(generateMock).toHaveBeenCalledTimes(2);
     expect(data).not.toBeNull();
+    expect(flags).toEqual(['no_new_key_points']);
+  });
+
+  // 16 Dec 2026: a page with no readable body came back with no key points
+  // and the whole extraction was rejected.
+  it('keeps an extraction with no key points and flags a fresh item without a gap retry', async () => {
+    generateMock.mockResolvedValue(withPoints([]));
+    const { data, reason, flags } = await extractNewsMetadata(input);
+    expect(generateMock).toHaveBeenCalledTimes(1);
+    expect(reason).toBeNull();
+    expect(data!.key_points).toEqual([]);
+    expect(data!.category).toBe('international');
     expect(flags).toEqual(['no_new_key_points']);
   });
 
@@ -293,6 +358,26 @@ describe('extractNewsMetadata — rba-minutes-roundup regression', () => {
     });
     const { flags } = await extractNewsMetadata({ title: 'T', source: 'S', content: fixture, publishedAt: PUBLISHED, multiStory: true });
     expect(flags).toEqual(['lead_has_no_new_key_point']);
+  });
+
+  it('keeps a section that came back with more than four points, trimmed to four with new points kept', async () => {
+    generateMock.mockImplementation(async (messages: Array<{ content: string }>) => {
+      const prompt = messages[0]!.content;
+      if (prompt.includes('Newsletter:\n')) return { object: META };
+      if (prompt.includes('Section: Rate split deepens')) {
+        return { object: { key_points: [
+          { text: 'b1', kind: 'background' },
+          { text: 'b2', kind: 'background' },
+          { text: 'o1', kind: 'opinion' },
+          { text: 'b3', kind: 'background' },
+          { text: 'n1', kind: 'new' },
+        ] } };
+      }
+      return { object: { key_points: [{ text: 'Later story.', kind: 'new' }] } };
+    });
+    const { data } = await extractNewsMetadata({ title: 'T', source: 'S', content: fixture, publishedAt: PUBLISHED, multiStory: true });
+    const lead = data!.key_points.filter((p) => p.text !== 'Later story.');
+    expect(lead.map((p) => p.text)).toEqual(['b1', 'b2', 'o1', 'n1']);
   });
 
   it('runs the whole-item path for a multi-story source whose email does not split', async () => {

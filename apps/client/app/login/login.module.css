@@ -15,6 +15,13 @@
   margin-bottom: var(--space-12);
 }
 
+.mark {
+  display: block;
+  width: 40px;
+  height: 40px;
+  margin-bottom: var(--space-5);
+}
+
 .title {
   font-size: var(--text-lg);
   margin-bottom: var(--space-2);

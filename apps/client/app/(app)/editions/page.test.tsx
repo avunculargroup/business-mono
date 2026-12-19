@@ -9,6 +9,7 @@ vi.mock('@/lib/repositories', async () => {
   return { ...actual, requireClientRepositories: vi.fn(async () => repositories) };
 });
 
+import { CLIENT_EDITIONS } from '@/lib/client-editions';
 import EditionsPage from './page';
 
 const at = (page?: string) => ({ searchParams: Promise.resolve(page ? { page } : {}) });
@@ -97,12 +98,18 @@ describe('EditionsPage', () => {
     withArchive([]);
     render(await EditionsPage(at()));
 
-    expect(screen.getByText('No brief has published yet')).toBeInTheDocument();
+    expect(screen.getByText(CLIENT_EDITIONS.corporate.copy.emptyStates.editionsNone.headline)).toBeInTheDocument();
   });
 
   it('reads the fixture archive end to end', async () => {
     render(await EditionsPage(at()));
 
     expect(screen.getAllByRole('listitem').length).toBeGreaterThan(1);
+  });
+
+  it('takes its lede from the edition config', async () => {
+    render(await EditionsPage(at()));
+
+    expect(screen.getByText(CLIENT_EDITIONS.corporate.copy.ledes.editions)).toBeInTheDocument();
   });
 });

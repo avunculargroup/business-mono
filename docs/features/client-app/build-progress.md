@@ -1155,7 +1155,6 @@ so the hand-added view types matched. The check against HQ still needs a subscri
 - **Components.** The masthead, numbered section, finding card and their styles moved to
   `components/edition/`, so a past edition and today's Brief render a finding the same way.
 
-
 ### 2026-12-12 — cite a finding into a pack
 
 [The cite-finding spec](./cite-finding-spec.md), Phase 2 item 4 of the edition spec. A sourced
@@ -1186,7 +1185,118 @@ template section that declares the new key `accepts_findings: true`.
 After merge: cut board paper 1.1 in `/compliance` with `accepts_findings: true` on
 `market-context`, put it through Lex review and publish it.
 
+### 2026-12-13 — the client edition config
+
+[The client edition config spec](./client-edition-config-spec.md), all seven steps.
+
+- **Config.** `lib/client-editions/` holds `corporate` and `smsf` over a shared base: routes,
+  Signals weights and every lede, margin line and Reference caption and description, moved word
+  for word. `toClientEdition()` never defaults. Two additions to the spec's shape:
+  `pastEditionMargin` for `/editions/[date]`, and `referenceCaptions` for the hub's group
+  captions, which the spec moves into the config without naming a field. The Account lede
+  carries a `{name}` token as well as the Prepare template's `{count}`.
+- **Resolve.** `requireClientEdition()` redirects a session with no edition to `/no-access`.
+  The `?? 'corporate'` fallbacks in Library, Signals and Prepare are gone.
+- **Navigation.** `PRIMARY` and `REFERENCE_SECTIONS` entries carry a `route`; the Reference hub
+  entry's is `null`, because the hub has no RouteKey and every edition reaches it. The hub skips
+  the meta read for a section it hides.
+- **Directory.** Removed, with the Ecosystem group and `DirectoryCard`. How we make money moved
+  to `/account/how-we-make-money` with its copy unchanged, including its lede's mention of "the
+  directory", which is the rewrite's to fix. Its back link now reads "← Account".
+- **Gate.** The middleware reads `client_type` through the `client_users` query it already
+  makes. An active subscriber with no edition goes to `/no-access` (and may reach `/logout`);
+  an out-of-edition route goes to `/not-in-edition`. The rule runs after the disclosure gate.
+- **RLS.** `20261213000000_register_corporate_only.sql` adds `current_client_type()` and narrows
+  the four Register policies. Checked against a stub Postgres with Supabase's default function
+  grants: corporate reads one row from each table; SMSF, a disabled seat and anon read none. The
+  policy list came from the migrations, not from `pg_policies` on the live database.
+- **Steps 4 and 5 are one commit,** because the hub's copy and the Directory's removal rewrite
+  the same lines.
+
+### 2026-12-14 — the copy rewrite
+
+The launch plan's "Page copy" task. The old copy described how Minute was built (narrators,
+materiality floors, series) and defended it; the new copy says what the reader gets.
+
+- **Into the config.** `copy` gains `emptyStates` (ten, each a headline and detail; the two
+  quiet-day details are fallbacks behind the Brief's own narration) and `notes` (eight short
+  in-page lines: the Prepare storage notice, the Register entry's section note, the Account
+  notes and three one-line absences). `LocalPacks` reads its line through `useClientEdition()`,
+  and the Register entry page now resolves the edition.
+- **Per edition.** The Signals, Prepare and Prepare template ledes and the storage notice now
+  differ by edition, alongside the Library lede: Signals names which changes each edition sees
+  first (from `signalWeights`), and Prepare names each edition's documents and who asks the
+  questions. The Prepare ledes name today's templates, so a new template means a lede edit.
+- **Left in place.** Sign-in, invite and no-access copy, which runs before an edition is known,
+  was rewritten where it sits. The information-only notice, the Service Statement gate, How we
+  make money and the PackEditor's controls were not touched: the first two carry the
+  not-advice position and wait on the adviser, the third is its own task.
+
 ---
+
+### 2026-12-14 — plain desktop nav links
+
+Chris found the desktop top bar's links gimmicky: every link was a padded, rounded hit area with
+a hover fill, and the current one sat on a grey pill with the gold line inset along its bottom,
+so the bar read as a row of buttons. They are now plain text links, spaced like the Reference
+sub-nav, and the current link has a 3px `--color-accent-base` underline with ink text at weight
+600 and no background. Hover changes the text colour only. A transparent 3px border holds the
+underline's space on every link, so moving between places does not shift the bar. Desktop only:
+the phone tab bar is unchanged, and so is `aria-current="page"`. This supersedes the
+`--color-surface-subtle` background in the
+[edition spec's top bar](./edition-navigation-spec.md#desktop--901px) and the 2px underline in the
+entry above; the spec is left as written.
+
+### 2026-12-14 — favicon, home-screen icon and the mark on sign-in
+
+Minute had no favicon, and `/favicon.ico` returned 404. Chris asked for the BTS mark there and
+on the sign-in page.
+
+- **Next's file conventions, no `metadata.icons`.** `app/icon.svg` is a byte copy of the skill
+  asset and joins `public/bts-logo.svg` under `lib/brandMark.test.ts`. `app/favicon.ico`
+  (16, 32 and 48px frames) and `app/apple-icon.png` (180px, the mark flattened on `--color-bg`,
+  because iOS fills transparency with black) are rendered from the same SVG. The middleware
+  matcher already skips `favicon.ico` and every `.svg` and `.png` path, so the icons are served
+  before the auth gate without a change to it.
+- **Sign-in** sets the mark at 40px above the stacked lockup, 20px apart and left-aligned with
+  the card, decorative like the app-bar mark. The page copy from the rewrite is unchanged.
+  `references/naming.md` records both, and takes the favicon and app tile off variant 4: a word
+  does not survive 16px.
+
+### 2026-12-14 — freshness allows for publication lag
+
+Chris saw metrics marked late that were on schedule. The warning tone fired once a figure was
+one cadence old, but a figure is dated by the period it describes: next-day on-chain and FRED
+figures are two days old most mornings, and a monthly print is dated by period start and
+published weeks later (US M2 for October lands at the end of November), so every monthly series
+read as late for most of its life.
+
+- **`lib/freshness.ts`** holds the rule, `isPastDue(age, cadence)`, shared by `Freshness` and the
+  pack appendix in `lib/prepare/compose.ts`. Allowance: 3 days on a daily cadence, 7 on weekly,
+  and a full period plus 40 days on anything longer (monthly 102, quarterly 224). The text still
+  names the declared cadence, so a feed that has really stopped reads exactly as before.
+- **Not covered:** FRED's broad dollar index is daily-valued but published weekly, so it can still
+  turn late for a few days before each Monday release. The client views carry no release date to
+  judge it by.
+
+### 2026-12-14 — the Directory's data, and How we make money rewritten
+
+The launch plan's "Remove the Directory" and "How we make money" tasks. The pages went on
+12-13; this takes out what was left underneath them.
+
+- **Data layer.** `ClientDirectoryRepository`, `DirectoryEntry` and `CommercialDisclosure` are
+  gone from `@platform/data`, both adapters and the contract suite, so there are nine client
+  read domains. Assertion 6 (a financial product's card carries no call to action) was a
+  property of `DirectoryCard` and is retired; the other numbers are kept.
+- **RLS.** `20261214090000_remove_directory_client_reads.sql` drops the subscriber policies on
+  `products_services`, `advisors_partners` and `commercial_relationships`. The team policies
+  stay: those are the internal vendor registers that Signals and wallet watch run on. Signals
+  is unaffected, because `ecosystem_changes` carries `entity_name` on the row. `no_fees_mvp`
+  stays. `boundary.test.ts` now fails if any of the three grants comes back.
+- **How we make money.** Copy only, from the edition config (`ledes.howWeMakeMoney` and
+  `copy.howWeMakeMoney`, shared by both editions): subscriptions, BTS's workshops, facilitation
+  and coaching, and no referral fees or paid placement. The arrangements table, which read
+  `commercial_relationships` (no rows live), is gone with the grant.
 
 ## Open, and deliberately so
 

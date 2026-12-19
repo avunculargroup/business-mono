@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { parseFlowHistory, parseCurrentMetrics, sosovalueAdapter } from './sosovalue.js';
+import { parseSummaryHistory, sosovalueAdapter } from './sosovalue.js';
 import type { OnchainIndicatorConfig } from '../types.js';
 
 const flowConfig: OnchainIndicatorConfig = {
@@ -16,54 +17,65 @@ const assetsConfig: OnchainIndicatorConfig = {
   unit: 'usd_billion',
 };
 
-describe('parseFlowHistory', () => {
-  it('scales raw USD to the indicator unit (millions), oldest→newest', () => {
-    const payload = {
-      code: 0,
-      data: [
-        { date: '2026-08-07', totalNetInflow: 98850000 },
-        { date: '2026-08-06', totalNetInflow: '211430000' },
-      ],
-    };
-    const res = parseFlowHistory(payload, flowConfig);
+const fixture = JSON.parse(
+  readFileSync(new URL('./__fixtures__/sosovalue-summary-history.json', import.meta.url), 'utf8'),
+) as unknown;
+
+describe('parseSummaryHistory', () => {
+  it('reads both metrics off each trading day, scaled to their units, oldest→newest', () => {
+    const res = parseSummaryHistory(fixture, [flowConfig, assetsConfig]);
     expect(res.ok).toBe(true);
     if (!res.ok) return;
+    expect(res.observations.map((o) => [o.observedAt, o.key, o.value])).toEqual([
+      ['2026-12-11', 'etf_net_assets', 123.41],
+      ['2026-12-11', 'etf_net_flow', 98.85],
+      ['2026-12-12', 'etf_net_assets', 121.88],
+      ['2026-12-12', 'etf_net_flow', -196.54],
+    ]);
+  });
+
+  it('only emits the indicators it was asked for', () => {
+    const res = parseSummaryHistory(fixture, [flowConfig]);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.observations.every((o) => o.key === 'etf_net_flow')).toBe(true);
     expect(res.observations).toHaveLength(2);
-    expect(res.observations[0]).toMatchObject({ observedAt: '2026-08-06', key: 'etf_net_flow', value: 211.43 });
-    expect(res.observations[1]).toMatchObject({ observedAt: '2026-08-07', value: 98.85 });
   });
 
-  it('keeps an outflow session negative', () => {
-    const res = parseFlowHistory({ data: [{ date: '2026-08-05', totalNetInflow: -196540000 }] }, flowConfig);
+  it('treats a day with no figure as absent, NOT a zero', () => {
+    const res = parseSummaryHistory(
+      { code: 0, data: [{ date: '2026-12-12', total_net_inflow: '', total_net_assets: 121880000000 }] },
+      [flowConfig, assetsConfig],
+    );
     expect(res.ok).toBe(true);
     if (!res.ok) return;
-    expect(res.observations[0].value).toBeCloseTo(-196.54, 6);
-  });
-
-  it('treats a session with no flow figure as absent, NOT a zero', () => {
-    const res = parseFlowHistory({ data: [{ date: '2026-08-07', totalNetInflow: '' }, { date: '2026-08-06' }] }, flowConfig);
-    expect(res.ok).toBe(true);
-    if (!res.ok) return;
-    expect(res.observations).toHaveLength(0);
+    expect(res.observations.map((o) => o.key)).toEqual(['etf_net_assets']);
   });
 
   it('accepts a bare array (no envelope)', () => {
-    const res = parseFlowHistory([{ date: '2026-08-07', totalNetInflow: 98850000 }], flowConfig);
+    const res = parseSummaryHistory([{ date: '2026-12-11', total_net_inflow: 98850000 }], [flowConfig]);
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.observations).toHaveLength(1);
   });
 
   it('surfaces a non-zero envelope code as an error, never as data', () => {
-    const res = parseFlowHistory({ code: 40001, msg: 'invalid api key', data: null }, flowConfig);
+    const res = parseSummaryHistory({ code: 400101, message: 'Invalid API Key', data: null }, [flowConfig]);
     expect(res.ok).toBe(false);
     if (res.ok) return;
     expect(res.error.kind).toBe('transport');
-    expect(res.error.message).toContain('invalid api key');
+    expect(res.error.message).toContain('Invalid API Key');
+  });
+
+  it('surfaces an error envelope with no data field as an error', () => {
+    const res = parseSummaryHistory({ code: 400301, message: 'Insufficient permissions', details: {} }, [flowConfig]);
+    expect(res.ok).toBe(false);
+    if (res.ok) return;
+    expect(res.error.message).toContain('Insufficient permissions');
   });
 
   it('parse error (with the body attached) when data is not an array', () => {
-    const res = parseFlowHistory({ code: 0, data: { oops: true } }, flowConfig);
+    const res = parseSummaryHistory({ code: 0, data: { oops: true } }, [flowConfig]);
     expect(res.ok).toBe(false);
     if (res.ok) return;
     expect(res.error.kind).toBe('parse');
@@ -71,42 +83,18 @@ describe('parseFlowHistory', () => {
   });
 
   it('parse error when a row carries no usable date', () => {
-    const res = parseFlowHistory({ data: [{ totalNetInflow: 98850000 }] }, flowConfig);
+    const res = parseSummaryHistory({ data: [{ total_net_inflow: 98850000 }] }, [flowConfig]);
     expect(res.ok).toBe(false);
     if (res.ok) return;
     expect(res.error.message).toContain('date');
   });
-});
 
-describe('parseCurrentMetrics', () => {
-  it('scales raw USD to billions and dates the level by the payload as-at date', () => {
-    const payload = { code: 0, data: { totalNetAssets: '150420000000', lastUpdateDate: '2026-08-07' } };
-    const res = parseCurrentMetrics(payload, assetsConfig);
-    expect(res.ok).toBe(true);
-    if (!res.ok) return;
-    expect(res.observations).toEqual([
-      {
-        observedAt: '2026-08-07',
-        key: 'etf_net_assets',
-        value: 150.42,
-        raw: { totalNetAssets: '150420000000', lastUpdateDate: '2026-08-07' },
-      },
-    ]);
-  });
-
-  it('falls back to today when the payload carries no date', () => {
-    const res = parseCurrentMetrics({ data: { totalNetAssets: 150420000000 } }, assetsConfig);
-    expect(res.ok).toBe(true);
-    if (!res.ok) return;
-    expect(res.observations[0].observedAt).toBe(new Date().toISOString().slice(0, 10));
-  });
-
-  it('parse error when totalNetAssets is absent', () => {
-    const res = parseCurrentMetrics({ data: { somethingElse: 1 } }, assetsConfig);
+  it('parse error when rows carry none of the fields it reads', () => {
+    const res = parseSummaryHistory({ data: [{ date: '2026-12-11', netFlow: 1 }] }, [flowConfig, assetsConfig]);
     expect(res.ok).toBe(false);
     if (res.ok) return;
     expect(res.error.kind).toBe('parse');
-    expect(res.error.message).toContain('totalNetAssets');
+    expect(res.error.message).toContain('total_net_inflow');
   });
 });
 
@@ -119,63 +107,41 @@ describe('sosovalueAdapter.fetchLatest', () => {
     delete process.env['SOSOVALUE_API_KEY'];
   });
 
-  function stubEndpoints(bodies: Record<string, { status?: number; body: unknown }>) {
+  function stubFetch(status: number, body: unknown) {
     const fetchMock = vi.fn(async (input: URL | string, init?: RequestInit) => {
-      const url = String(input);
-      const endpoint = url.slice(url.lastIndexOf('/') + 1);
+      const url = new URL(String(input));
+      expect(url.origin + url.pathname).toBe('https://openapi.sosovalue.com/openapi/v1/etfs/summary-history');
+      expect(url.searchParams.get('symbol')).toBe('BTC');
+      expect(url.searchParams.get('country_code')).toBe('US');
+      expect(init?.method).toBe('GET');
       expect((init?.headers as Record<string, string>)['x-soso-api-key']).toBe('test-key');
-      expect(JSON.parse(String(init?.body))).toEqual({ type: 'us-btc-spot' });
-      const match = bodies[endpoint];
-      if (!match) throw new Error(`unexpected endpoint ${endpoint}`);
-      return new Response(JSON.stringify(match.body), { status: match.status ?? 200 });
+      return new Response(typeof body === 'string' ? body : JSON.stringify(body), { status });
     });
     vi.stubGlobal('fetch', fetchMock);
     return fetchMock;
   }
 
-  it('polls both endpoints and returns both series', async () => {
-    stubEndpoints({
-      historicalInflowChart: { body: { code: 0, data: [{ date: '2026-08-07', totalNetInflow: 98850000 }] } },
-      currentEtfDataMetrics: { body: { code: 0, data: { totalNetAssets: 150420000000, lastUpdateDate: '2026-08-07' } } },
-    });
-
+  it('makes one call and returns both series', async () => {
+    const fetchMock = stubFetch(200, fixture);
     const res = await sosovalueAdapter.fetchLatest([flowConfig, assetsConfig]);
-    expect(res.ok).toBe(true);
-    if (!res.ok) return;
-    expect(res.observations.map((o) => [o.key, o.value])).toEqual([
-      ['etf_net_flow', 98.85],
-      ['etf_net_assets', 150.42],
-    ]);
-  });
-
-  it('only calls the endpoint whose indicator was requested', async () => {
-    const fetchMock = stubEndpoints({
-      historicalInflowChart: { body: { code: 0, data: [{ date: '2026-08-07', totalNetInflow: 98850000 }] } },
-    });
-
-    const res = await sosovalueAdapter.fetchLatest([flowConfig]);
-    expect(res.ok).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps the healthy series when one endpoint fails', async () => {
-    stubEndpoints({
-      historicalInflowChart: { body: { code: 0, data: [{ date: '2026-08-07', totalNetInflow: 98850000 }] } },
-      currentEtfDataMetrics: { status: 500, body: 'boom' },
-    });
-
-    const res = await sosovalueAdapter.fetchLatest([flowConfig, assetsConfig]);
     expect(res.ok).toBe(true);
     if (!res.ok) return;
-    expect(res.observations.map((o) => o.key)).toEqual(['etf_net_flow']);
+    expect(new Set(res.observations.map((o) => o.key))).toEqual(new Set(['etf_net_flow', 'etf_net_assets']));
   });
 
-  it('fails when every endpoint fails', async () => {
-    stubEndpoints({
-      historicalInflowChart: { status: 429, body: 'slow down' },
-      currentEtfDataMetrics: { status: 429, body: 'slow down' },
-    });
+  it('puts the API error body in the message on an HTTP error', async () => {
+    stubFetch(403, { code: 400301, message: 'Insufficient permissions' });
+    const res = await sosovalueAdapter.fetchLatest([flowConfig]);
+    expect(res.ok).toBe(false);
+    if (res.ok) return;
+    expect(res.error.kind).toBe('transport');
+    expect(res.error.message).toContain('HTTP 403');
+    expect(res.error.message).toContain('Insufficient permissions');
+  });
 
+  it('maps HTTP 429 to rate_limit', async () => {
+    stubFetch(429, 'slow down');
     const res = await sosovalueAdapter.fetchLatest([flowConfig, assetsConfig]);
     expect(res.ok).toBe(false);
     if (res.ok) return;

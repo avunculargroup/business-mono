@@ -9,6 +9,7 @@ vi.mock('@/lib/repositories', async () => {
   return { ...actual, requireClientRepositories: vi.fn(async () => repositories) };
 });
 
+import { CLIENT_EDITIONS } from '@/lib/client-editions';
 import LibraryPage from './page';
 
 const entry = {
@@ -66,7 +67,16 @@ describe('LibraryPage', () => {
     });
     render(await LibraryPage());
 
-    expect(screen.getByText('No entries have been published')).toBeInTheDocument();
+    expect(screen.getByText(CLIENT_EDITIONS.corporate.copy.emptyStates.libraryNone.headline)).toBeInTheDocument();
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
+
+  it.each(['corporate', 'smsf'] as const)('shows the %s Library lede', async (edition) => {
+    repositories = withEmptyReads(fakeClientRepositories(edition), {
+      library: { sections: async () => sections },
+    });
+    render(await LibraryPage());
+
+    expect(screen.getByText(CLIENT_EDITIONS[edition].copy.ledes.library)).toBeInTheDocument();
   });
 });

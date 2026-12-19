@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
-import type { ClientType, Signal } from '@platform/data';
+import type { Signal } from '@platform/data';
 import { EmptyDay } from '@/components/EmptyDay';
 import { Freshness } from '@/components/Freshness';
+import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
 import page from '@/components/Page.module.css';
 import styles from './signals.module.css';
@@ -9,20 +10,10 @@ import styles from './signals.module.css';
 export const metadata: Metadata = { title: 'Signals' };
 
 /**
- * Categories that matter most to each persona, most-relevant first.
- *
- * `client_type` weights ordering and hides nothing from either. A trustee cares
- * first about whether a provider is still registered and who is holding the
- * keys; a CFO cares first about what the accountants and the treasury tooling
- * are doing. Both see the whole feed.
+ * Position of a signal's change type in the edition's weights, most relevant
+ * first. The weights order the feed and hide nothing from either edition.
  */
-const WEIGHTS: Record<ClientType, readonly string[]> = {
-  smsf: ['registration_status', 'licensing', 'custody', 'attestation', 'security'],
-  corporate: ['accounting', 'treasury', 'licensing', 'registration_status', 'custody'],
-};
-
-function weight(signal: Signal, clientType: ClientType): number {
-  const order = WEIGHTS[clientType];
+function weight(signal: Signal, order: ReadonlyArray<string>): number {
   const index = order.findIndex((prefix) => signal.changeType.startsWith(prefix));
   return index === -1 ? order.length : index;
 }
@@ -31,35 +22,26 @@ export default async function SignalsPage() {
   const repositories = await requireClientRepositories();
   const ctx = readContext();
 
-  const [session, signals] = await Promise.all([
-    repositories.session.current(ctx),
+  const [edition, signals] = await Promise.all([
+    requireClientEdition(),
     repositories.signals.list(ctx, { limit: 100 }),
   ]);
 
-  const clientType: ClientType = session?.clientType ?? 'corporate';
-
   // Sorted by relevance to the persona, then by recency. Stable within a
   // weight band, so the underlying date ordering from the adapter survives.
-  const ordered = [...signals].sort((a, b) => weight(a, clientType) - weight(b, clientType));
+  const ordered = [...signals].sort((a, b) => weight(a, edition.signalWeights) - weight(b, edition.signalWeights));
 
   return (
     <>
       <header className={page.header}>
         <h1 className={page.title}>Signals</h1>
-        <p className={page.lede}>
-          What has changed at the vendors, registers and standards that matter. Every entry is
-          a stated change with a date and a source. A release is an event, not news — nothing
-          here is characterised as good or bad.
-        </p>
+        <p className={page.lede}>{edition.copy.ledes.signals}</p>
       </header>
 
       {ordered.length === 0 ? (
         <EmptyDay
-          headline="Nothing has changed"
-          detail={
-            'No monitored provider, register or standard has moved in a way worth reporting. '
-            + 'A quiet week in this feed is a good week, and it is the usual one.'
-          }
+          headline={edition.copy.emptyStates.signalsNone.headline}
+          detail={edition.copy.emptyStates.signalsNone.detail}
         />
       ) : (
         <ul className={styles.list}>

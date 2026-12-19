@@ -71,6 +71,9 @@ importers:
       opentype.js:
         specifier: 1.3.4
         version: 1.3.4
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
       pino:
         specifier: ^10.3.1
         version: 10.3.1
@@ -105,6 +108,9 @@ importers:
       '@types/opentype.js':
         specifier: 1.3.8
         version: 1.3.8
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
       '@types/turndown':
         specifier: ^5.0.5
         version: 5.0.6
@@ -2535,6 +2541,9 @@ packages:
 
   '@types/opentype.js@1.3.8':
     resolution: {integrity: sha512-H6qeTp03jrknklSn4bpT1/9+1xCAEIU2CnjcWPkicJy8A1SKuthanbvoHYMiv79/2W3Xn1XE4gfSJFzt2U3JSw==}
+
+  '@types/pg@8.23.1':
+    resolution: {integrity: sha512-fKVHpikPdg4GKks3JuLEhvwSyvwzF23hnabPy6DD8ljVbC7+6J5dQzdv4arV6jqq57djnMgs1HKBxX4P8aBI3A==}
 
   '@types/phoenix@1.6.7':
     resolution: {integrity: sha512-oN9ive//QSBkf19rfDv45M7eZPi0eEXylht2OLEXicu5b4KoQ1OzXIw+xDSGWxSxe1JmepRR/ZH283vsu518/Q==}
@@ -7668,6 +7677,12 @@ snapshots:
       undici-types: 6.21.0
 
   '@types/opentype.js@1.3.8': {}
+
+  '@types/pg@8.23.1':
+    dependencies:
+      '@types/node': 22.19.15
+      pg-protocol: 1.16.1
+      pg-types: 2.2.0
 
   '@types/phoenix@1.6.7': {}
 

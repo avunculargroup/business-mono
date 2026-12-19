@@ -3,7 +3,6 @@ import type {
   ClientAccountRepository,
   ClientBriefRepository,
   ClientComplianceRepository,
-  ClientDirectoryRepository,
   ClientIndicatorRepository,
   ClientLibraryRepository,
   ClientPrepareRepository,
@@ -14,11 +13,9 @@ import type {
   ClientSignalRepository,
   ClientSubscription,
   ClientType,
-  CommercialDisclosure,
   ComplianceClass,
   CompanyProfile,
   ComplianceDocument,
-  DirectoryEntry,
   IndicatorChange,
   IndicatorReading,
   IndicatorSeries,
@@ -854,129 +851,6 @@ export function createClientRegisterRepository(
       ]);
 
       return data ? toRegisterEntry(data as RegisterRow, implementationKeys) : null;
-    },
-  };
-}
-
-// ============================================================
-// Directory
-// ============================================================
-
-/**
- * The published inclusion criteria.
- *
- * On the page, not in a help doc — the spec is explicit about that, and the
- * reason is that criteria nobody can see are indistinguishable from no criteria.
- * Held here rather than in a table because they are not data: changing who gets
- * listed changes what the directory is, and a code review is where a change
- * like that should surface.
- *
- * Still an open question in the spec bundle: objective and published is the
- * requirement, and what they actually say is undecided.
- */
-const INCLUSION_CRITERIA: readonly string[] = Object.freeze([
-  'Operating in Australia and serving Australian clients.',
-  'Registered with AUSTRAC where the service requires it.',
-  'Holding a current AFSL, or having lodged an application, where the service requires one.',
-  'A verifiable Australian support channel.',
-  'Listing is free. No entity pays to be included, and none can pay for placement.',
-]);
-
-export function createClientDirectoryRepository(
-  adapter: ClientAdapterContext,
-): ClientDirectoryRepository {
-  async function disclosureByEntity(): Promise<Map<string, string>> {
-    const { data } = await adapter.client
-      .from('commercial_relationships')
-      .select('entity_id, disclosure_text')
-      .eq('is_active', true);
-
-    return new Map((data ?? []).map((row) => [row.entity_id, row.disclosure_text]));
-  }
-
-  return {
-    async list(_ctx: ReadContext): Promise<DirectoryEntry[]> {
-      await requireDisclosure(adapter);
-
-      const [{ data }, disclosures] = await Promise.all([
-        adapter.client
-          .from('products_services')
-          .select('id, name, category, australian_owned, is_financial_product')
-          // An unassessed row is invisible. Also the RLS predicate; both on
-          // purpose, for the same reason as the signals filter.
-          .not('is_financial_product', 'is', null)
-          .order('category')
-          .order('name'),
-        disclosureByEntity(),
-      ]);
-
-      return (data ?? []).map((row) => ({
-        id: row.id,
-        name: row.name ?? 'Unnamed',
-        category: row.category ?? 'Uncategorised',
-        australianOwned: row.australian_owned ?? false,
-        isFinancialProduct: row.is_financial_product ?? true,
-        // The regulatory_register watch is an ecosystem_watches watch_type, and
-        // no view joins its current state to a product yet. Null renders as
-        // "status not currently tracked", which is an honest statement and a
-        // better one than a stale status — see the spec: under the transition
-        // arrangements a stale status is worse than none.
-        regulatoryStatus: null,
-        // null means BTS has no relationship. The card renders that
-        // affirmatively rather than leaving a blank.
-        disclosure: disclosures.get(row.id) ?? null,
-      }));
-    },
-
-    async inclusionCriteria(_ctx: ReadContext): Promise<string[]> {
-      await requireDisclosure(adapter);
-      return [...INCLUSION_CRITERIA];
-    },
-
-    async disclosures(_ctx: ReadContext): Promise<CommercialDisclosure[]> {
-      await requireDisclosure(adapter);
-
-      const { data } = await adapter.client
-        .from('commercial_relationships')
-        .select(
-          'entity_id, entity_type, relationship_type, direction, fee_basis, disclosure_text, started_at',
-        )
-        .eq('is_active', true)
-        .order('started_at', { ascending: false, nullsFirst: false });
-
-      const productIds = (data ?? [])
-        .filter((r) => r.entity_type === 'product_service')
-        .map((r) => r.entity_id);
-      const advisorIds = (data ?? [])
-        .filter((r) => r.entity_type === 'advisor_partner')
-        .map((r) => r.entity_id);
-
-      const [products, advisors] = await Promise.all([
-        productIds.length
-          ? adapter.client.from('products_services').select('id, name').in('id', productIds)
-          : Promise.resolve({ data: [] as Array<{ id: string; name: string | null }> }),
-        advisorIds.length
-          ? adapter.client.from('advisors_partners').select('id, name').in('id', advisorIds)
-          : Promise.resolve({ data: [] as Array<{ id: string; name: string | null }> }),
-      ]);
-
-      const names = new Map<string, string>();
-      for (const row of products.data ?? []) names.set(row.id, row.name ?? 'Unnamed');
-      for (const row of advisors.data ?? []) names.set(row.id, row.name ?? 'Unnamed');
-
-      return (data ?? []).map((row) => ({
-        entityName: names.get(row.entity_id) ?? 'Unnamed entity',
-        relationshipType: row.relationship_type,
-        direction: row.direction,
-        // `no_fees_mvp` makes this the only value the column can hold. The cast
-        // is the type system agreeing with the constraint rather than trusting
-        // the row.
-        feeBasis: 'none',
-        // Verbatim. Not generated, not templated — the whole point of the
-        // column is that a person wrote the sentence being published.
-        disclosureText: row.disclosure_text,
-        startedAt: row.started_at,
-      }));
     },
   };
 }

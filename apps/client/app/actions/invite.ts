@@ -26,7 +26,7 @@ export async function acceptInvite(
   if (!invite) {
     return {
       message:
-        'This invitation is no longer valid. It may have expired, been withdrawn, or already '
+        'This invitation is no longer valid. It may have expired, been withdrawn or already '
         + 'been used. Contact Bitcoin Treasury Solutions for a new one.',
     };
   }

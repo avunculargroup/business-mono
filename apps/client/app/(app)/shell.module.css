@@ -36,6 +36,28 @@
   padding: var(--space-8) var(--space-6) var(--space-16);
 }
 
+/* The information notice and the links beside it. The notice keeps its own
+   band; the links sit on the same surface, directly under its text. */
+.footer {
+  background: var(--color-surface-subtle);
+}
+
+.footerLinks {
+  max-width: 72ch;
+  margin: 0 auto;
+  padding: 0 var(--space-6) var(--space-4);
+  font-size: var(--text-xs);
+  line-height: var(--leading-relaxed);
+  color: var(--color-text-secondary);
+}
+
+.footerLinks a {
+  display: inline-block;
+  min-height: 44px;
+  line-height: 44px;
+  color: var(--color-text-secondary);
+}
+
 /* Phone: the top bar sticks so the Brief's section chips can sit under it,
    and the shell clears the fixed tab bar (64px plus the safe area). */
 @media (max-width: 900px) {

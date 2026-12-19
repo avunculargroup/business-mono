@@ -14,6 +14,7 @@ const notFound = vi.fn(() => {
 });
 vi.mock('next/navigation', () => ({ notFound: () => notFound() }));
 
+import { CLIENT_EDITIONS } from '@/lib/client-editions';
 import EditionPage from './page';
 
 const params = (date: string) => ({ params: Promise.resolve({ date }) });
@@ -48,7 +49,7 @@ describe('EditionPage', () => {
     const { populated } = await fixtureDates();
     render(await EditionPage(params(populated)));
 
-    expect(screen.getByText(/not reconstructed for past editions/)).toBeInTheDocument();
+    expect(screen.getByText(CLIENT_EDITIONS.corporate.copy.pastEditionMargin.report)).toBeInTheDocument();
     expect(document.getElementById('changes')).toBeNull();
     expect(document.getElementById('indicators')).toBeNull();
   });
@@ -57,8 +58,8 @@ describe('EditionPage', () => {
     const { quiet } = await fixtureDates();
     render(await EditionPage(params(quiet)));
 
-    expect(screen.getByText('Nothing cleared the materiality floor')).toBeInTheDocument();
-    expect(screen.getByText(/not reconstructed for past editions/)).toBeInTheDocument();
+    expect(screen.getByText(CLIENT_EDITIONS.corporate.copy.emptyStates.pastQuiet.headline)).toBeInTheDocument();
+    expect(screen.getByText(CLIENT_EDITIONS.corporate.copy.pastEditionMargin.report)).toBeInTheDocument();
   });
 
   it('ends with the way to the archive and to today', async () => {
@@ -82,5 +83,14 @@ describe('EditionPage', () => {
 
   it('is a 404 for a date with no edition', async () => {
     await expect(EditionPage(params('1900-01-01'))).rejects.toThrow('NEXT_NOT_FOUND');
+  });
+
+  it('takes its margin copy from the edition config', async () => {
+    const { populated } = await fixtureDates();
+    render(await EditionPage(params(populated)));
+
+    const margin = CLIENT_EDITIONS.corporate.copy.pastEditionMargin;
+    expect(screen.getByText(margin.report)).toBeInTheDocument();
+    expect(screen.getByText(margin.findings)).toBeInTheDocument();
   });
 });

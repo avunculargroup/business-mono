@@ -7,7 +7,6 @@ import {
   type ClientBriefRepository,
   type ClientComplianceRepository,
   type ClientDataContext,
-  type ClientDirectoryRepository,
   type ClientIndicatorRepository,
   type ClientLibraryRepository,
   type ClientPrepareRepository,
@@ -28,14 +27,11 @@ import {
   CLEARED_FACT_KEYS,
   UNCLEARED_FACT_KEY,
   briefs,
-  commercialDisclosures,
   companyIdentity,
   companyProfile,
   complianceDocuments,
-  directoryEntries,
   indicatorLatest,
   indicatorSeries,
-  INCLUSION_CRITERIA,
   librarySections,
   registerEntries,
   signalRows,
@@ -215,21 +211,6 @@ export function createClientFixtureContext(
     },
   };
 
-  const directory: ClientDirectoryRepository = {
-    async list(ctx) {
-      gate();
-      return directoryEntries(anchorFor(options, ctx));
-    },
-    async inclusionCriteria() {
-      gate();
-      return [...INCLUSION_CRITERIA];
-    },
-    async disclosures(ctx) {
-      gate();
-      return commercialDisclosures(anchorFor(options, ctx));
-    },
-  };
-
   const library: ClientLibraryRepository = {
     async sections(ctx, clientType) {
       gate();
@@ -382,7 +363,6 @@ export function createClientFixtureContext(
     signals,
     indicators,
     register,
-    directory,
     library,
     prepare,
     compliance,

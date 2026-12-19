@@ -4,11 +4,22 @@ import {
   extractOpeningLines,
   buildRepetitionBlock,
   recentForms,
+  blockedForm,
+  isRecentlyCovered,
+  repeatedPhrases,
   type RecentPost,
 } from './history.js';
 
 function post(overrides: Partial<RecentPost>): RecentPost {
-  return { title: null, body: null, is_thread: false, post_form: null, created_at: '2026-07-10T00:00:00Z', ...overrides };
+  return {
+    title: null,
+    body: null,
+    is_thread: false,
+    post_form: null,
+    created_at: '2026-07-10T00:00:00Z',
+    news_item_id: null,
+    ...overrides,
+  };
 }
 
 describe('toRecentPosts', () => {
@@ -19,10 +30,10 @@ describe('toRecentPosts', () => {
   });
 
   it('maps rows tolerating missing fields', () => {
-    const rows = [{ title: 'T', body: 'B', is_thread: 1, post_form: 'teach', created_at: 'c' }, {}];
+    const rows = [{ title: 'T', body: 'B', is_thread: 1, post_form: 'teach', created_at: 'c', news_item_id: 'n1' }, {}];
     const out = toRecentPosts(rows);
-    expect(out[0]).toEqual({ title: 'T', body: 'B', is_thread: true, post_form: 'teach', created_at: 'c' });
-    expect(out[1]).toEqual({ title: null, body: null, is_thread: false, post_form: null, created_at: '' });
+    expect(out[0]).toEqual({ title: 'T', body: 'B', is_thread: true, post_form: 'teach', created_at: 'c', news_item_id: 'n1' });
+    expect(out[1]).toEqual({ title: null, body: null, is_thread: false, post_form: null, created_at: '', news_item_id: null });
   });
 });
 
@@ -65,6 +76,78 @@ describe('buildRepetitionBlock', () => {
     expect(block).toContain('Do not repeat yourself');
     expect(block).toContain('- The RBA held rates.');
     expect(block).toContain('- Custody matters.');
+  });
+
+  it('lists phrases to avoid, with or without openers', () => {
+    const block = buildRepetitionBlock([], ['measuring stick']);
+    expect(block).toContain('Do not repeat yourself');
+    expect(block).toContain('- measuring stick');
+    expect(block).not.toContain('opened posts');
+  });
+});
+
+describe('blockedForm', () => {
+  it('blocks the form used on each of the last two posts', () => {
+    const posts = [post({ post_form: 'contrarian_take' }), post({ post_form: 'contrarian_take' }), post({ post_form: 'teach' })];
+    expect(blockedForm(posts)).toBe('contrarian_take');
+  });
+
+  it('blocks nothing when recent forms vary, are unknown, or are too few', () => {
+    expect(blockedForm([post({ post_form: 'teach' }), post({ post_form: 'small_note' })])).toBeNull();
+    expect(blockedForm([post({ post_form: 'not_a_form' }), post({ post_form: 'not_a_form' })])).toBeNull();
+    expect(blockedForm([post({ post_form: 'teach' })])).toBeNull();
+  });
+});
+
+describe('isRecentlyCovered', () => {
+  // Real tag sets from three outlets' takes on the RBA gold sale (Dec 2026).
+  const reuters = {
+    id: 'n-15',
+    title: 'Australia’s central bank pares gold reserves',
+    topic_tags: ['central-bank', 'gold-reserves', 'reserve-bank-of-australia', 'rba-gold-sales', 'central-bank-reserves'],
+  };
+  const macroBusiness = {
+    id: 'n-17',
+    topic_tags: ['rba', 'gold-reserves', 'central-bank', 'rba-gold-sale', 'foreign-exchange'],
+  };
+
+  it('treats the same news item as covered', () => {
+    expect(isRecentlyCovered({ id: 'n-15', topic_tags: [] }, [reuters])).toBe(true);
+  });
+
+  it('treats a different outlet on the same subject as covered, folding tag spellings', () => {
+    expect(isRecentlyCovered(macroBusiness, [reuters])).toBe(true);
+  });
+
+  it('lets a story through that only shares broad tags', () => {
+    const rbaHold = { id: 'n-8', topic_tags: ['rba', 'rba-policy', 'inflation', 'interest-rates'] };
+    const nab = { id: 'n-13', title: 'Is Australia already in recession?', topic_tags: ['rba', 'rba-policy', 'gdp', 'recession'] };
+    expect(isRecentlyCovered(rbaHold, [nab])).toBe(false);
+  });
+});
+
+describe('repeatedPhrases', () => {
+  const posts = [
+    post({ news_item_id: 'a', body: 'Rates held. The measuring stick keeps shrinking.' }),
+    post({ news_item_id: 'b', body: 'Debt is up again. Time to rethink the measuring stick.' }),
+    post({ news_item_id: 'c', body: 'NAB called the business survey a disaster.' }),
+    post({ news_item_id: 'c', body: 'The business survey came in weak.' }),
+  ];
+
+  it('returns phrases used across different stories, not one story posted twice', () => {
+    expect(repeatedPhrases(posts, 'ETF flows turn positive')).toEqual(['measuring stick']);
+  });
+
+  it('leaves out a phrase that today’s story itself uses', () => {
+    expect(repeatedPhrases(posts, 'Why the measuring stick matters')).toEqual([]);
+  });
+
+  it('does not join words across a number', () => {
+    const numbered = [
+      post({ news_item_id: 'a', body: 'Fallen 9 of the last 16 quarters.' }),
+      post({ news_item_id: 'b', body: 'Down in 3 of the last 4 quarters.' }),
+    ];
+    expect(repeatedPhrases(numbered, 'x')).toEqual([]);
   });
 });
 

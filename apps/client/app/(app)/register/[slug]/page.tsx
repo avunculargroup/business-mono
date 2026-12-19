@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CiteInAPack } from './CiteInAPack';
+import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
 import page from '@/components/Page.module.css';
 import styles from '../register.module.css';
@@ -33,7 +34,10 @@ export default async function RegisterEntryPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const repositories = await requireClientRepositories();
+  const [repositories, edition] = await Promise.all([
+    requireClientRepositories(),
+    requireClientEdition(),
+  ]);
   const entry = await repositories.register.bySlug(readContext(), slug);
 
   if (!entry) notFound();
@@ -59,12 +63,7 @@ export default async function RegisterEntryPage({
 
       <section className={page.section}>
         <h2 className={page.sectionTitle}>How they did it</h2>
-        <p className={styles.sectionNote}>
-          Implementation facts — the accounting standard, the custody model, the authority
-          relied on and how it was disclosed. This register does not carry current values,
-          unrealised gains or share prices: how it went for them is a different question about
-          a different asset.
-        </p>
+        <p className={styles.sectionNote}>{edition.copy.notes.registerFacts}</p>
         {entry.position.length === 0 ? (
           <p className={page.lede}>No implementation facts are held for this entity.</p>
         ) : (

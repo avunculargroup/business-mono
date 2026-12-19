@@ -4,7 +4,7 @@
  * One adapter, several endpoints selected by the requested registry keys:
  *   hash_rate / difficulty          → /v1/mining/hashrate/{period}
  *   next_difficulty_adjustment      → /v1/difficulty-adjustment
- *   pool_concentration_top          → /v1/mining/hashrate/pools/1m
+ *   pool_concentration_top          → /v1/mining/pools/1m
  *   miner_fees_total / _revenue     → /v1/mining/reward-stats/{blockCount}
  *   block_height                    → /blocks/tip/height (plain-text integer, not JSON)
  *
@@ -28,6 +28,9 @@ import type {
   RawObservation,
 } from '../types.js';
 import { utcDate } from '../types.js';
+import { createLogger } from '../../logger.js';
+
+const log = createLogger('mempool-adapter');
 
 const BASE = 'https://mempool.space/api';
 const HS_PER_EHS = 1e18; // H/s → EH/s
@@ -121,12 +124,18 @@ export function parseDifficultyAdjustment(payload: unknown): AdapterResult {
 
 interface PoolsResponse {
   pools?: Array<{ name?: string; share?: number; blockCount?: number }>;
+  blockCount?: number;
 }
 
 /** pool_concentration_top = the top pool's share as a percent. Prefers an
- *  explicit `share` fraction; falls back to blockCount/total. */
+ *  explicit `share` fraction; falls back to blockCount over the window's total
+ *  (the response's own `blockCount`, else the sum across pools).
+ *
+ *  Reads the /v1/mining/pools/{period} summary. The similarly named
+ *  /v1/mining/hashrate/pools/{period} returns a bare array of per-pool hashrate
+ *  history with no `pools` key, so it never parses here. */
 export function parsePools(payload: unknown): AdapterResult {
-  const r = payload as PoolsResponse;
+  const r = (payload ?? {}) as PoolsResponse;
   const pools = r.pools;
   if (!Array.isArray(pools) || pools.length === 0) {
     return { ok: false, error: { kind: 'parse', message: 'mempool pools response missing pools array' } };
@@ -138,7 +147,8 @@ export function parsePools(payload: unknown): AdapterResult {
     const maxShare = Math.max(...pools.map((p) => (typeof p.share === 'number' ? p.share : 0)));
     topPct = maxShare * 100;
   } else {
-    const total = pools.reduce((s, p) => s + (typeof p.blockCount === 'number' ? p.blockCount : 0), 0);
+    const summed = pools.reduce((s, p) => s + (typeof p.blockCount === 'number' ? p.blockCount : 0), 0);
+    const total = typeof r.blockCount === 'number' && r.blockCount >= summed ? r.blockCount : summed;
     if (total <= 0) {
       return { ok: false, error: { kind: 'parse', message: 'mempool pools response has no share or blockCount data' } };
     }
@@ -283,7 +293,7 @@ export const mempoolAdapter: OnchainAdapter = {
     }
 
     if (want('pool_concentration_top')) {
-      const r = await getJson(`${BASE}/v1/mining/hashrate/pools/1m`);
+      const r = await getJson(`${BASE}/v1/mining/pools/1m`);
       if (r.ok) absorb(parsePools(r.payload));
       else errors.push(r.error);
     }
@@ -308,6 +318,9 @@ export const mempoolAdapter: OnchainAdapter = {
     if (observations.length === 0 && errors.length > 0) {
       return { ok: false, error: errors[0] };
     }
+    // A partial failure is otherwise invisible: say so, or a dead endpoint can
+    // sit unnoticed while the other mempool series keep landing.
+    for (const e of errors) log.warn({ kind: e.kind, message: e.message }, 'mempool endpoint failed; other series kept');
     return { ok: true, observations };
   },
 };

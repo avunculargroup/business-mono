@@ -11,6 +11,7 @@ import type {
   StoredPack,
   StoredResponse,
 } from './store';
+import { isPastDue } from '../freshness';
 
 /**
  * Composing a pack into markdown.
@@ -279,7 +280,7 @@ function provenanceAppendix(input: ComposeInput): string {
       const age =
         days === null
           ? 'undated'
-          : fact.expectedCadenceDays !== undefined && days > fact.expectedCadenceDays
+          : isPastDue(days, fact.expectedCadenceDays)
             ? `${days} days — past its expected cadence of ${fact.expectedCadenceDays}`
             : `${days} days`;
 

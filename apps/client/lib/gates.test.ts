@@ -7,6 +7,7 @@ function gate(overrides: Partial<GateInput> = {}) {
     hasSession: true,
     isSubscriber: true,
     disclosureCurrent: true,
+    edition: 'corporate',
     ...overrides,
   });
 }
@@ -101,10 +102,61 @@ describe('a signed-in non-subscriber', () => {
 });
 
 describe('an acknowledged subscriber', () => {
-  it.each(['/', '/signals', '/indicators', '/register', '/directory', '/library', '/prepare', '/account'])(
+  it.each(['/', '/signals', '/indicators', '/register', '/library', '/prepare', '/account'])(
     'reaches %s',
     (pathname) => {
       expect(gate({ pathname })).toEqual({ kind: 'allow' });
     },
   );
+});
+
+describe('gate three — the edition', () => {
+  it.each(['/register', '/register/x'])('sends a trustee on %s to the not-in-edition page', (pathname) => {
+    expect(gate({ pathname, edition: 'smsf' })).toEqual({
+      kind: 'redirect',
+      to: '/not-in-edition',
+    });
+  });
+
+  it('lets a CFO reach the Register', () => {
+    expect(gate({ pathname: '/register', edition: 'corporate' })).toEqual({ kind: 'allow' });
+  });
+
+  it.each(['/', '/signals', '/library', '/prepare', '/account/how-we-make-money', '/reference'])(
+    'lets a trustee reach %s',
+    (pathname) => {
+      expect(gate({ pathname, edition: 'smsf' })).toEqual({ kind: 'allow' });
+    },
+  );
+
+  it('does not mistake /registers for the Register', () => {
+    expect(gate({ pathname: '/registers', edition: 'smsf' })).toEqual({ kind: 'allow' });
+  });
+
+  it.each(['corporate', 'smsf'] as const)('lets the %s edition reach the not-in-edition page', (edition) => {
+    expect(gate({ pathname: '/not-in-edition', edition })).toEqual({ kind: 'allow' });
+  });
+
+  it('sends a subscriber with no edition to /no-access, and lets them stay or leave', () => {
+    expect(gate({ pathname: '/', edition: null })).toEqual({ kind: 'redirect', to: '/no-access' });
+    expect(gate({ pathname: '/register', edition: null })).toEqual({
+      kind: 'redirect',
+      to: '/no-access',
+    });
+    expect(gate({ pathname: '/no-access', edition: null })).toEqual({ kind: 'allow' });
+    expect(gate({ pathname: '/logout', edition: null })).toEqual({ kind: 'allow' });
+  });
+
+  it('shows an un-acknowledged trustee the Service Statement before the edition rule', () => {
+    expect(
+      gate({ pathname: '/register', edition: 'smsf', disclosureCurrent: false }),
+    ).toEqual({ kind: 'redirect', to: '/disclosure' });
+  });
+
+  it('never consults the edition before authentication', () => {
+    expect(gate({ pathname: '/register', hasSession: false, edition: 'smsf' })).toEqual({
+      kind: 'redirect',
+      to: '/login?redirect=%2Fregister',
+    });
+  });
 });
