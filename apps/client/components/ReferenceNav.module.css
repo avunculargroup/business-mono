@@ -35,6 +35,33 @@
   border-bottom-color: var(--color-accent-base);
 }
 
+/* The tapped section takes the current style at once, and the old one lets
+   go. `LinkPending` leaves the marker. */
+.item:has([data-link-pending]) {
+  color: var(--color-text-primary);
+  font-weight: 600;
+  border-bottom-color: var(--color-accent-base);
+  animation: pending 1.2s var(--ease-default) infinite;
+}
+
+.items:has([data-link-pending]) .current:not(:has([data-link-pending])) {
+  color: var(--color-text-secondary);
+  font-weight: 500;
+  border-bottom-color: transparent;
+}
+
+@keyframes pending {
+  50% {
+    border-bottom-color: var(--color-surface-subtle);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item:has([data-link-pending]) {
+    animation: none;
+  }
+}
+
 .back {
   display: none;
 }
