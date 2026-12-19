@@ -1288,6 +1288,23 @@ a link before the reader does, which spends a one-time token.
 - **Kept:** `/auth/callback`, for links sent before the template change. Remove it once the
   auth logs show no `grant_type: pkce` for a week.
 
+### 2026-12-19 — one layout for every email a subscriber gets
+
+`packages/shared/src/minuteEmail/` renders every email Minute sends a subscriber, on one layout:
+the BTS mark, gold rule and stacked lockup, a 560px card, and a footer with the trading name,
+ABN, contact address and privacy link, which the Spam Act asks of every message, factual ones
+included.
+
+- **Sent today:** the two Supabase auth emails. `supabase/templates/*.html` are now this
+  package's output, kept in step by `lib/authEmails.test.ts`. Same copy and same link as before.
+- **Not sent yet:** the invitation (hq shows its link once and a founder sends it by hand), the
+  weekly summary and the opt-in daily alert from the Minute email strategy (16 Dec), and the
+  Service Statement notice. The weekly and the alert carry the information-only notice verbatim,
+  an unsubscribe link and RFC 8058 one-click headers, and tag every Minute link `?from=weekly`
+  or `?from=alert` in place of open tracking. The alert refuses to render a quiet day.
+- **Still to build before any of them go out:** a send path for subscribers, somewhere to store
+  each person's email choices, and an unsubscribe page that needs no sign-in.
+
 ## Open, and deliberately so
 
 - **A1, now "was the not-advice position assessed against Minute specifically".** Outstanding,

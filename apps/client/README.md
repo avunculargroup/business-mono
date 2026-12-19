@@ -282,6 +282,16 @@ one, which is every invitation). They build the link from `{{ .RedirectTo }}`, n
 **Authentication → Emails → Templates** after the code that serves `/auth/confirm` is deployed,
 never before. `lib/authEmails.test.ts` checks them.
 
+Both files are generated from the shared Minute email layout in
+[`packages/shared/src/minuteEmail/`](../../packages/shared/src/minuteEmail/), which every email a
+subscriber gets uses: the two above, the invitation, the weekly summary, the daily alert and the
+Service Statement notice. Edit the layout or `auth.ts` there, then run
+`UPDATE_EMAIL_TEMPLATES=1 pnpm --filter @platform/client test -- authEmails` to rewrite the files;
+any other run fails while a file and its source disagree. The renderers only render. Nothing in
+the repository sends the subscriber emails yet, stores an email preference or serves an
+unsubscribe page; the weekly summary and daily alert take an unsubscribe URL that the send path
+will have to provide.
+
 **There is no service-role key here and there must not be.** It bypasses RLS, and every tenancy
 guarantee this app makes is an RLS policy — one key in one server action would make the
 hardening migration decorative. The invite flow needs a privileged insert and gets it from a
