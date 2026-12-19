@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useClientEdition } from '@/lib/client-editions/context';
 import { PRIMARY, primaryFor, shownIn } from '@/lib/navigation';
+import { LinkPending } from './LinkPending';
 import { Lockup } from './Lockup';
 import styles from './Nav.module.css';
 
@@ -50,6 +51,7 @@ export function Nav() {
                 aria-current={current === place.key ? 'page' : undefined}
               >
                 {place.label}
+                <LinkPending />
               </Link>
             </li>
           ))}
@@ -62,6 +64,7 @@ export function Nav() {
             aria-current={current === 'account' ? 'page' : undefined}
           >
             {account.label}
+            <LinkPending />
           </Link>
         ) : null}
       </nav>

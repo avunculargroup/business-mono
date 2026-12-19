@@ -58,6 +58,35 @@
   border-bottom-color: var(--color-accent-base);
 }
 
+/* A tapped link takes the current style straight away, before its page has
+   arrived, and the old current link lets go. `LinkPending` leaves the marker;
+   without this a tap looks ignored until the server answers. The line pulses
+   gently while the page is on its way. */
+.link:has([data-link-pending]) {
+  color: var(--color-text-primary);
+  font-weight: 600;
+  border-bottom-color: var(--color-accent-base);
+  animation: pending 1.2s var(--ease-default) infinite;
+}
+
+.nav:has([data-link-pending]) .current:not(:has([data-link-pending])) {
+  color: var(--color-text-secondary);
+  font-weight: 500;
+  border-bottom-color: transparent;
+}
+
+@keyframes pending {
+  50% {
+    border-bottom-color: var(--color-surface-subtle);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link:has([data-link-pending]) {
+    animation: none;
+  }
+}
+
 .account {
   margin-left: auto;
 }
