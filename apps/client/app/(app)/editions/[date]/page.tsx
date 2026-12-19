@@ -69,7 +69,7 @@ export default async function EditionPage({
               label="Findings"
               margin={margin.findings}
             >
-              <FindingList findings={brief.findings} />
+              <FindingList findings={brief.findings} briefId={brief.id} briefDate={date} />
             </EditionSection>
           ) : null}
         </>
