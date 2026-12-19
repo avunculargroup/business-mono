@@ -16,6 +16,7 @@ import {
 } from '@/lib/edition';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
+import { noteVisit } from '@/lib/usage';
 import { signalLabel } from '@/lib/signals';
 import styles from './brief.module.css';
 
@@ -46,6 +47,7 @@ export default async function BriefPage() {
     requireClientRepositories(),
     requireClientEdition(),
   ]);
+  noteVisit(repositories, 'brief');
   const ctx = readContext();
   const rail = edition.copy.briefMargin;
   const empty = edition.copy.emptyStates;

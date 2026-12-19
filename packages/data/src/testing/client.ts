@@ -118,12 +118,13 @@ export function describeClientContract(adapter: ClientAdapterUnderTest): void {
       }
     });
 
-    it('keeps the write repository to the two writes the app is allowed', async () => {
+    it('keeps the write repository to the three writes the app is allowed', async () => {
       const ctx = await adapter.createContext('corporate');
 
       expect(methodNames(ctx.writes).sort()).toEqual([
         'acknowledgeDisclosure',
         'recordGeneration',
+        'recordVisit',
       ]);
     });
 

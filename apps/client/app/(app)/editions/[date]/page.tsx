@@ -7,6 +7,7 @@ import { Markdown } from '@/components/Markdown';
 import { editionDate, editionDay, editionLede, isEditionKey } from '@/lib/edition';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
+import { noteVisit } from '@/lib/usage';
 import styles from './edition.module.css';
 
 export const metadata: Metadata = { title: 'Edition' };
@@ -35,6 +36,7 @@ export default async function EditionPage({
     requireClientRepositories(),
     requireClientEdition(),
   ]);
+  noteVisit(repositories, 'editions');
   const brief = await repositories.brief.byDate(readContext(), date);
   if (!brief) notFound();
 

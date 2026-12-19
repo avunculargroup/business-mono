@@ -4,6 +4,7 @@ import { EmptyDay } from '@/components/EmptyDay';
 import { LocalPacks } from './LocalPacks';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
+import { noteVisit } from '@/lib/usage';
 import page from '@/components/Page.module.css';
 import styles from './prepare.module.css';
 
@@ -26,6 +27,7 @@ export default async function PreparePage() {
     requireClientRepositories(),
     requireClientEdition(),
   ]);
+  noteVisit(repositories, 'prepare');
   const ctx = readContext();
 
   const templates = await repositories.prepare.templates(ctx, edition.key);

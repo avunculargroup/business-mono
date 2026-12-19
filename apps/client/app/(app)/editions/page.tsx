@@ -5,6 +5,7 @@ import { EmptyDay } from '@/components/EmptyDay';
 import { editionDate, editionMonth, editionPath } from '@/lib/edition';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
+import { noteVisit } from '@/lib/usage';
 import page from '@/components/Page.module.css';
 import styles from './editions.module.css';
 
@@ -33,6 +34,7 @@ export default async function EditionsPage({
     requireClientRepositories(),
     requireClientEdition(),
   ]);
+  noteVisit(repositories, 'editions');
   const archive = await repositories.brief.archive(readContext(), {
     limit: PAGE_SIZE,
     offset: (current - 1) * PAGE_SIZE,

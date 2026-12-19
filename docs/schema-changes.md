@@ -18,6 +18,23 @@ series already poll daily for the same reason. AU Broad Money stays weekly.
 
 ---
 
+## 2026-12-14 — Minute usage counts
+
+`20261214100000_client_usage_counts.sql` adds `client_section_visits` (seat, account, a
+`section` from a closed list, `visited_on`, unique per seat, section and day), a
+`SECURITY DEFINER` trigger `touch_client_last_seen()` that sets `client_users.last_seen_at` on
+insert (revoked from anon and authenticated), a nullable `prepare_generations.client_user_id`
+with the subscriber insert policy now also requiring `client_user_id = auth.uid()`, and two
+`security_invoker` views: `v_client_usage` (per seat) and `v_client_brief_weekly` (per ISO week
+and edition).
+
+Why: the Minute go/no-go review needs last seen, sections opened and packs exported per
+subscriber. Counts only: no column holds a URL or anything a subscriber typed. Subscribers
+insert their own visit rows and read none; team members read everything via `is_team_member()`.
+See [`features/client-app/build-progress.md`](./features/client-app/build-progress.md#2026-12-14--usage-counts-for-the-gono-go-review).
+
+---
+
 ## 2026-12-14 — Subscribers lose the Directory's tables
 
 `20261214090000_remove_directory_client_reads.sql` drops `products_services_client_read`,
