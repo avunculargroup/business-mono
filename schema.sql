@@ -2635,8 +2635,10 @@ CREATE TABLE onchain_observations (
 --   v_btc_trend — per-day trend metrics from the btc_price_usd close series:
 --     ma_50d, ma_200d, ma_200w (1400-day SMA proxy), mayer_multiple, ma_cross_spread_pct
 --     + above_200d flag, realized_vol_30d (annualised), rsi_14 (Cutler SMA), drawdown_pct
---     (from running high). Same ROWS-window caveat as v_hash_ribbons. Each metric is
---     NULL until its window has enough contiguous days.
+--     (from running high), realized_vol_90d (annualised; appended last by migration
+--     20261219100000 — the /prepare fact btc_realised_vol_90d reads it). Same ROWS-window
+--     caveat as v_hash_ribbons. Each metric is NULL until its window has enough contiguous
+--     days.
 --   v_btc_trend_metrics — latest v_btc_trend row unpivoted to one row per trend metric,
 --     shaped exactly like v_onchain_dashboard (with day-over-day deltas; the ma_cross
 --     signal is above/below/cross_up/cross_down from the latest-vs-prior transition).
