@@ -70,6 +70,22 @@ describe('runWatches', () => {
     expect(d.listWorks).toHaveBeenCalledTimes(1);
     expect(result).toMatchObject({ resolved: 1, deferred: 2 });
     expect(saved[0].values).not.toHaveProperty('high_water');
+    // The two deferred works are not hits yet: the next run finds them again.
+    expect(saved[0].values).toMatchObject({ hits_total: 1, promoted_total: 1 });
+  });
+
+  it('counts a deferred work as a hit once, on the run that resolves it', async () => {
+    const first = deps([[work(1), work(3)]]);
+    await runWatches({ maxResolve: 1 }, first.d);
+    expect(first.saved[0].values).toMatchObject({ hits_total: 1 });
+
+    // Next run: W1 is now held, W3 is still new and gets resolved.
+    const second = deps([[work(1), work(3)]], {
+      loadWatches: vi.fn(async () => [watch({ hits_total: 1, promoted_total: 1 })]),
+      knownWorks: vi.fn(async () => new Set<string>(['W1'])),
+    });
+    await runWatches({ maxResolve: 1 }, second.d);
+    expect(second.saved[0].values).toMatchObject({ hits_total: 2, promoted_total: 2, high_water: '2026-10-19' });
   });
 
   it('counts a failed resolve, keeps going, and holds the mark', async () => {
@@ -80,6 +96,8 @@ describe('runWatches', () => {
     const result = await runWatches({ maxResolve: 10 }, d);
     expect(result).toMatchObject({ resolved: 1, failed: 1, promoted: 0 });
     expect(saved[0].values).not.toHaveProperty('high_water');
+    // The failed work is retried next run, so only the resolved one is a hit.
+    expect(saved[0].values).toMatchObject({ hits_total: 1 });
   });
 
   it('reads the full history for a backfill, and only the named watch', async () => {
