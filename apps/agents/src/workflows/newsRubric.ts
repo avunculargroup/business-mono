@@ -38,6 +38,24 @@ export const rubricFlagEnum = z.enum([
 export type RubricLlmFlag = z.infer<typeof rubricFlagEnum>;
 export type RubricFlag = RubricLlmFlag | 'low_confidence_score';
 
+export const rubricFlagsSchema = z.object({
+  compliance_implication: z.boolean().default(false)
+    .describe('true if the item discusses ASIC, AUSTRAC or ATO regulation, or financial-services licensing, affecting BTS or the providers it tracks.'),
+  factual_uncertainty: z.boolean().default(false)
+    .describe('true if a specific claim may not be correct or current.'),
+  tone_concern: z.boolean().default(false)
+    .describe('true if the language would not translate into BTS voice.'),
+  breaking_signal: z.boolean().default(false)
+    .describe('true if this is a genuinely new development that may move BTS positioning today. Use sparingly: about 5% of items.'),
+}).default({}).describe('Review flags. Set each to true only when it applies; most items have none.');
+
+export type RubricFlagsOutput = z.infer<typeof rubricFlagsSchema>;
+
+/** The flags set to true, in rubricFlagEnum order. */
+export function flagsFromBooleans(f: Partial<RubricFlagsOutput> | undefined): RubricLlmFlag[] {
+  return rubricFlagEnum.options.filter((k) => f?.[k] === true);
+}
+
 export const rubricOutputSchema = z.object({
   dimension_scores: z.object({
     material: z.number().min(0).max(1)
@@ -49,17 +67,31 @@ export const rubricOutputSchema = z.object({
   }),
   relevance_reasoning: z.string().min(1)
     .describe('2–4 sentences, candid internal voice, referencing the three dimensions explicitly. Not marketing copy.'),
-  summary: z.string().min(1)
-    .describe('2–3 sentences, ≤60 words, CFO-audience tone. Rex\'s synthesis for a BTS reader — not a paraphrase of the author\'s voice. No quotes, no hype, no exclamation marks.'),
-  topics: z.array(z.string()).min(1).max(5)
-    .describe('1–5 short kebab-case topic tags. Reuse existing topics where possible for clustering.'),
-  suggested_curator_notes: z.string().min(1)
-    .describe('Why this matters for BTS, 1–3 sentences: who would use it, in what context, why now.'),
-  flags: z.array(rubricFlagEnum).default([])
-    .describe('Zero or more review flags. compliance_implication: discusses ASIC, AUSTRAC or ATO regulation, or financial-services licensing, affecting BTS or the providers it tracks. factual_uncertainty: a specific claim may not be correct/current. tone_concern: language that would not translate into BTS voice. breaking_signal: a genuinely new development that may move BTS positioning today (use sparingly — ~5% of items).'),
+  // summary and suggested_curator_notes may be empty: for an off-topic item or
+  // a body that is only a login or security page the model has sometimes left
+  // one blank, and min(1) rejected the whole score for it. An empty summary
+  // falls back to the extractor's (ingestNewsItem), and empty notes are dropped.
+  summary: z.string()
+    .describe('2–3 sentences, ≤60 words, CFO-audience tone. Rex\'s synthesis for a BTS reader — not a paraphrase of the author\'s voice. No quotes, no hype, no exclamation marks. May be empty only when the body has no readable content.'),
+  // May be empty: an off-topic item, or a body that is only a login or
+  // security page, has no BTS topic, and min(1) rejected the whole score for it.
+  // The upper bound is steered here and capped in code (MAX_TOPICS), so a sixth
+  // tag costs that tag rather than the score.
+  topics: z.array(z.string())
+    .describe('0–5 short kebab-case topic tags. Reuse existing topics where possible for clustering. Leave the list empty when the item touches no BTS content pillar or the body has no readable content.'),
+  suggested_curator_notes: z.string()
+    .describe('Why this matters for BTS, 1–3 sentences: who would use it, in what context, why now. May be empty when the item is off-topic.'),
+  // One true/false per flag rather than a list. As a list the model twice
+  // repeated a flag hundreds of times until it ran out of tokens, even when
+  // told to list each once, and a maxItems cap is not enforced while the model
+  // writes (DeepSeek's JSON mode does not apply the schema), so it would only
+  // turn the cut-off into a validation failure. Four booleans cannot repeat.
+  flags: rubricFlagsSchema,
 });
 
 export type RubricOutput = z.infer<typeof rubricOutputSchema>;
+
+export const MAX_TOPICS = 5;
 
 export interface DimensionScores {
   material: number;
@@ -88,6 +120,22 @@ export function deriveFlags(d: DimensionScores, llmFlags: readonly RubricLlmFlag
 }
 
 // ── System prompt ──────────────────────────────────────────────────────────────
+
+/**
+ * The shape shown to the model, keys in schema order. DeepSeek's JSON mode does
+ * not apply the schema while it writes, and without an example the model once
+ * wrote flags straight after dimension_scores with stray commas, then padded
+ * with spaces until it hit the token limit. A test keeps this valid against
+ * rubricOutputSchema.
+ */
+export const RUBRIC_OUTPUT_EXAMPLE = {
+  dimension_scores: { material: 0.5, novelty: 0.5, citation: 0.5 },
+  relevance_reasoning: 'Two to four sentences.',
+  summary: 'Two to three sentences.',
+  topics: ['etf-flows'],
+  suggested_curator_notes: 'One to three sentences.',
+  flags: { compliance_implication: false, factual_uncertainty: false, tone_concern: false, breaking_signal: false },
+} satisfies RubricOutput;
 
 const RUBRIC_SYSTEM_PROMPT = `You are Rex, the research analyst for Bitcoin Treasury Solutions (BTS). You score one inbound research item at a time against a fixed rubric and return a single JSON object — no prose preamble, no markdown wrapper.
 
@@ -133,7 +181,11 @@ WHAT YOU MUST NOT DO
 - Don't apply different rubrics by source type — a podcast and a newsletter are scored identically.
 - Don't write summaries in the source's voice, and don't quote the source — paraphrase.
 
-Return ONLY a JSON object matching the requested schema.`;
+OUTPUT FORMAT
+Return ONLY one JSON object with exactly these keys, in this order, and end it as soon as the last key is written. Every flag is present and true or false. Example of the shape (the values are placeholders):
+${JSON.stringify(RUBRIC_OUTPUT_EXAMPLE, null, 2)}`;
+
+export const RUBRIC_MAX_OUTPUT_TOKENS = 1536;
 
 let scorerAgent: Agent | null = null;
 function getScorer(): Agent {
@@ -144,13 +196,35 @@ function getScorer(): Agent {
       instructions: RUBRIC_SYSTEM_PROMPT,
       model: dynamicModelFor(RUBRIC_SCOPE_KEY),
       // Low temperature: the rubric should produce stable scores for the same input.
-      defaultOptions: { modelSettings: { temperature: 0.2, maxOutputTokens: 4096 } },
+      // A whole score is a few hundred tokens. The cap only bounds a runaway:
+      // when the model's JSON goes wrong it pads with spaces to the limit, and
+      // at 4096 each such attempt cost several thousand tokens and seconds
+      // before the retry could run. 1536 leaves three times the room a real
+      // score needs.
+      defaultOptions: { modelSettings: { temperature: 0.2, maxOutputTokens: RUBRIC_MAX_OUTPUT_TOKENS } },
     });
   }
   return scorerAgent;
 }
 
 // ── Scoring call ───────────────────────────────────────────────────────────────
+
+/**
+ * The retry instruction, naming what failed. A bare "did not satisfy the
+ * schema" left the model to repeat the same output (see generateValidated in
+ * newsExtract.ts). A cut-off response was first the model repeating one flag
+ * until it ran out of room (flags are now booleans, so that loop cannot
+ * recur), then the model writing the flags out of order with stray commas and
+ * padding with spaces to the limit. More room would not help either, so the
+ * note asks for the keys in order and an object that ends.
+ */
+export function retryNote(lastError: string | null): string {
+  const truncated = lastError?.includes('truncated') ?? false;
+  const why = truncated
+    ? 'Your previous response was cut off before it finished. Keep every field short, write the keys in the order shown, and end the object after flags.'
+    : `Your previous response was rejected: ${lastError ?? 'no object returned'}\nCorrect exactly that problem.`;
+  return `${why}\nReturn ONLY a valid object matching the schema — no prose, no code fences.`;
+}
 
 export interface SimilarItem {
   title: string;
@@ -208,7 +282,7 @@ export async function scoreNewsItem(input: ScoreNewsItemInput): Promise<ScoredNe
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     const prompt = attempt === 1
       ? basePrompt
-      : `${basePrompt}\n\nYour previous response did not satisfy the schema. Return ONLY a valid object matching the schema now — no prose, no code fences.`;
+      : `${basePrompt}\n\n${retryNote(lastError)}`;
     try {
       const response = await getScorer().generate(
         [{ role: 'user', content: prompt }],
@@ -220,13 +294,13 @@ export async function scoreNewsItem(input: ScoreNewsItemInput): Promise<ScoredNe
       const obj = response.object as RubricOutput | undefined;
       if (obj) {
         const dimensionScores = obj.dimension_scores;
-        const flags = deriveFlags(dimensionScores, obj.flags ?? []);
+        const flags = deriveFlags(dimensionScores, flagsFromBooleans(obj.flags));
         return {
           relevanceScore: composeRelevanceScore(dimensionScores),
           dimensionScores,
           relevanceReasoning: obj.relevance_reasoning,
           summary: obj.summary,
-          topics: obj.topics,
+          topics: obj.topics.slice(0, MAX_TOPICS),
           suggestedCuratorNotes: obj.suggested_curator_notes,
           flags,
           needsHumanReview: flags.length > 0,

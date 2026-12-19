@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Fact, PrepareTemplate } from '@platform/data';
 import { composePack, packProgress, type ComposeInput } from './compose';
-import type { StoredCitation, StoredPack, StoredResponse } from './store';
+import type {
+  StoredCitation,
+  StoredFindingCitation,
+  StoredPack,
+  StoredResponse,
+} from './store';
 
 const NOW = new Date('2026-09-11T00:00:00Z');
 
@@ -22,6 +27,7 @@ const TEMPLATE: PrepareTemplate = {
       facts: [],
       optional: false,
       acceptsCitations: false,
+      acceptsFindings: false,
     },
     {
       id: 'valuation',
@@ -30,6 +36,8 @@ const TEMPLATE: PrepareTemplate = {
       facts: ['btc_spot_aud', 'au_dap_licensing_status'],
       optional: false,
       acceptsCitations: false,
+      // Where findings cited from the Brief land.
+      acceptsFindings: true,
       regulatoryReference: 'SIS Reg 8.02B',
     },
     {
@@ -40,6 +48,7 @@ const TEMPLATE: PrepareTemplate = {
       optional: false,
       // The precedent section: where Cite in a pack lands.
       acceptsCitations: true,
+      acceptsFindings: false,
     },
   ],
 };
@@ -106,6 +115,7 @@ function input(overrides: Partial<ComposeInput> = {}): ComposeInput {
     informationNotice: 'This document contains factual information only. It is not financial advice.',
     factsFetchedAt: '2026-09-11T00:00:00Z',
     citations: [],
+    findingCitations: [],
     now: NOW,
     ...overrides,
   };
@@ -337,6 +347,89 @@ describe('cited precedent', () => {
 
     expect(markdown).not.toContain('Precedent, cited from the register');
     expect(markdown).not.toContain('### Cited from the register');
+  });
+});
+
+describe('cited findings', () => {
+  const CITED: StoredFindingCitation = {
+    id: 'p1:brief-1:finding-2',
+    packId: 'p1',
+    briefId: 'brief-1',
+    briefDate: '2026-09-10',
+    finding: {
+      id: 'finding-2',
+      findingType: 'streak',
+      headline: 'Volatility (30d) has held between 46.9 and 51.8 for 10 consecutive days',
+      detail: 'The persistence is the story, not the level.',
+      evidence: [
+        { label: 'Held for', value: '10 consecutive days' },
+        { label: 'Median (90d)', value: '34.4%' },
+      ],
+      asAt: '2026-09-09',
+      provenance: [
+        {
+          sourceName: 'Coin Metrics',
+          sourceUrl: 'https://example.test/cm',
+          asAt: '2026-09-09',
+          basis: 'derived',
+        },
+      ],
+    },
+    citedAt: '2026-09-11T00:00:00Z',
+  };
+
+  it('lands only in the section that accepts findings', () => {
+    const markdown = composePack(input({ findingCitations: [CITED] }));
+    const valuation = markdown.slice(
+      markdown.indexOf('## What valuation approach'),
+      markdown.indexOf('## What was resolved'),
+    );
+    const body = markdown.slice(0, markdown.indexOf('## Provenance appendix'));
+
+    expect(valuation).toContain('Findings, cited from the Brief');
+    expect(body.split('Volatility (30d) has held').length - 1).toBe(1);
+  });
+
+  it('carries the headline, the figures, the date and the source', () => {
+    const markdown = composePack(input({ findingCitations: [CITED] }));
+
+    expect(markdown).toContain(
+      '| Volatility (30d) has held between 46.9 and 51.8 for 10 consecutive days'
+        + ' | Held for: 10 consecutive days; Median (90d): 34.4% | 2026-09-09 | Coin Metrics |',
+    );
+  });
+
+  it('leaves out the Brief\'s explanatory sentence', () => {
+    // Under the author's name, the detail reads as commentary. The pack
+    // carries the measurement.
+    const markdown = composePack(input({ findingCitations: [CITED] }));
+
+    expect(markdown).not.toContain('The persistence is the story');
+  });
+
+  it('lists the finding in the appendix with its basis, edition and citation date', () => {
+    const markdown = composePack(input({ findingCitations: [CITED] }));
+    const appendix = markdown.slice(markdown.indexOf('## Provenance appendix'));
+
+    expect(appendix).toContain('### Cited from the Brief');
+    expect(appendix).toContain('selected by the author from the Brief');
+    expect(appendix).toContain(
+      '| Coin Metrics (https://example.test/cm) | derived | 2026-09-10 | 2026-09-11 |',
+    );
+  });
+
+  it('keeps a pipe in a headline from breaking the table', () => {
+    const piped = { ...CITED, finding: { ...CITED.finding, headline: 'A | B' } };
+    const markdown = composePack(input({ findingCitations: [piped] }));
+
+    expect(markdown).toContain('| A \\| B |');
+  });
+
+  it('adds nothing when no finding is cited', () => {
+    const markdown = composePack(input({ findingCitations: [] }));
+
+    expect(markdown).not.toContain('cited from the Brief');
+    expect(markdown).not.toContain('### Cited from the Brief');
   });
 });
 

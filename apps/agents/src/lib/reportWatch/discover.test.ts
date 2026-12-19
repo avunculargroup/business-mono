@@ -153,12 +153,67 @@ describe('discoverForSource', () => {
 
     expect(outcome.newCandidates).toBe(1);
     const upserts = fakeSupabase.__buildersFor('report_candidates').filter((b) => b.upsert.mock.calls.length);
-    expect(upserts).toHaveLength(1);
+    // New and known rows are saved in separate batches. One mixed batch makes
+    // supabase-js send `status: null` for the known rows, which the NOT NULL
+    // column refuses, losing the whole batch.
+    expect(upserts).toHaveLength(2);
+    const [freshRows, knownRows] = upserts.map(
+      (b) => b.upsert.mock.calls[0][0] as Array<Record<string, unknown>>,
+    );
+    expect(freshRows).toHaveLength(1);
+    expect(freshRows[0]).toMatchObject({
+      url: 'https://river.com/reports/b.pdf',
+      status: 'new',
+      skip_reason: null,
+    });
     // Re-seeing a URL must not resurrect an already-acquired candidate, so the
-    // known row's payload carries no `status`.
-    const rows = upserts[0].upsert.mock.calls[0][0] as Array<Record<string, unknown>>;
-    expect(rows[0]).not.toHaveProperty('status');
-    expect(rows[1]).toMatchObject({ status: 'new', skip_reason: null });
+    // known row's payload carries no `status` or `skip_reason`.
+    expect(knownRows).toHaveLength(1);
+    expect(knownRows[0]).toMatchObject({ url: 'https://river.com/reports/a.pdf' });
+    expect(knownRows[0]).not.toHaveProperty('status');
+    expect(knownRows[0]).not.toHaveProperty('skip_reason');
+  });
+
+  it('gives every row in a batch the same columns', async () => {
+    const { urlHash } = await import('./normalize.js');
+    fakeSupabase.__setResponse('report_candidates', {
+      data: [
+        { url_hash: urlHash('https://river.com/reports/a.pdf') },
+        { url_hash: urlHash('https://river.com/reports/c.pdf') },
+      ],
+      error: null,
+    });
+    discoverMock.mockResolvedValue({
+      ok: true,
+      candidates: [
+        found('https://river.com/reports/a.pdf'),
+        found('https://river.com/reports/b.pdf'),
+        found('https://river.com/reports/c.pdf'),
+        found('https://river.com/reports/d.pdf'),
+      ],
+    });
+
+    await discoverForSource(source(), NOW);
+
+    const upserts = fakeSupabase.__buildersFor('report_candidates').filter((b) => b.upsert.mock.calls.length);
+    for (const b of upserts) {
+      const rows = b.upsert.mock.calls[0][0] as Array<Record<string, unknown>>;
+      const keys = Object.keys(rows[0]!).sort().join(',');
+      for (const row of rows) expect(Object.keys(row).sort().join(',')).toBe(keys);
+    }
+  });
+
+  it('sends one batch when every candidate is new', async () => {
+    discoverMock.mockResolvedValue({
+      ok: true,
+      candidates: [found('https://river.com/reports/a.pdf'), found('https://river.com/reports/b.pdf')],
+    });
+
+    const outcome = await discoverForSource(source(), NOW);
+
+    expect(outcome.newCandidates).toBe(2);
+    const upserts = fakeSupabase.__buildersFor('report_candidates').filter((b) => b.upsert.mock.calls.length);
+    expect(upserts).toHaveLength(1);
   });
 
   it('errors when no strategies are configured', async () => {

@@ -190,7 +190,8 @@ export async function ingestNewsItem(input: IngestNewsItemInput): Promise<Ingest
     published_at: input.publishedAt,
     body_markdown: input.body,
     body_truncated: input.bodyTruncated ?? false,
-    summary: scored?.summary ?? input.fallbackSummary,
+    // || not ??: the rubric may return an empty summary for a blank or off-topic body.
+    summary: scored?.summary || input.fallbackSummary,
     key_points: input.keyPoints,
     topic_tags: mergeTopics(input.topicTags, scored?.topics ?? []),
     category: input.category,
