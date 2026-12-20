@@ -80,6 +80,10 @@ describe('handOffToMailjet', () => {
 
     const update = db.__buildersFor('newsletter_runs').find((b) => b.update.mock.calls.length > 0);
     expect(update?.update).toHaveBeenCalledWith(expect.objectContaining({ mailjet_draft_id: '987' }));
+    const activity = db.__buildersFor('agent_activity')[0];
+    expect(activity?.insert).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'newsletter_mailjet_draft', status: 'auto', entity_id: 'ci-1' }),
+    );
     expect(notify).toHaveBeenCalledWith(
       expect.objectContaining({
         kind: 'mailjet_ready',

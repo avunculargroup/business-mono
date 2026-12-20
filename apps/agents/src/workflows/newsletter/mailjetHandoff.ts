@@ -73,6 +73,27 @@ async function activeNotice(db: AnyClient): Promise<string | null> {
   }
 }
 
+/** Record the hand-off in agent_activity. Best-effort. */
+async function logActivity(
+  db: AnyClient,
+  args: { runId: string; contentItemId: string; status: 'auto' | 'error'; detail: Record<string, unknown> },
+): Promise<void> {
+  try {
+    await db.from('agent_activity').insert({
+      agent_name: 'charlie',
+      action: 'newsletter_mailjet_draft',
+      status: args.status,
+      trigger_type: 'agent',
+      workflow_run_id: args.runId,
+      entity_type: 'content_item',
+      entity_id: args.contentItemId,
+      proposed_actions: [{ type: 'mailjet_campaign_draft', ...args.detail }],
+    });
+  } catch (err) {
+    log.warn({ err, runId: args.runId }, 'agent_activity insert failed (continuing)');
+  }
+}
+
 export async function handOffToMailjet(
   args: { runId: string; contentItemId: string; signalNumber: string | null },
   deps: HandoffDeps = defaultDeps,
@@ -131,6 +152,7 @@ export async function handOffToMailjet(
       .from('newsletter_runs')
       .update({ mailjet_draft_id: String(id), mailjet_handed_off_at: new Date().toISOString() })
       .eq('workflow_run_id', runId);
+    await logActivity(db, { runId, contentItemId, status: 'auto', detail: { draft_id: id, list_id: config.listId } });
 
     await deps.notify({
       runId,
@@ -143,6 +165,7 @@ export async function handOffToMailjet(
   } catch (err) {
     log.warn({ err, runId }, 'Mailjet hand-off failed (continuing)');
     const reason = err instanceof Error ? err.message : String(err);
+    await logActivity(db, { runId, contentItemId, status: 'error', detail: { error: reason.slice(0, 300) } });
     await deps.notify({
       runId,
       signalNumber,
