@@ -1965,6 +1965,15 @@ CREATE TABLE newsletter_runs (
   gate_message        TEXT,
   gate_draft_markdown TEXT,
   pending_decision    JSONB,
+  -- Mailjet hand-off (migration: 20261220150000_newsletter_mailjet_handoff):
+  -- the run's publication settings, kept so a resumed run still has them, and
+  -- the Mailjet campaign *draft* id once the saved issue was handed off.
+  mailjet_handoff       BOOLEAN NOT NULL DEFAULT FALSE,
+  publication_name      TEXT,
+  tagline               TEXT,
+  from_bts              JSONB,
+  mailjet_draft_id      TEXT,
+  mailjet_handed_off_at TIMESTAMPTZ,
   started_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   completed_at        TIMESTAMPTZ,
   updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
