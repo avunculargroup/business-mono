@@ -1298,6 +1298,51 @@ The launch plan's "Remove the Directory" and "How we make money" tasks. The page
   and coaching, and no referral fees or paid placement. The arrangements table, which read
   `commercial_relationships` (no rows live), is gone with the grant.
 
+### 2026-12-19 — the Brief opens at the top after the Service Statement
+
+Found in the invite phone test. The statement's button sits at the foot of a long page, and
+`acknowledgeDisclosure` ended in `redirect('/')`. Next 15.5's server-action reducer applies that
+redirect without any scroll flag, so the Brief opened at the statement's scroll position. The
+action now records and returns, and `app/disclosure/AcknowledgeForm.tsx` calls it and then
+`router.push('/')`, which scrolls to the top. The write itself is unchanged.
+
+### 2026-12-14 — sign-in links that work on a phone
+
+The redirect was already right in production (auth logs showed magic-link sign-ins completing
+through `/auth/callback`), but the link was PKCE, which only works in the browser that asked for
+it. Phone mail apps open links in a browser of their own, and Microsoft 365's Safe Links fetches
+a link before the reader does, which spends a one-time token.
+
+- **`/auth/confirm`** replaces `/auth/callback` for new links. The email carries a `token_hash`;
+  the page renders a button and verifies nothing until it is pressed (`app/actions/confirm.ts`),
+  then redeems an invitation if one rode along. Every redirect is to a fixed relative path.
+- **A typed code** on `/login` and `/invite/[token]` covers "asked on the laptop, read on the
+  phone". On the invite page the address still comes from the invitation, never the form.
+- **`/login?error=link`** now says what happened. It used to show a blank form.
+- **Branded templates** in `supabase/templates/` (Magic Link for sign-in, Confirm signup for
+  invitations), checked by `lib/authEmails.test.ts`. They are pasted into the hosted project by
+  hand, after this deploys, and the redirect allow-list becomes `…/auth/**`. Both steps are in
+  the README.
+- **Kept:** `/auth/callback`, for links sent before the template change. Remove it once the
+  auth logs show no `grant_type: pkce` for a week.
+
+### 2026-12-19 — one layout for every email a subscriber gets
+
+`packages/shared/src/minuteEmail/` renders every email Minute sends a subscriber, on one layout:
+the BTS mark, gold rule and stacked lockup, a 560px card, and a footer with the trading name,
+ABN, contact address and privacy link, which the Spam Act asks of every message, factual ones
+included.
+
+- **Sent today:** the two Supabase auth emails. `supabase/templates/*.html` are now this
+  package's output, kept in step by `lib/authEmails.test.ts`. Same copy and same link as before.
+- **Not sent yet:** the invitation (hq shows its link once and a founder sends it by hand), the
+  weekly summary and the opt-in daily alert from the Minute email strategy (16 Dec), and the
+  Service Statement notice. The weekly and the alert carry the information-only notice verbatim,
+  an unsubscribe link and RFC 8058 one-click headers, and tag every Minute link `?from=weekly`
+  or `?from=alert` in place of open tracking. The alert refuses to render a quiet day.
+- **Still to build before any of them go out:** a send path for subscribers, somewhere to store
+  each person's email choices, and an unsubscribe page that needs no sign-in.
+
 ## Open, and deliberately so
 
 - **A1, now "was the not-advice position assessed against Minute specifically".** Outstanding,

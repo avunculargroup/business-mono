@@ -4,6 +4,7 @@ import {
   resolvePlaceholders,
   overLengthStoryIds,
   assembleNewsletter,
+  furtherReading,
 } from './assembly.js';
 import type { ReviewedStory } from './schemas.js';
 
@@ -93,5 +94,43 @@ describe('assembleNewsletter', () => {
     expect(md).toContain('*Sound money.*');
     // No unresolved placeholders.
     expect(md).not.toMatch(/\{\{.*\}\}/);
+  });
+});
+
+describe('furtherReading', () => {
+  it('lists the links, dropping non-http ones and brackets in titles', () => {
+    expect(
+      furtherReading([
+        { title: 'A [b]', url: 'https://x.example/a' },
+        { title: 'Bad', url: 'javascript:alert(1)' },
+      ]),
+    ).toBe('Further reading: [A b](https://x.example/a)');
+  });
+
+  it('is empty when a story has no links', () => {
+    expect(furtherReading([])).toBe('');
+    expect(furtherReading(undefined)).toBe('');
+  });
+});
+
+describe('assembleNewsletter — publication', () => {
+  it('adds Further reading under each story and uses the publication tagline', () => {
+    const md = assembleNewsletter({
+      title: 'The Treasury Note — 4 January 2027',
+      date: new Date('2027-01-04T00:00:00Z'),
+      intro: 'Welcome.',
+      outro: 'Until next week.',
+      stories: [story('a', 10), story('b', 10)],
+      company: { trading_name: 'BTS', tagline: 'Sound money.' },
+      links: { a: [{ title: 'Source A', url: 'https://x.example/a' }] },
+      tagline: 'Bitcoin for Australian balance sheets',
+    });
+
+    expect(md).toContain('# The Treasury Note — 4 January 2027');
+    expect(md).toContain('Further reading: [Source A](https://x.example/a)');
+    expect(md).toContain('*Bitcoin for Australian balance sheets*');
+    expect(md).not.toContain('Sound money.');
+    // Story b has no links, so no empty Further reading line.
+    expect(md.match(/Further reading:/g)).toHaveLength(1);
   });
 });

@@ -3,6 +3,7 @@ import { Nav } from '@/components/Nav';
 import { ReferenceNav } from '@/components/ReferenceNav';
 import { TabBar } from '@/components/TabBar';
 import { InformationNotice } from '@/components/InformationNotice';
+import { StartAtTop } from '@/components/StartAtTop';
 import { ClientEditionProvider } from '@/lib/client-editions/context';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
 import styles from './shell.module.css';
@@ -53,6 +54,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </p>
         </footer>
         <TabBar />
+        <StartAtTop />
       </div>
     </ClientEditionProvider>
   );

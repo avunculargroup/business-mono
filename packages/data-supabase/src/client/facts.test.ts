@@ -64,7 +64,7 @@ const LIVE_STORED_ONCHAIN_KEYS = [
   'supply',
 ];
 
-/** The `v_btc_trend` columns, as 20261219100000 leaves the view. */
+/** The `v_btc_trend` columns, as 20261220200000 leaves the view. */
 const LIVE_TREND_COLUMNS = [
   'close',
   'ma_50d',

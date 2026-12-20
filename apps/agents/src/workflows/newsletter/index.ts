@@ -14,6 +14,8 @@ import {
   TIME_RANGE_DAYS,
   NEWSLETTER_QUERY_SEED,
   NEWSLETTER_RETRIEVAL_THRESHOLD,
+  excludeRecentlyUsed,
+  attachSourceLinks,
 } from './retrieval.js';
 import { coerceToSchema } from './coerce.js';
 import { assembleNewsletter, countWords, overLengthStoryIds, type CompanyVars } from './assembly.js';
@@ -36,6 +38,7 @@ import {
   gate1ResumeSchema,
   gate2ResumeSchema,
   type StoryCandidate,
+  type SourceLink,
   type ResearchNote,
   type StoryDraft,
   type ReviewedStory,
@@ -49,6 +52,32 @@ const DEFAULT_AUDIENCE =
 
 function audienceFor(input: NewsletterInput): string {
   return input.audienceContext?.trim() || DEFAULT_AUDIENCE;
+}
+
+const DEFAULT_VOICE = 'Plain, confident advisor tone.';
+
+/** The publication's own voice for the drafting prompts, else the default. */
+function voiceFor(input: NewsletterInput): string {
+  return input.voice?.trim() || DEFAULT_VOICE;
+}
+
+/** Further reading links per story, from the links set on each candidate. */
+function linksFor(stories: StoryCandidate[]): Record<string, SourceLink[]> {
+  return Object.fromEntries(stories.map((s) => [s.story_id, s.source_links ?? []]));
+}
+
+// Issues checked for repeated stories: the last two cover a fortnight of a
+// weekly newsletter, the gap Carri flagged repeats across.
+const RECENT_ISSUES_CHECKED = 2;
+
+async function fetchRecentIssues(): Promise<string[]> {
+  const { data } = await supabase
+    .from('content_items')
+    .select('body')
+    .eq('type', 'newsletter')
+    .order('created_at', { ascending: false })
+    .limit(RECENT_ISSUES_CHECKED);
+  return ((data ?? []) as Array<{ body: string | null }>).map((r) => r.body ?? '').filter(Boolean);
 }
 
 async function fetchBrandTone(): Promise<string> {
@@ -119,10 +148,11 @@ const retrieveStep = createStep({
       }),
     ]);
 
-    const pool = scoreAndRank(
+    const ranked = scoreAndRank(
       [...newsHits.map(newsHitToRankable), ...contentHits.map(contentHitToRankable)],
       input.timeRange,
     );
+    const pool = excludeRecentlyUsed(ranked, await fetchRecentIssues());
     return { input, pool };
   },
 });
@@ -181,10 +211,13 @@ Use the item ids in source_ids (and the news urls when citing). Generate a uniqu
 
     // Ensure every candidate has a story_id even if the model omitted one.
     const shortlist = coerceToSchema(storyShortlistSchema, response.object ?? fallback);
-    shortlist.candidates = shortlist.candidates.map((c) => ({
-      ...c,
-      story_id: c.story_id || randomUUID(),
-    }));
+    shortlist.candidates = attachSourceLinks(
+      shortlist.candidates.map((c) => ({
+        ...c,
+        story_id: c.story_id || randomUUID(),
+      })),
+      pool,
+    );
     return { input, pool, shortlist };
   },
 });
@@ -262,6 +295,7 @@ Apply the instruction and return the revised shortlist. Keep ${input.storyCount}
         },
       });
       const revised = coerceToSchema(storyShortlistSchema, response.object ?? shortlist);
+      revised.candidates = attachSourceLinks(revised.candidates, pool);
       const revisedById = new Map(revised.candidates.map((c) => [c.story_id, c]));
       approvedStories = revised.recommended
         .map((id) => revisedById.get(id))
@@ -345,7 +379,9 @@ Key points to cover: ${JSON.stringify(story.key_points)}
 Rex's rationale: ${story.rex_rationale}
 ${note && note.research_summary ? `External research (supporting evidence only):\n${note.research_summary}\nSources: ${JSON.stringify(note.sources)}` : 'No external research — lead with the internal BTS perspective.'}
 
-Hard constraints: "Bitcoin" (capital B) = network/protocol; "bitcoin" (lowercase b) = the currency. No exclamation marks. No crypto-native slang. Plain, confident advisor tone. Lead with insight, not background.
+Hard constraints: "Bitcoin" (capital B) = network/protocol; "bitcoin" (lowercase b) = the currency. No exclamation marks. No crypto-native slang. Lead with insight, not background. No links or source list in the body: the issue adds Further reading links under each story.
+
+Voice: ${voiceFor(input)}
 
 ${NO_TOOL_INSTRUCTION}`;
 
@@ -403,7 +439,7 @@ This issue's stories: ${JSON.stringify(approvedStories.map((s) => s.working_titl
 intro: 60–80 words, sets the editorial tone for the issue ("From the team").
 outro: a brief sign-off.
 
-No exclamation marks. Plain, confident tone. ${NO_TOOL_INSTRUCTION}`;
+No exclamation marks. Voice: ${voiceFor(input)} ${NO_TOOL_INSTRUCTION}`;
         const response = await charlie.generate([{ role: 'user', content: prompt }], {
           requestContext: stepRequestContext('newsletter.draft_generation'),
           structuredOutput: {
@@ -500,13 +536,14 @@ const reviewStep = createStep({
 // ── Step 7: Assembly ──────────────────────────────────────────────────────────
 // Title reflects both the edition cadence (week/fortnight/month) and the date
 // the run was assembled, e.g. "BTS Weekly Briefing — 27 June 2026".
-function newsletterTitle(date: Date, timeRange: TimeRange): string {
+function newsletterTitle(date: Date, timeRange: TimeRange, publicationName?: string | null): string {
   const runDate = date.toLocaleDateString('en-AU', {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
   });
-  return `BTS ${editionLabel(timeRange)} Briefing — ${runDate}`;
+  const name = publicationName?.trim();
+  return name ? `${name} — ${runDate}` : `BTS ${editionLabel(timeRange)} Briefing — ${runDate}`;
 }
 
 const assembleStep = createStep({
@@ -530,11 +567,11 @@ const assembleStep = createStep({
     overLengthIds: z.array(z.string()),
   }),
   execute: async ({ inputData, runId }) => {
-    const { input, reviewed, introOutro } = inputData;
+    const { input, approvedStories, reviewed, introOutro } = inputData;
     await setWorkflowProgress(runId, 'assemble', 'Assembling the draft…');
     const company = await fetchCompanyVars();
     const now = new Date();
-    const title = newsletterTitle(now, input.timeRange);
+    const title = newsletterTitle(now, input.timeRange, input.publicationName);
     const markdown = assembleNewsletter({
       title,
       date: now,
@@ -542,6 +579,8 @@ const assembleStep = createStep({
       outro: introOutro.outro,
       stories: reviewed,
       company,
+      links: linksFor(approvedStories),
+      tagline: input.tagline,
     });
     const totalWordCount = reviewed.reduce((sum, s) => sum + s.word_count, 0);
     const overLengthIds = overLengthStoryIds(reviewed, input.targetWordCount);
@@ -640,6 +679,8 @@ const gate2Step = createStep({
             outro: introOutro.outro,
             stories: reviewed,
             company,
+            links: linksFor(approvedStories),
+            tagline: input.tagline,
           });
           totalWordCount = reviewed.reduce((sum, s) => sum + s.word_count, 0);
           overLengthIds = overLengthStoryIds(reviewed, input.targetWordCount);

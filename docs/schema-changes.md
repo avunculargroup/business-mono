@@ -6,9 +6,9 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
-## 2026-12-19 — 90-day realised volatility on `v_btc_trend`
+## 2026-12-20 — 90-day realised volatility on `v_btc_trend`
 
-`20261219100000_btc_trend_realised_vol_90d.sql` redefines `v_btc_trend` with one new column,
+`20261220200000_btc_trend_realised_vol_90d.sql` redefines `v_btc_trend` with one new column,
 `realized_vol_90d`, appended after the existing ones: the sample standard deviation of 90 daily
 log returns of the BTC/USD close × √365 × 100, NULL until 90 returns exist. Same method as
 `realized_vol_30d`. The existing columns are unchanged, so the dependent views
@@ -20,6 +20,20 @@ investment strategy addendum templates, pointed at an onchain indicator `realise
 was never created. Every pack built from those templates listed realised volatility as "not
 available". The fact registry now reads the 90-day figure from this view. No indicator row is
 added, because nothing would store observations for it.
+
+---
+
+## 2026-12-20 — Newsletter runs hand off to Mailjet
+
+`20261220150000_newsletter_mailjet_handoff.sql` adds six columns to `newsletter_runs`:
+`mailjet_handoff` (default false), `publication_name`, `tagline`, `from_bts`, `mailjet_draft_id`
+and `mailjet_handed_off_at`. It also sets `mailjet_handoff: true` on The Treasury Note's routine,
+which stays inactive.
+
+Why: a saved issue of The Treasury Note now becomes a Mailjet draft campaign. The hand-off runs
+after the final gate, often days after launch, when the launch input is gone, so the run keeps
+what it needs on its row. `mailjet_draft_id` makes the hand-off happen once per run. Only runs
+that hand off write the new columns.
 
 ---
 

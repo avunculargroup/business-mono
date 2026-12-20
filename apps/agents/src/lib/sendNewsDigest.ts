@@ -66,11 +66,13 @@ export type TeamEmailMessageFactory = (recipient: JmapAddress) => TeamEmailMessa
  * failures, and never throws — so email delivery can never fail the calling
  * routine. The transport shared by every team-wide email (news digest, market
  * report, …); callers own the rendering. Pass a factory instead of a static
- * message to personalise per recipient (e.g. a first-name greeting).
+ * message to personalise per recipient (e.g. a first-name greeting), and
+ * `recipientIds` to send to some team members only.
  */
 export async function deliverTeamEmail(
   routine: DigestRoutineRef,
   message: TeamEmailMessage | TeamEmailMessageFactory,
+  options: { recipientIds?: string[] } = {},
 ): Promise<DigestDeliveryResult> {
   const token = await loadSenderToken();
   if (!token) {
@@ -82,7 +84,7 @@ export async function deliverTeamEmail(
   }
 
   try {
-    const recipients = await loadRecipients();
+    const recipients = await loadRecipients(options.recipientIds);
     if (recipients.length === 0) {
       teamEmailLog.warn('no team_member recipients with an email — skipping');
       return { configured: true, attempted: 0, sent: 0, failed: 0 };
@@ -181,8 +183,11 @@ export async function loadSenderToken(): Promise<string | null> {
   return token ?? null;
 }
 
-/** Team members with a usable account email, as JMAP addresses. */
-async function loadRecipients(): Promise<JmapAddress[]> {
+/**
+ * Team members with a usable account email, as JMAP addresses. Pass ids to
+ * narrow it to those members (a message meant for one director, not the team).
+ */
+async function loadRecipients(onlyIds?: string[]): Promise<JmapAddress[]> {
   const { data: members, error } = await supabase.from('team_members').select('id, full_name');
   if (error) throw new Error(`Failed to load team_members: ${error.message}`);
   const nameById = new Map<string, string>();
@@ -194,6 +199,7 @@ async function loadRecipients(): Promise<JmapAddress[]> {
   const recipients: JmapAddress[] = [];
   for (const u of list.users) {
     if (!u.email || !nameById.has(u.id)) continue;
+    if (onlyIds && !onlyIds.includes(u.id)) continue;
     const name = nameById.get(u.id);
     recipients.push(name ? { name, email: u.email } : { email: u.email });
   }

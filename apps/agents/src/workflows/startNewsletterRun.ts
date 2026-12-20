@@ -3,6 +3,8 @@ import { supabase } from '@platform/db';
 import { isKeyLimitError } from '../lib/llmErrors.js';
 import { clearWorkflowProgress } from '../lib/workflowProgress.js';
 import { buildConfirmationMessage } from './newsletter/messages.js';
+import { sendGateEmail } from './newsletter/gateEmail.js';
+import { handOffToMailjet } from './newsletter/mailjetHandoff.js';
 import { newsletterInputSchema, type NewsletterInput } from './newsletter/schemas.js';
 import { createLogger } from '../lib/logger.js';
 
@@ -92,12 +94,13 @@ function statusForGatePayload(payload: GatePayload): SuspendedStatus {
   return payload.held ? 'suspended_hold' : 'suspended_gate2';
 }
 
-/** First team member with a Signal number — the default approver for scheduled runs. */
+/** Earliest-added team member with a Signal number — the default approver for scheduled runs. */
 async function defaultApproverSignal(): Promise<string | null> {
   const { data } = await supabase
     .from('team_members')
     .select('signal_number')
     .not('signal_number', 'is', null)
+    .order('created_at', { ascending: true })
     .limit(1)
     .maybeSingle();
   return (data?.signal_number as string | null) ?? null;
@@ -161,6 +164,7 @@ export async function handleRunResult(args: {
     if (signalNumber) {
       await notifySignal({ recipients: [signalNumber], message: reason });
     }
+    await sendGateEmail({ runId, signalNumber, kind: 'no_stories', message: reason });
     return;
   }
 
@@ -198,6 +202,13 @@ export async function handleRunResult(args: {
           : undefined;
       await notifySignal({ recipients: [signalNumber], message: payload.message, attachments });
     }
+    await sendGateEmail({
+      runId,
+      signalNumber,
+      kind: payload.gate === 'gate1' ? 'topics' : payload.held ? 'held' : 'draft',
+      message: payload.message,
+      draftMarkdown: payload.newsletterMarkdown,
+    });
     return;
   }
 
@@ -219,18 +230,19 @@ export async function handleRunResult(args: {
       })
       .eq('workflow_run_id', runId);
 
+    const confirmation = buildConfirmationMessage({
+      title,
+      storyCount,
+      totalWordCount,
+      hqUrl: PLATFORM_URL,
+      contentItemId,
+    });
     if (signalNumber) {
-      await notifySignal({
-        recipients: [signalNumber],
-        message: buildConfirmationMessage({
-          title,
-          storyCount,
-          totalWordCount,
-          hqUrl: PLATFORM_URL,
-          contentItemId,
-        }),
-      });
+      await notifySignal({ recipients: [signalNumber], message: confirmation });
     }
+    await sendGateEmail({ runId, signalNumber, kind: 'saved', message: confirmation });
+    // Runs that opted in (The Treasury Note) go to Mailjet as a draft campaign.
+    await handOffToMailjet({ runId, contentItemId, signalNumber });
     return;
   }
 
@@ -257,6 +269,7 @@ export async function handleRunResult(args: {
     if (signalNumber) {
       await notifySignal({ recipients: [signalNumber], message });
     }
+    await sendGateEmail({ runId, signalNumber, kind: 'failed', message });
   }
 }
 
@@ -284,6 +297,16 @@ export async function startNewsletterRun(
     requested_by: input.requestedBy ?? null,
     requested_by_signal: signalNumber,
     status: 'running',
+    // Only written when the run hands off to Mailjet, so runs without it don't
+    // depend on these columns. Kept on the row so a resumed run still has them.
+    ...(input.mailjetHandoff
+      ? {
+          mailjet_handoff: true,
+          publication_name: input.publicationName ?? null,
+          tagline: input.tagline ?? null,
+          from_bts: input.fromBts ?? null,
+        }
+      : {}),
   });
 
   const result = (await run.start({

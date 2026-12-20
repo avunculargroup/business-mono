@@ -262,8 +262,14 @@ describe('RUBRIC_OUTPUT_EXAMPLE', () => {
 });
 
 describe('RUBRIC_MAX_OUTPUT_TOKENS', () => {
-  it('bounds a runaway well below the old 4096', () => {
-    expect(RUBRIC_MAX_OUTPUT_TOKENS).toBeLessThanOrEqual(2048);
+  // The cap covers hidden reasoning as well as the JSON. At 1536 reasoning
+  // crowded out the answer (cut off mid-summary, or no text at all).
+  it('leaves room for reasoning before the answer', () => {
+    expect(RUBRIC_MAX_OUTPUT_TOKENS).toBeGreaterThanOrEqual(4096);
+  });
+
+  it('still bounds a runaway', () => {
+    expect(RUBRIC_MAX_OUTPUT_TOKENS).toBeLessThanOrEqual(8192);
   });
 });
 
@@ -273,5 +279,11 @@ describe('retryNote after a cut-off response', () => {
     expect(note).toContain('cut off');
     expect(note).toContain('order shown');
     expect(note).toContain('end the object after flags');
+  });
+
+  it('treats a cut-off with no text at all the same way', () => {
+    const note = retryNote('The model stopped because it reached its maximum output length before finishing. The step produced no text or tool calls; increase maxOutputTokens to leave room for the answer.');
+    expect(note).toContain('cut off');
+    expect(note).not.toContain('increase maxOutputTokens');
   });
 });

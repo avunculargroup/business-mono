@@ -5,6 +5,7 @@ import {
   buildConfirmationMessage,
   buildNoStoriesMessage,
   editionLabel,
+  toEmailText,
 } from './messages.js';
 import type { StoryCandidate, ReviewedStory } from './schemas.js';
 
@@ -128,5 +129,43 @@ describe('buildConfirmationMessage', () => {
     });
     expect(msg).toContain('"BTS Newsletter — May 2026" — 5 stories, 1200 words');
     expect(msg).toContain('https://hq.example/content/abc-123');
+  });
+});
+
+describe('toEmailText', () => {
+  it('swaps the gate-1 Signal reply instructions for email ones', () => {
+    const signal = buildGate1Message({
+      candidates: [candidate('a', 'Story A'), candidate('b', 'Story B')],
+      recommendedIds: ['a'],
+      timeRange: 'week',
+    });
+    const email = toEmailText(signal);
+
+    expect(email).toContain('Here are my top picks:');
+    expect(email).toContain('Approve them, or ask for a swap, in HQ.');
+    expect(email).not.toContain('Reply "go"');
+    expect(email).not.toContain('reply to approve');
+    expect(email).toContain('1. Story A');
+    expect(email).toContain('A. Story B');
+  });
+
+  it('swaps the gate-2 reply list for a line pointing to the draft and HQ', () => {
+    const signal = buildGate2Message({
+      stories: [reviewed('a', 'Story A', 8)],
+      totalWordCount: 250,
+      timeRange: 'week',
+      overLengthIds: [],
+    });
+    const email = toEmailText(signal);
+
+    expect(email).toContain('The full draft is below. In HQ you can publish it');
+    expect(email).not.toContain('Full draft attached');
+    expect(email).not.toContain('"publish"');
+    expect(email).toContain('Story 1 "Story A" — 8/10');
+  });
+
+  it('leaves a message without Signal instructions unchanged', () => {
+    const msg = buildNoStoriesMessage({ timeRange: 'week', poolSize: 0 });
+    expect(toEmailText(msg)).toBe(msg);
   });
 });

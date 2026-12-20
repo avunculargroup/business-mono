@@ -1,0 +1,177 @@
+/**
+ * After a newsletter issue is saved, hand it to Mailjet as a draft campaign
+ * and tell the director it's there.
+ *
+ * Only for runs started with mailjetHandoff (The Treasury Note's routine sets
+ * mailjet_handoff), whose settings are kept on the newsletter_runs row so a
+ * resumed run still knows them. The hand-off makes a *draft*: nothing goes to
+ * subscribers until a person sends it from Mailjet.
+ *
+ * Best-effort, like the gate emails: it never throws, so a Mailjet outage or a
+ * missing key leaves the saved issue untouched and the run completed. Runs at
+ * most once per run (mailjet_draft_id on the row).
+ */
+
+import { supabase } from '@platform/db';
+import { createLogger } from '../../lib/logger.js';
+import {
+  createCampaignDraft,
+  mailjetConfigFromEnv,
+  missingMailjetSettings,
+  type MailjetConfig,
+} from '../../lib/mailjet.js';
+import { loadCompanyFooter } from '../../lib/sendNewsDigest.js';
+import type { CompanyFooter } from '../../lib/emailLayout.js';
+import { MAILJET_APP_URL, sendGateEmail } from './gateEmail.js';
+import { renderSubscriberEmail, type FromBts } from './subscriberEmail.js';
+
+const log = createLogger('newsletter-mailjet');
+
+// newsletter_runs isn't fully in the generated Database types. Cast at the boundary.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyClient = { from: (table: string) => any };
+
+interface RunRow {
+  publication_name?: string | null;
+  tagline?: string | null;
+  mailjet_handoff?: boolean | null;
+  from_bts?: FromBts | null;
+  mailjet_draft_id?: string | null;
+}
+
+export interface HandoffDeps {
+  db: AnyClient;
+  config: () => MailjetConfig | null;
+  missing: () => string[];
+  createDraft: typeof createCampaignDraft;
+  company: () => Promise<CompanyFooter>;
+  notify: typeof sendGateEmail;
+}
+
+const defaultDeps: HandoffDeps = {
+  db: supabase as unknown as AnyClient,
+  config: () => mailjetConfigFromEnv(),
+  missing: () => missingMailjetSettings(),
+  createDraft: createCampaignDraft,
+  company: loadCompanyFooter,
+  notify: sendGateEmail,
+};
+
+/** The active information-only notice, verbatim, or null if none is active. */
+async function activeNotice(db: AnyClient): Promise<string | null> {
+  try {
+    const { data } = await db
+      .from('compliance_documents')
+      .select('body')
+      .eq('doc_type', 'information_notice')
+      .eq('status', 'active')
+      .maybeSingle();
+    const body = (data?.body as string | undefined)?.trim();
+    return body || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Record the hand-off in agent_activity. Best-effort. */
+async function logActivity(
+  db: AnyClient,
+  args: { runId: string; contentItemId: string; status: 'auto' | 'error'; detail: Record<string, unknown> },
+): Promise<void> {
+  try {
+    await db.from('agent_activity').insert({
+      agent_name: 'charlie',
+      action: 'newsletter_mailjet_draft',
+      status: args.status,
+      trigger_type: 'agent',
+      workflow_run_id: args.runId,
+      entity_type: 'content_item',
+      entity_id: args.contentItemId,
+      proposed_actions: [{ type: 'mailjet_campaign_draft', ...args.detail }],
+    });
+  } catch (err) {
+    log.warn({ err, runId: args.runId }, 'agent_activity insert failed (continuing)');
+  }
+}
+
+export async function handOffToMailjet(
+  args: { runId: string; contentItemId: string; signalNumber: string | null },
+  deps: HandoffDeps = defaultDeps,
+): Promise<'skipped' | 'not_set_up' | 'created' | 'failed'> {
+  const { runId, contentItemId, signalNumber } = args;
+  const { db } = deps;
+  try {
+    const { data: run } = (await db
+      .from('newsletter_runs')
+      .select('*')
+      .eq('workflow_run_id', runId)
+      .maybeSingle()) as { data: RunRow | null };
+    if (!run?.mailjet_handoff) return 'skipped';
+    if (run.mailjet_draft_id) return 'skipped';
+
+    const publication = run.publication_name?.trim() || 'The newsletter';
+    const config = deps.config();
+    if (!config) {
+      const missing = deps.missing();
+      await deps.notify({
+        runId,
+        signalNumber,
+        kind: 'mailjet_not_set_up',
+        message: `${publication} is saved in HQ, but I couldn't make the draft campaign in Mailjet yet.\n\nHQ needs these settings on the agents service in Railway: ${missing.join(', ')}. Once they're in, the next issue goes to Mailjet as a draft by itself. For this one, you can copy the issue from HQ into Mailjet.`,
+      });
+      return 'not_set_up';
+    }
+
+    const { data: item, error } = await db
+      .from('content_items')
+      .select('title, body')
+      .eq('id', contentItemId)
+      .maybeSingle();
+    if (error || !item?.body) throw new Error(`content_item ${contentItemId} not found`);
+
+    const [company, notice] = await Promise.all([deps.company(), activeNotice(db)]);
+    const email = renderSubscriberEmail({
+      title: (item.title as string) ?? publication,
+      markdown: item.body as string,
+      publicationName: publication,
+      tagline: run.tagline,
+      company,
+      notice,
+      fromBts: run.from_bts,
+    });
+
+    const { id } = await deps.createDraft(config, {
+      title: email.subject,
+      subject: email.subject,
+      senderName: publication,
+      html: email.html,
+      text: email.text,
+    });
+
+    await db
+      .from('newsletter_runs')
+      .update({ mailjet_draft_id: String(id), mailjet_handed_off_at: new Date().toISOString() })
+      .eq('workflow_run_id', runId);
+    await logActivity(db, { runId, contentItemId, status: 'auto', detail: { draft_id: id, list_id: config.listId } });
+
+    await deps.notify({
+      runId,
+      signalNumber,
+      kind: 'mailjet_ready',
+      message: `${email.subject} is ready in Mailjet\n\nIt's a draft campaign to your subscriber list, and nothing has gone to readers. In Mailjet, open the draft, send yourself a test, then send it or schedule it for Tuesday morning.`,
+      buttonHref: MAILJET_APP_URL,
+    });
+    return 'created';
+  } catch (err) {
+    log.warn({ err, runId }, 'Mailjet hand-off failed (continuing)');
+    const reason = err instanceof Error ? err.message : String(err);
+    await logActivity(db, { runId, contentItemId, status: 'error', detail: { error: reason.slice(0, 300) } });
+    await deps.notify({
+      runId,
+      signalNumber,
+      kind: 'mailjet_failed',
+      message: `The issue is saved in HQ, but Mailjet didn't take the draft campaign.\n\nThe error was: ${reason.slice(0, 300)}\n\nYou can copy the issue from HQ into Mailjet for this week.`,
+    });
+    return 'failed';
+  }
+}
