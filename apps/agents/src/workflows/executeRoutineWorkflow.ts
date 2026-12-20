@@ -813,6 +813,9 @@ async function runNewsletter(
     story_count?: number;
     target_word_count?: number;
     audience_context?: string;
+    publication_name?: string;
+    tagline?: string;
+    voice?: string;
     monthly_guard?: boolean;
     one_off?: boolean;
   };
@@ -857,6 +860,9 @@ async function runNewsletter(
     storyCount: cfg.story_count ?? 5,
     targetWordCount: cfg.target_word_count ?? 250,
     audienceContext: cfg.audience_context,
+    publicationName: cfg.publication_name,
+    tagline: cfg.tagline,
+    voice: cfg.voice,
     triggerSource: cfg.one_off ? 'web' : 'schedule',
   });
 

@@ -7,8 +7,11 @@ import {
   newsHitToRankable,
   TIME_RANGE_DAYS,
   NEWSLETTER_RETRIEVAL_THRESHOLD,
+  excludeRecentlyUsed,
+  attachSourceLinks,
   type RankableHit,
 } from './retrieval.js';
+import type { RetrievedItem, StoryCandidate } from './schemas.js';
 
 const NOW = new Date('2026-05-31T00:00:00Z').getTime();
 
@@ -131,5 +134,73 @@ describe('hit normalisation', () => {
       created_at: '2026-06-01T00:00:00Z',
       similarity: 0.82,
     });
+  });
+});
+
+function item(id: string, url: string | null, title: string | null = `Item ${id}`): RetrievedItem {
+  return {
+    id,
+    source_table: url ? 'news_items' : 'content_items',
+    title,
+    summary: null,
+    body_excerpt: null,
+    url,
+    similarity_score: 0.5,
+    recency_score: 0.5,
+    composite_score: 0.5,
+    created_at: null,
+  };
+}
+
+function cand(id: string, sourceIds: string[]): StoryCandidate {
+  return {
+    story_id: id,
+    working_title: id,
+    angle: '',
+    key_points: [],
+    source_ids: sourceIds,
+    relevance_score: 7,
+    data_completeness: 7,
+    needs_research: false,
+    rex_rationale: '',
+  };
+}
+
+describe('excludeRecentlyUsed', () => {
+  it('drops news whose link ran in a recent issue and keeps the rest', () => {
+    const pool = [item('a', 'https://news.example/a'), item('b', 'https://news.example/b'), item('c', null)];
+    const issue = '## Old story\n\nFurther reading: [A](https://news.example/a)';
+
+    expect(excludeRecentlyUsed(pool, [issue]).map((i) => i.id)).toEqual(['b', 'c']);
+  });
+
+  it('keeps the whole pool when there are no recent issues', () => {
+    const pool = [item('a', 'https://news.example/a')];
+    expect(excludeRecentlyUsed(pool, [])).toEqual(pool);
+  });
+});
+
+describe('attachSourceLinks', () => {
+  const pool = [
+    item('a', 'https://news.example/a', 'Strategy buys more'),
+    item('b', 'https://www.other.example/b', null),
+    item('c', 'https://news.example/c'),
+    item('d', null),
+  ];
+
+  it('links each story to the news it cites, at most two, skipping internal items', () => {
+    const [out] = attachSourceLinks([cand('s1', ['d', 'a', 'b', 'c'])], pool);
+
+    expect(out!.source_links).toEqual([
+      { title: 'Strategy buys more', url: 'https://news.example/a' },
+      { title: 'other.example', url: 'https://www.other.example/b' },
+    ]);
+  });
+
+  it('ignores links Rex supplied and ids that are not in the pool', () => {
+    const rexOutput = { ...cand('s1', ['zzz']), source_links: [{ title: 'Made up', url: 'https://fake.example' }] };
+    const [out] = attachSourceLinks([rexOutput], pool);
+
+    expect(out!.source_links).toEqual([]);
   });
 });
