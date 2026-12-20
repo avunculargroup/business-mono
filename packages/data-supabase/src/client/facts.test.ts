@@ -40,6 +40,55 @@ const LIVE_MACRO_LABELS = [
   'AU Bus. Confidence',
 ];
 
+/**
+ * The live `onchain_indicators` keys that hold stored observations (derivation
+ * not `derived`). A derived indicator such as `realized_vol_30d` has a catalogue
+ * row and no observations, so an `onchain` fact pointed at one would never
+ * resolve either.
+ */
+const LIVE_STORED_ONCHAIN_KEYS = [
+  'active_addresses',
+  'block_height',
+  'btc_price_aud',
+  'btc_price_usd',
+  'difficulty',
+  'etf_net_assets',
+  'etf_net_flow',
+  'fear_greed',
+  'hash_rate',
+  'miner_fees_total',
+  'miner_revenue_total',
+  'next_difficulty_adjustment',
+  'pool_concentration_top',
+  'realised_cap',
+  'supply',
+];
+
+/** The `v_btc_trend` columns, as 20261220200000 leaves the view. */
+const LIVE_TREND_COLUMNS = [
+  'close',
+  'ma_50d',
+  'ma_200d',
+  'ma_200w',
+  'mayer_multiple',
+  'ma_cross_spread_pct',
+  'above_200d',
+  'realized_vol_30d',
+  'rsi_14',
+  'drawdown_pct',
+  'realized_vol_90d',
+];
+
+/** The newest day of `v_btc_trend`, as the view returns it. */
+const TREND_ROWS = [
+  {
+    observed_at: '2026-09-18',
+    close: 116210.4,
+    realized_vol_30d: 38.412,
+    realized_vol_90d: 41.268,
+  },
+];
+
 const MACRO_ROWS = [
   {
     short_label: 'RBA Cash Rate',
@@ -83,6 +132,7 @@ function seed(client: FakeSupabaseClient): void {
   client.__setResponse('client_disclosures', { data: { id: 'ack-1' }, error: null });
   client.__setResponse('onchain_indicators', { data: ONCHAIN_ROWS, error: null });
   client.__setResponse('economic_indicators', { data: MACRO_ROWS, error: null });
+  client.__setResponse('v_btc_trend', { data: TREND_ROWS, error: null });
 }
 
 describe('the fact registry', () => {
@@ -100,6 +150,29 @@ describe('the fact registry', () => {
         `${key} points at "${ref}", which is not a metric key any economic_indicators `
           + 'row produces. AU_CASH_RATE and AU_CPI_ANNUAL were exactly this.',
       ).toContain(ref);
+    }
+  });
+
+  it('names an onchain series that stores observations', () => {
+    const live = new Set(LIVE_STORED_ONCHAIN_KEYS);
+
+    for (const [key, source] of Object.entries(FACT_SOURCES)) {
+      if (source.kind !== 'onchain') continue;
+      expect(
+        live,
+        `${key} points at "${source.ref}", which is not an onchain indicator with stored `
+          + 'observations. realised_vol_90d was exactly this.',
+      ).toContain(source.ref);
+    }
+  });
+
+  it('names a trend fact by a column v_btc_trend has, with its unit and decimals', () => {
+    for (const [key, source] of Object.entries(FACT_SOURCES)) {
+      if (source.kind !== 'trend') continue;
+      expect(LIVE_TREND_COLUMNS, `${key} is not a v_btc_trend column`).toContain(source.ref);
+      // The view carries no unit or decimals, so the registry has to.
+      expect(source.unit, `${key} has no unit`).toBeDefined();
+      expect(source.decimals, `${key} has no decimals`).toBeDefined();
     }
   });
 
@@ -202,6 +275,69 @@ describe('resolveFacts', () => {
     expect(facts).toEqual([]);
     expect(absent).toEqual([
       expect.objectContaining({ key: 'au_cpi_annual', reason: 'source_unavailable' }),
+    ]);
+  });
+
+  it('resolves 90-day realised volatility from v_btc_trend', async () => {
+    const client = createFakeSupabase();
+    seed(client);
+
+    const { facts, absent } = await resolveFacts(adapterFor(client), readContext, [
+      'btc_realised_vol_90d',
+    ]);
+
+    expect(absent).toEqual([]);
+    expect(facts).toEqual([
+      expect.objectContaining({
+        key: 'btc_realised_vol_90d',
+        label: 'Realised volatility, 90 day',
+        value: '41.3%',
+        asAt: '2026-09-18',
+        basis: 'derived',
+        sourceName: 'Bitcoin Treasury Solutions',
+      }),
+    ]);
+
+    // The sign is in the value, so no unit follows it.
+    expect(facts[0]!.unit).toBeUndefined();
+
+    const [trend] = client.__buildersFor('v_btc_trend');
+    expect(trend!.order).toHaveBeenCalledWith('observed_at', { ascending: false });
+    expect(trend!.limit).toHaveBeenCalledWith(1);
+    // Not looked up as an indicator, where it never existed.
+    expect(client.__buildersFor('onchain_indicators')).toHaveLength(0);
+  });
+
+  it('states no data when the newest day has too little history for the window', async () => {
+    const client = createFakeSupabase();
+    seed(client);
+    client.__setResponse('v_btc_trend', {
+      data: [{ observed_at: '2026-09-18', close: 116210.4, realized_vol_90d: null }],
+      error: null,
+    });
+
+    const { facts, absent } = await resolveFacts(adapterFor(client), readContext, [
+      'btc_realised_vol_90d',
+    ]);
+
+    // An older day's figure is not served as today's.
+    expect(facts).toEqual([]);
+    expect(absent).toEqual([
+      expect.objectContaining({ key: 'btc_realised_vol_90d', reason: 'no_data' }),
+    ]);
+  });
+
+  it('states the source unavailable when the view returns nothing', async () => {
+    const client = createFakeSupabase();
+    seed(client);
+    client.__setResponse('v_btc_trend', { data: [], error: null });
+
+    const { absent } = await resolveFacts(adapterFor(client), readContext, [
+      'btc_realised_vol_90d',
+    ]);
+
+    expect(absent).toEqual([
+      expect.objectContaining({ key: 'btc_realised_vol_90d', reason: 'source_unavailable' }),
     ]);
   });
 });

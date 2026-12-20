@@ -5,6 +5,7 @@ import type {
   ReadContext,
   ResolvedFacts,
 } from '@platform/data';
+import type { Database } from '@platform/db';
 import { macroMetricKey } from '@platform/shared';
 import { requireDisclosure, type ClientAdapterContext } from './context';
 
@@ -30,8 +31,12 @@ import { requireDisclosure, type ClientAdapterContext } from './context';
  * work again.
  */
 export interface FactSource {
-  /** Which indicator table holds it. */
-  kind: 'onchain' | 'macro';
+  /**
+   * Where it is read from: an indicator table, or (`trend`) a column of
+   * `v_btc_trend`, for figures derived from the price series in the database
+   * and never stored as observations.
+   */
+  kind: 'onchain' | 'macro' | 'trend';
   /**
    * The platform's unified metric key: `onchain_indicators.key` unprefixed, or
    * `macro:<slug of short_label>` via `macroMetricKey`.
@@ -43,12 +48,20 @@ export interface FactSource {
    * any other column. Both facts resolved to `AbsentFact` on every pack ever
    * generated. `macroMetricKey` is the scheme the findings engine, the
    * divergence-pair seeds and the Brief already share; there is no second one.
+   *
+   * For `trend`, the `v_btc_trend` column.
    */
   ref: string;
   label: string;
   basis: Fact['basis'];
   complianceClass: Extract<ComplianceClass, 'neutral' | 'valuation_adjacent'>;
   expectedCadenceDays: number;
+  /**
+   * Unit and decimals for a `trend` fact. The indicator tables carry these per
+   * row; a view column has no row to carry them, so the registry does.
+   */
+  unit?: string;
+  decimals?: number;
 }
 
 export const FACT_SOURCES: Readonly<Record<string, FactSource>> = Object.freeze({
@@ -69,12 +82,19 @@ export const FACT_SOURCES: Readonly<Record<string, FactSource>> = Object.freeze(
     expectedCadenceDays: 1,
   },
   btc_realised_vol_90d: {
-    kind: 'onchain',
-    ref: 'realised_vol_90d',
+    // It was `kind: 'onchain', ref: 'realised_vol_90d'`, an indicator that was
+    // never created — the only volatility indicator is `realized_vol_30d`, and
+    // that is derived in `v_btc_trend` with no observations stored — so this
+    // resolved to an AbsentFact on every pack ever generated. The 90-day figure
+    // is now a column of the same view, computed the same way.
+    kind: 'trend',
+    ref: 'realized_vol_90d',
     label: 'Realised volatility, 90 day',
     basis: 'derived',
     complianceClass: 'valuation_adjacent',
     expectedCadenceDays: 1,
+    unit: 'percent',
+    decimals: 1,
   },
   au_cpi_annual: {
     kind: 'macro',
@@ -231,6 +251,49 @@ async function readMacro(
   return out;
 }
 
+type TrendColumn = Exclude<
+  keyof Database['public']['Views']['v_btc_trend']['Row'],
+  'observed_at'
+>;
+
+/**
+ * The newest day of `v_btc_trend`, for the columns asked for.
+ *
+ * Only the newest day: a column that is null there (too little history for its
+ * window) is a series not answering today, not a reason to serve an older
+ * value as if it were current.
+ */
+async function readTrend(
+  adapter: ClientAdapterContext,
+  refs: string[],
+): Promise<Map<string, ObservationRow>> {
+  const out = new Map<string, ObservationRow>();
+  if (refs.length === 0) return out;
+
+  const { data } = await adapter.client
+    .from('v_btc_trend')
+    .select('*')
+    .order('observed_at', { ascending: false })
+    .limit(1);
+
+  const latest = data?.at(0);
+  if (!latest) return out;
+
+  for (const ref of refs) {
+    if (!(ref in latest) || ref === 'observed_at') continue;
+    out.set(ref, {
+      value: latest[ref as TrendColumn],
+      at: latest.observed_at,
+      decimals: null,
+      unit: null,
+      provider: null,
+      label: null,
+    });
+  }
+
+  return out;
+}
+
 /**
  * Resolves fact keys to facts, and everything else to stated absences.
  *
@@ -260,11 +323,16 @@ export async function resolveFacts(
   const macroRefs = known
     .filter((key) => FACT_SOURCES[key]!.kind === 'macro')
     .map((key) => FACT_SOURCES[key]!.ref);
+  const trendRefs = known
+    .filter((key) => FACT_SOURCES[key]!.kind === 'trend')
+    .map((key) => FACT_SOURCES[key]!.ref);
 
-  const [onchain, macro] = await Promise.all([
+  const [onchain, macro, trend] = await Promise.all([
     readOnchain(adapter, onchainRefs),
     readMacro(adapter, macroRefs),
+    readTrend(adapter, trendRefs),
   ]);
+  const bySource = { onchain, macro, trend };
 
   const facts: Fact[] = [];
   const absent: AbsentFact[] = unknown.map((key) => ({
@@ -278,9 +346,9 @@ export async function resolveFacts(
 
   for (const key of known) {
     const source = FACT_SOURCES[key]!;
-    const row = (source.kind === 'onchain' ? onchain : macro).get(source.ref);
+    const row = bySource[source.kind].get(source.ref);
 
-    if (!row || row.at === null) {
+    if (!row || row.at === null || row.value === null) {
       absent.push({
         key,
         label: source.label,
@@ -292,14 +360,15 @@ export async function resolveFacts(
       continue;
     }
 
+    const unit = row.unit ?? source.unit ?? null;
     facts.push({
       key,
       label: source.label,
-      value: format(row.value ?? 0, row.decimals, row.unit),
+      value: format(row.value, row.decimals ?? source.decimals ?? null, unit),
       // A percentage already carries its sign in `value`, and every renderer
       // appends `unit` after the value, so passing it on as well printed
       // "3.85% percent" on every pack.
-      unit: isPercent(row.unit) ? undefined : (row.unit ?? undefined),
+      unit: isPercent(unit) ? undefined : (unit ?? undefined),
       asAt: row.at,
       sourceName: row.provider ?? 'Bitcoin Treasury Solutions',
       basis: source.basis,

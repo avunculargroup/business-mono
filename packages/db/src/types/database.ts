@@ -9501,6 +9501,7 @@ export type Database = {
           mayer_multiple: number | null
           observed_at: string | null
           realized_vol_30d: number | null
+          realized_vol_90d: number | null
           rsi_14: number | null
         }
         ComputedFields: never
