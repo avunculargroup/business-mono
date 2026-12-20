@@ -23,6 +23,19 @@ export const newsletterInputSchema = z.object({
   publicationName: z.string().nullish(),
   tagline: z.string().nullish(),
   voice: z.string().nullish(),
+  // Once the issue is saved, make it a draft campaign in Mailjet (never sent)
+  // and email the director. Off unless the routine sets mailjet_handoff.
+  mailjetHandoff: z.boolean().nullish(),
+  // The optional "From BTS" slot in the subscriber email: a line pointing
+  // readers to a paid offer. Left out of the email unless text and url are set.
+  fromBts: z
+    .object({
+      text: z.string(),
+      url: z.string(),
+      label: z.string().nullish(),
+      heading: z.string().nullish(),
+    })
+    .nullish(),
   triggerSource: z.enum(['signal', 'schedule', 'web']).default('signal'),
   requestedBy: z.string().optional(),        // team_members.id
   requestedBySignal: z.string().optional(),  // sender E.164 for gate replies

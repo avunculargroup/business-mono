@@ -4,6 +4,7 @@ import { isKeyLimitError } from '../lib/llmErrors.js';
 import { clearWorkflowProgress } from '../lib/workflowProgress.js';
 import { buildConfirmationMessage } from './newsletter/messages.js';
 import { sendGateEmail } from './newsletter/gateEmail.js';
+import { handOffToMailjet } from './newsletter/mailjetHandoff.js';
 import { newsletterInputSchema, type NewsletterInput } from './newsletter/schemas.js';
 import { createLogger } from '../lib/logger.js';
 
@@ -240,6 +241,8 @@ export async function handleRunResult(args: {
       await notifySignal({ recipients: [signalNumber], message: confirmation });
     }
     await sendGateEmail({ runId, signalNumber, kind: 'saved', message: confirmation });
+    // Runs that opted in (The Treasury Note) go to Mailjet as a draft campaign.
+    await handOffToMailjet({ runId, contentItemId, signalNumber });
     return;
   }
 
@@ -294,6 +297,16 @@ export async function startNewsletterRun(
     requested_by: input.requestedBy ?? null,
     requested_by_signal: signalNumber,
     status: 'running',
+    // Only written when the run hands off to Mailjet, so runs without it don't
+    // depend on these columns. Kept on the row so a resumed run still has them.
+    ...(input.mailjetHandoff
+      ? {
+          mailjet_handoff: true,
+          publication_name: input.publicationName ?? null,
+          tagline: input.tagline ?? null,
+          from_bts: input.fromBts ?? null,
+        }
+      : {}),
   });
 
   const result = (await run.start({

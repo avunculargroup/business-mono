@@ -37,7 +37,16 @@ import { toEmailText } from './messages.js';
 
 const log = createLogger('newsletter-email');
 
-export type GateEmailKind = 'topics' | 'draft' | 'held' | 'saved' | 'no_stories' | 'failed';
+export type GateEmailKind =
+  | 'topics'
+  | 'draft'
+  | 'held'
+  | 'saved'
+  | 'no_stories'
+  | 'failed'
+  | 'mailjet_ready'
+  | 'mailjet_not_set_up'
+  | 'mailjet_failed';
 
 const SUBJECT: Record<GateEmailKind, string> = {
   topics: "Newsletter: pick this week's stories",
@@ -46,6 +55,9 @@ const SUBJECT: Record<GateEmailKind, string> = {
   saved: 'Newsletter saved: ready to schedule',
   no_stories: 'Newsletter: no stories to run',
   failed: "Newsletter: the run didn't finish",
+  mailjet_ready: 'Newsletter: the draft campaign is ready in Mailjet',
+  mailjet_not_set_up: "Newsletter: saved, but Mailjet isn't set up yet",
+  mailjet_failed: "Newsletter: saved, but the Mailjet draft didn't work",
 };
 
 const BUTTON_LABEL: Record<GateEmailKind, string> = {
@@ -55,7 +67,13 @@ const BUTTON_LABEL: Record<GateEmailKind, string> = {
   saved: 'Open it in HQ',
   no_stories: 'Open HQ',
   failed: 'Open HQ',
+  mailjet_ready: 'Open Mailjet',
+  mailjet_not_set_up: 'Open it in HQ',
+  mailjet_failed: 'Open it in HQ',
 };
+
+/** Where the Mailjet-ready email's button goes. */
+export const MAILJET_APP_URL = 'https://app.mailjet.com/';
 
 export interface GateEmailInput {
   kind: GateEmailKind;
@@ -65,6 +83,8 @@ export interface GateEmailInput {
   draftMarkdown?: string;
   /** Absolute base URL of the internal app; the button is omitted when unset. */
   webAppUrl?: string;
+  /** Overrides where the button goes (the Mailjet-ready email opens Mailjet). */
+  buttonHref?: string;
   company: CompanyFooter;
 }
 
@@ -118,7 +138,11 @@ export function renderGateEmail(input: GateEmailInput): RenderedEmail {
   const rest = lines.slice(1).join('\n').trim();
   const heading = rest ? (lines[0] ?? '').trim() : subject;
   const body = rest || input.message.trim();
-  const href = input.webAppUrl ? `${input.webAppUrl.replace(/\/$/, '')}/content` : null;
+  const href = input.buttonHref
+    ? safeHref(input.buttonHref)
+    : input.webAppUrl
+      ? `${input.webAppUrl.replace(/\/$/, '')}/content`
+      : null;
   const showDraft = (kind === 'draft' || kind === 'held') && Boolean(input.draftMarkdown?.trim());
 
   // ── Plain-text part ──────────────────────────────────────────────────────
@@ -185,6 +209,7 @@ export async function sendGateEmail(args: {
   kind: GateEmailKind;
   message: string;
   draftMarkdown?: string;
+  buttonHref?: string;
 }): Promise<void> {
   try {
     const [company, id] = await Promise.all([loadCompanyFooter(), approverId(args.signalNumber)]);
@@ -193,6 +218,7 @@ export async function sendGateEmail(args: {
       message: args.message,
       draftMarkdown: args.draftMarkdown,
       webAppUrl: process.env['WEB_APP_URL'],
+      buttonHref: args.buttonHref,
       company,
     });
     await deliverTeamEmail(
