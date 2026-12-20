@@ -96,7 +96,12 @@ const routineSchema = z.object({
   timezone: z.string(),
 });
 
-const newsJudgeSchema = z.object({
+// No bounds on the shortlist. min(1) rejected the whole response when the
+// model returned an empty list, and a thrown error read as a broken judge.
+// An empty list now gets one retry with a note saying so (rankNewsCandidates),
+// and an empty list after that means nothing in the pool fit, not a failure.
+// The upper bound is the routine's max_curated, applied in code.
+export const newsJudgeSchema = z.object({
   shortlist: z
     .array(
       z.object({
@@ -104,8 +109,7 @@ const newsJudgeSchema = z.object({
           .describe('The verbatim candidate index from the input list.'),
       }),
     )
-    .min(1)
-    .max(20),
+    .describe('The most relevant candidates, most relevant first. Leave it empty only if no candidate is relevant to this category.'),
 });
 
 const curationSelectSchema = z.object({
@@ -959,7 +963,7 @@ interface JudgeCandidate {
   published_at: string | null;
 }
 
-async function rankNewsCandidates(input: {
+export async function rankNewsCandidates(input: {
   category: NewsCategory;
   candidates: JudgeCandidate[];
   max: number;
@@ -978,12 +982,19 @@ async function rankNewsCandidates(input: {
     `Candidates:\n${lines}`;
 
   // Two attempts: a corrective nudge on the second, mirroring the extractor.
+  // An empty shortlist from a pool larger than the cap is retried once too:
+  // on 17 Dec the model returned one and then picked stories on the retry.
   let lastError: string | null = null;
+  let empty: z.infer<typeof newsJudgeSchema> | null = null;
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     const prompt = attempt === 1
       ? basePrompt
-      : `${basePrompt}\n\nYour previous response did not satisfy the schema. ` +
-        `Return ONLY a valid object matching the schema now — an array of objects with an "index" field, no prose, no code fences.`;
+      : empty
+        ? `${basePrompt}\n\nYour previous response returned an empty shortlist. ` +
+          `Pick up to ${input.max} candidates that are relevant to ${input.category}, most relevant first. ` +
+          `Leave the shortlist empty only if none of them is.`
+        : `${basePrompt}\n\nYour previous response did not satisfy the schema. ` +
+          `Return ONLY a valid object matching the schema now — an array of objects with an "index" field, no prose, no code fences.`;
     try {
       const response = await getNewsJudge().generate(
         [{ role: 'user', content: prompt }],
@@ -996,12 +1007,20 @@ async function rankNewsCandidates(input: {
         },
       );
       const obj = response.object as z.infer<typeof newsJudgeSchema> | undefined;
-      if (obj) return { data: obj, reason: null };
+      if (obj && obj.shortlist.length > 0) return { data: obj, reason: null };
+      if (obj) {
+        empty = obj;
+        continue;
+      }
+      empty = null;
       lastError = 'no_object_returned';
     } catch (err) {
+      empty = null;
       lastError = err instanceof Error ? err.message : String(err);
     }
   }
+  // An empty shortlist that validated is the judge's answer: nothing fit.
+  if (empty) return { data: empty, reason: null };
   ingestLog.warn(
     { category: input.category, candidate_count: input.candidates.length, reason: lastError },
     'judge failed after retry',
@@ -1176,6 +1195,9 @@ async function runNewsIngest(
         .map((s) => fresh[s.index])
         .filter((c): c is FreshCandidate => Boolean(c));
       ingestLog.info({ selected: shortlist.length, of: fresh.length }, 'judge selected');
+    } else if (ranked) {
+      shortlist = [];
+      ingestLog.info({ fresh_pool: fresh.length }, 'judge found no relevant candidates');
     } else {
       shortlist = [];
       judgeFailed = true;
