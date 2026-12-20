@@ -20,6 +20,12 @@ vi.mock('@platform/signal', () => ({
     sendMessage = sendMessage;
   },
 }));
+// The gate email is best-effort and has its own tests; here we only check it is
+// sent at each step, so stub it rather than drive the Fastmail transport.
+const sendGateEmail = vi.fn(async (_args: unknown) => undefined);
+vi.mock('./newsletter/gateEmail.js', () => ({
+  sendGateEmail: (args: unknown) => sendGateEmail(args),
+}));
 vi.mock('../mastra/index.js', () => ({
   mastra: { getWorkflow: () => ({ getWorkflowRunById, createRun }) },
 }));
@@ -137,6 +143,17 @@ describe('handleRunResult — no stories', () => {
         pending_decision: null,
       }),
     );
+  });
+
+  it('emails the reason too, even when no Signal number is known', async () => {
+    sendGateEmail.mockClear();
+    await handleRunResult({ runId: 'run-9', result: noStoriesResult, signalNumber: null });
+    expect(sendGateEmail).toHaveBeenCalledWith({
+      runId: 'run-9',
+      signalNumber: null,
+      kind: 'no_stories',
+      message: noStoriesResult.result.reason,
+    });
   });
 
   it('sends the reason to Signal when an approver number is known', async () => {
@@ -294,5 +311,66 @@ describe('resumeNewsletterRun', () => {
     expect(lastUpdate?.update).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'failed', pending_decision: null }),
     );
+  });
+});
+
+describe('handleRunResult — gate emails', () => {
+  beforeEach(() => {
+    fakeSupabase.from.mockClear();
+    fakeSupabase.__responses.clear();
+    fakeSupabase.__builders.length = 0;
+    sendMessage.mockReset();
+    sendGateEmail.mockClear();
+  });
+
+  it('emails the story picks at gate 1', async () => {
+    await handleRunResult({
+      runId: 'run-5',
+      result: {
+        status: 'suspended',
+        suspended: [['gate1']],
+        steps: { gate1: { suspendPayload: { message: 'pick stories' } } },
+      },
+      signalNumber: '+15551234567',
+    });
+    expect(sendGateEmail).toHaveBeenCalledWith({
+      runId: 'run-5',
+      signalNumber: '+15551234567',
+      kind: 'topics',
+      message: 'pick stories',
+      draftMarkdown: undefined,
+    });
+  });
+
+  it('emails the draft at gate 2, and marks a hold as one', async () => {
+    await handleRunResult({
+      runId: 'run-6',
+      result: {
+        status: 'suspended',
+        suspended: [['gate2']],
+        steps: { gate2: { suspendPayload: { message: 'final draft', newsletterMarkdown: '# md' } } },
+      },
+      signalNumber: null,
+    });
+    await handleRunResult({
+      runId: 'run-6',
+      result: {
+        status: 'suspended',
+        suspended: [['gate2']],
+        steps: { gate2: { suspendPayload: { message: 'on hold', newsletterMarkdown: '# md', held: true } } },
+      },
+      signalNumber: null,
+    });
+    expect(sendGateEmail).toHaveBeenNthCalledWith(1, expect.objectContaining({ kind: 'draft', draftMarkdown: '# md' }));
+    expect(sendGateEmail).toHaveBeenNthCalledWith(2, expect.objectContaining({ kind: 'held' }));
+  });
+
+  it('emails a failed run', async () => {
+    await handleRunResult({
+      runId: 'run-7',
+      result: { status: 'failed', error: new Error('boom') },
+      signalNumber: null,
+    });
+    expect(sendGateEmail).toHaveBeenCalledWith(expect.objectContaining({ kind: 'failed', runId: 'run-7' }));
   });
 });
