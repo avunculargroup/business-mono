@@ -148,7 +148,11 @@ function format(value: number, decimals: number | null, unit: string | null): st
   // Both tables spell it `percent`; `'%'` is in neither, so this branch matched
   // nothing live and eight active series rendered a bare number. The literal is
   // kept because it costs nothing and a fixture may still use it.
-  return unit === 'percent' || unit === '%' ? `${formatted}%` : formatted;
+  return isPercent(unit) ? `${formatted}%` : formatted;
+}
+
+function isPercent(unit: string | null): boolean {
+  return unit === 'percent' || unit === '%';
 }
 
 /**
@@ -356,11 +360,15 @@ export async function resolveFacts(
       continue;
     }
 
+    const unit = row.unit ?? source.unit ?? null;
     facts.push({
       key,
       label: source.label,
-      value: format(row.value, row.decimals ?? source.decimals ?? null, row.unit ?? source.unit ?? null),
-      unit: row.unit ?? source.unit ?? undefined,
+      value: format(row.value, row.decimals ?? source.decimals ?? null, unit),
+      // A percentage already carries its sign in `value`, and every renderer
+      // appends `unit` after the value, so passing it on as well printed
+      // "3.85% percent" on every pack.
+      unit: isPercent(unit) ? undefined : (unit ?? undefined),
       asAt: row.at,
       sourceName: row.provider ?? 'Bitcoin Treasury Solutions',
       basis: source.basis,
