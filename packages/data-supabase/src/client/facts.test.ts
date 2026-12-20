@@ -143,6 +143,16 @@ describe('resolveFacts', () => {
     expect(facts[0]!.value).toBe('3.85%');
   });
 
+  it('does not pass a percentage unit on after putting the sign in the value', async () => {
+    const client = createFakeSupabase();
+    seed(client);
+
+    const { facts } = await resolveFacts(adapterFor(client), readContext, ['au_cash_rate']);
+
+    // The pack renders `${value} ${unit}`, so a unit here printed "3.85% percent".
+    expect(facts[0]!.unit).toBeUndefined();
+  });
+
   it('leaves a non-percentage unit off the value', async () => {
     const client = createFakeSupabase();
     seed(client);
