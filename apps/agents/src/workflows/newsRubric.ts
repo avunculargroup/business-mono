@@ -185,7 +185,7 @@ OUTPUT FORMAT
 Return ONLY one JSON object with exactly these keys, in this order, and end it as soon as the last key is written. Every flag is present and true or false. Example of the shape (the values are placeholders):
 ${JSON.stringify(RUBRIC_OUTPUT_EXAMPLE, null, 2)}`;
 
-export const RUBRIC_MAX_OUTPUT_TOKENS = 1536;
+export const RUBRIC_MAX_OUTPUT_TOKENS = 4096;
 
 let scorerAgent: Agent | null = null;
 function getScorer(): Agent {
@@ -196,11 +196,12 @@ function getScorer(): Agent {
       instructions: RUBRIC_SYSTEM_PROMPT,
       model: dynamicModelFor(RUBRIC_SCOPE_KEY),
       // Low temperature: the rubric should produce stable scores for the same input.
-      // A whole score is a few hundred tokens. The cap only bounds a runaway:
-      // when the model's JSON goes wrong it pads with spaces to the limit, and
-      // at 4096 each such attempt cost several thousand tokens and seconds
-      // before the retry could run. 1536 leaves three times the room a real
-      // score needs.
+      // The visible score is a few hundred tokens, but the cap also covers the
+      // model's hidden reasoning (DeepSeek V4 Flash thinks before it answers).
+      // At 1536, on 20 Dec, reasoning used most of the room: two scores were
+      // cut off a few hundred tokens into the JSON and one produced no text at
+      // all. 4096 gives reasoning room again. A runaway (the model padding
+      // broken JSON with spaces) can still reach the cap; the retry catches it.
       defaultOptions: { modelSettings: { temperature: 0.2, maxOutputTokens: RUBRIC_MAX_OUTPUT_TOKENS } },
     });
   }
@@ -216,10 +217,13 @@ function getScorer(): Agent {
  * until it ran out of room (flags are now booleans, so that loop cannot
  * recur), then the model writing the flags out of order with stray commas and
  * padding with spaces to the limit. More room would not help either, so the
- * note asks for the keys in order and an object that ends.
+ * note asks for the keys in order and an object that ends. A cut-off with no
+ * text at all reports "maximum output length" rather than "truncated" and
+ * gets the same note.
  */
 export function retryNote(lastError: string | null): string {
-  const truncated = lastError?.includes('truncated') ?? false;
+  const truncated = lastError !== null &&
+    (lastError.includes('truncated') || lastError.includes('maximum output length'));
   const why = truncated
     ? 'Your previous response was cut off before it finished. Keep every field short, write the keys in the order shown, and end the object after flags.'
     : `Your previous response was rejected: ${lastError ?? 'no object returned'}\nCorrect exactly that problem.`;
