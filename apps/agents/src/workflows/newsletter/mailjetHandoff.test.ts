@@ -1,0 +1,100 @@
+import { describe, it, expect, vi } from 'vitest';
+import { createFakeSupabase } from '../../../test/mocks/supabase.js';
+
+vi.mock('@platform/db', () => ({ supabase: {} }));
+vi.mock('../../lib/sendNewsDigest.js', () => ({
+  deliverTeamEmail: vi.fn(),
+  loadCompanyFooter: vi.fn(),
+}));
+
+const { handOffToMailjet } = await import('./mailjetHandoff.js');
+const { MAILJET_UNSUBSCRIBE } = await import('./subscriberEmail.js');
+
+const config = {
+  apiKey: 'pub',
+  secretKey: 'sec',
+  listId: 42,
+  senderEmail: 'news@btreasury.com.au',
+  locale: 'en_US',
+};
+
+function setup(run: Record<string, unknown> | null, opts: { configured?: boolean; draftFails?: boolean } = {}) {
+  const db = createFakeSupabase();
+  db.__setResponses('newsletter_runs', [{ data: run, error: null }]);
+  db.__setResponse('content_items', {
+    data: { title: 'The Treasury Note — 5 January 2027', body: '# T\n*d*\n\n## From the team\n\nHello.\n\n*tag*' },
+    error: null,
+  });
+  db.__setResponse('compliance_documents', { data: null, error: null });
+  const createDraft = vi.fn(async () => {
+    if (opts.draftFails) throw new Error('Sender is not validated');
+    return { id: 987 };
+  });
+  const notify = vi.fn(async (_args: unknown) => undefined);
+  const deps = {
+    db,
+    config: () => (opts.configured === false ? null : config),
+    missing: () => ['MAILJET_API_KEY', 'MAILJET_SECRET_KEY', 'MAILJET_LIST_ID'],
+    createDraft,
+    company: async () => ({ name: 'Bitcoin Treasury Solutions', abn: '82 683 088 173' }),
+    notify,
+  };
+  return { db, deps, createDraft, notify };
+}
+
+const args = { runId: 'run-1', contentItemId: 'ci-1', signalNumber: '+15551234567' };
+const optedIn = { mailjet_handoff: true, publication_name: 'The Treasury Note', tagline: 'Bitcoin for Australian balance sheets' };
+
+describe('handOffToMailjet', () => {
+  it('does nothing for a run that did not opt in', async () => {
+    const { deps, createDraft, notify } = setup({ mailjet_handoff: false });
+    await expect(handOffToMailjet(args, deps as never)).resolves.toBe('skipped');
+    expect(createDraft).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('does nothing twice for the same run', async () => {
+    const { deps, createDraft } = setup({ ...optedIn, mailjet_draft_id: '987' });
+    await expect(handOffToMailjet(args, deps as never)).resolves.toBe('skipped');
+    expect(createDraft).not.toHaveBeenCalled();
+  });
+
+  it('emails which settings are missing when Mailjet is not set up', async () => {
+    const { deps, createDraft, notify } = setup(optedIn, { configured: false });
+    await expect(handOffToMailjet(args, deps as never)).resolves.toBe('not_set_up');
+    expect(createDraft).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'mailjet_not_set_up', message: expect.stringContaining('MAILJET_API_KEY') }),
+    );
+  });
+
+  it('makes the draft from the saved issue, records it and emails the director', async () => {
+    const { db, deps, createDraft, notify } = setup(optedIn);
+    await expect(handOffToMailjet(args, deps as never)).resolves.toBe('created');
+
+    expect(createDraft).toHaveBeenCalledTimes(1);
+    const [, draft] = createDraft.mock.calls[0] as unknown as [unknown, { subject: string; html: string; text: string }];
+    expect(draft.subject).toBe('The Treasury Note — 5 January 2027');
+    expect(draft.html).toContain(MAILJET_UNSUBSCRIBE);
+    expect(draft.html).toContain('Bitcoin for Australian balance sheets');
+
+    const update = db.__buildersFor('newsletter_runs').find((b) => b.update.mock.calls.length > 0);
+    expect(update?.update).toHaveBeenCalledWith(expect.objectContaining({ mailjet_draft_id: '987' }));
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'mailjet_ready',
+        signalNumber: '+15551234567',
+        buttonHref: 'https://app.mailjet.com/',
+        message: expect.stringContaining('nothing has gone to readers'),
+      }),
+    );
+  });
+
+  it('never throws, and says what went wrong', async () => {
+    const { deps, notify } = setup(optedIn, { draftFails: true });
+    await expect(handOffToMailjet(args, deps as never)).resolves.toBe('failed');
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'mailjet_failed', message: expect.stringContaining('Sender is not validated') }),
+    );
+  });
+});

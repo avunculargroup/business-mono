@@ -816,6 +816,11 @@ async function runNewsletter(
     publication_name?: string;
     tagline?: string;
     voice?: string;
+    mailjet_handoff?: boolean;
+    from_bts_text?: string;
+    from_bts_url?: string;
+    from_bts_label?: string;
+    from_bts_heading?: string;
     monthly_guard?: boolean;
     one_off?: boolean;
   };
@@ -863,6 +868,16 @@ async function runNewsletter(
     publicationName: cfg.publication_name,
     tagline: cfg.tagline,
     voice: cfg.voice,
+    mailjetHandoff: cfg.mailjet_handoff === true,
+    fromBts:
+      cfg.from_bts_text && cfg.from_bts_url
+        ? {
+            text: cfg.from_bts_text,
+            url: cfg.from_bts_url,
+            label: cfg.from_bts_label,
+            heading: cfg.from_bts_heading,
+          }
+        : null,
     triggerSource: cfg.one_off ? 'web' : 'schedule',
   });
 

@@ -26,6 +26,11 @@ const sendGateEmail = vi.fn(async (_args: unknown) => undefined);
 vi.mock('./newsletter/gateEmail.js', () => ({
   sendGateEmail: (args: unknown) => sendGateEmail(args),
 }));
+// The Mailjet hand-off has its own tests; here we only check it follows a save.
+const handOffToMailjet = vi.fn(async (_args: unknown) => 'skipped');
+vi.mock('./newsletter/mailjetHandoff.js', () => ({
+  handOffToMailjet: (args: unknown) => handOffToMailjet(args),
+}));
 vi.mock('../mastra/index.js', () => ({
   mastra: { getWorkflow: () => ({ getWorkflowRunById, createRun }) },
 }));
@@ -372,5 +377,29 @@ describe('handleRunResult — gate emails', () => {
       signalNumber: null,
     });
     expect(sendGateEmail).toHaveBeenCalledWith(expect.objectContaining({ kind: 'failed', runId: 'run-7' }));
+  });
+
+  it('emails the saved issue, then hands it to Mailjet', async () => {
+    handOffToMailjet.mockClear();
+    await handleRunResult({
+      runId: 'run-8',
+      result: {
+        status: 'success',
+        result: {
+          contentItemId: 'ci-1',
+          title: 'The Treasury Note — 5 January 2027',
+          storyCount: 5,
+          totalWordCount: 800,
+          editorialScores: {},
+        },
+      },
+      signalNumber: '+15551234567',
+    });
+    expect(sendGateEmail).toHaveBeenCalledWith(expect.objectContaining({ kind: 'saved', runId: 'run-8' }));
+    expect(handOffToMailjet).toHaveBeenCalledWith({
+      runId: 'run-8',
+      contentItemId: 'ci-1',
+      signalNumber: '+15551234567',
+    });
   });
 });
