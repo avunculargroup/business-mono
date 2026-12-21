@@ -39,6 +39,7 @@ const markAcquiredMock = vi.fn(async () => undefined);
 const markDuplicateMock = vi.fn(async () => undefined);
 const markSkippedMock = vi.fn(async () => undefined);
 const markAttemptFailedMock = vi.fn(async () => 'new' as const);
+const markBlockedMock = vi.fn(async () => undefined);
 const markRegisteredMock = vi.fn(async () => undefined);
 vi.mock('./candidateStatus.js', () => ({
   markRegistered: (...a: unknown[]) => markRegisteredMock(...(a as [])),
@@ -46,6 +47,7 @@ vi.mock('./candidateStatus.js', () => ({
   markDuplicate: (...a: unknown[]) => markDuplicateMock(...(a as [])),
   markSkipped: (...a: unknown[]) => markSkippedMock(...(a as [])),
   markAttemptFailed: (...a: unknown[]) => markAttemptFailedMock(...(a as [])),
+  markBlocked: (...a: unknown[]) => markBlockedMock(...(a as [])),
   recordHead: async () => undefined,
 }));
 
@@ -138,7 +140,7 @@ beforeEach(() => {
   fakeSupabase = createFakeSupabase();
   for (const m of [discoverMock, acquireMock, extractMock, persistMock, feedMock,
     markAcquiredMock, markDuplicateMock, markSkippedMock, markAttemptFailedMock, recordHealthMock,
-    markRegisteredMock, registerMock]) {
+    markRegisteredMock, registerMock, markBlockedMock]) {
     m.mockClear();
   }
   fakeSupabase.__setResponse('news_sources', { data: [sourceRow()], error: null });
@@ -243,6 +245,52 @@ describe('runReportWatchScan', () => {
 
     expect(markAttemptFailedMock).toHaveBeenCalledWith('c1', 0, 'HTTP 503');
     expect(result.reports_failed).toBe(1);
+  });
+
+  it('names the source, URL and reason of each failure in the result', async () => {
+    acquireMock.mockResolvedValue({ outcome: 'failed', message: 'HTTP 503', head: {} });
+
+    const result = await runReportWatchScan({}, null, NOW);
+
+    expect(result.failures).toEqual([
+      {
+        source: 'River Financial',
+        url: 'https://river.com/files/a.pdf',
+        stage: 'acquire',
+        blocked: false,
+        reason: 'HTTP 503',
+      },
+    ]);
+  });
+
+  it('gives the reason when a source fails at discovery', async () => {
+    discoverMock.mockResolvedValue(discovery({ error: 'index_page: HTTP 500', queued: [], found: 0 }));
+
+    const result = await runReportWatchScan({}, null, NOW);
+
+    expect(result.failures).toEqual([
+      { source: 'River Financial', url: null, stage: 'discover', blocked: false, reason: 'index_page: HTTP 500' },
+    ]);
+  });
+
+  it('settles a blocked candidate at once, without counting it as a failure', async () => {
+    // A 403 from bot protection answers the same way every day, so retrying it
+    // only spends the acquisition budget the other sources need.
+    acquireMock.mockResolvedValue({
+      outcome: 'blocked',
+      message: 'HTTP 403 from https://river.com/files/a.pdf',
+      head: { status: 403 },
+    });
+
+    const result = await runReportWatchScan({}, null, NOW);
+
+    expect(markBlockedMock).toHaveBeenCalledWith('c1', 'HTTP 403 from https://river.com/files/a.pdf');
+    expect(markAttemptFailedMock).not.toHaveBeenCalled();
+    expect(result.reports_blocked).toBe(1);
+    expect(result.reports_failed).toBe(0);
+    expect(result.failures).toEqual([
+      expect.objectContaining({ stage: 'acquire', blocked: true, reason: 'HTTP 403 from https://river.com/files/a.pdf' }),
+    ]);
   });
 
   it('treats a persist failure as a retryable attempt, not an acquisition', async () => {
