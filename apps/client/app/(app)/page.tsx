@@ -214,7 +214,7 @@ function IndicatorTable({ series }: { series: IndicatorReading[] }) {
         <thead>
           <tr>
             <th scope="col" className={styles.colSeries}>
-              Series
+              Indicator
             </th>
             <th scope="col" className={`${styles.numeric} ${styles.colLatest}`}>
               Latest
