@@ -22,6 +22,7 @@ import type { Json } from '@platform/db';
 import type {
   ReportWatchScanConfig,
   ReportWatchScanResult,
+  ReportWatchFailure,
   ReportRedistribution,
 } from '@platform/shared';
 import { reportDb } from './db.js';
@@ -38,6 +39,7 @@ import {
   markRegistered,
   markSkipped,
   markAttemptFailed,
+  markBlocked,
   recordHead,
 } from './candidateStatus.js';
 import { registerFiling } from './registerFiling.js';
@@ -54,12 +56,28 @@ const EMPTY: ReportWatchScanResult = {
   reports_acquired: 0,
   reports_duplicate: 0,
   reports_failed: 0,
+  reports_blocked: 0,
   segments_embedded: 0,
   news_items_created: 0,
   documents_registered: 0,
   failed_sources: [],
   empty_sources: [],
+  failures: [],
 };
+
+/** A fresh result: EMPTY's arrays must not be shared between runs. */
+function emptyResult(): ReportWatchScanResult {
+  return { ...EMPTY, failed_sources: [], empty_sources: [], failures: [] };
+}
+
+/**
+ * Note a failure with its reason, in the result and in the log, so a run that
+ * reads "10 failed" also says what failed and why.
+ */
+function recordFailure(result: ReportWatchScanResult, failure: ReportWatchFailure): void {
+  result.failures.push({ ...failure, reason: failure.reason.slice(0, 300) });
+  log.warn(failure, failure.blocked ? 'report candidate blocked' : 'report watch failure');
+}
 
 interface SourceRow extends ReportWatchSource {
   tier: string | null;
@@ -140,7 +158,7 @@ export async function runReportWatchScan(
   now: Date = new Date(),
 ): Promise<ReportWatchScanResult> {
   try {
-    const result: ReportWatchScanResult = { ...EMPTY, failed_sources: [], empty_sources: [] };
+    const result = emptyResult();
     const sources = await loadActiveSources();
     if (sources.length === 0) return result;
 
@@ -161,6 +179,13 @@ export async function runReportWatchScan(
       result.candidates_new += discovery.newCandidates;
       if (discovery.error) {
         result.failed_sources.push(source.name);
+        recordFailure(result, {
+          source: source.name,
+          url: null,
+          stage: 'discover',
+          blocked: false,
+          reason: discovery.error,
+        });
         continue;
       }
       if (discovery.found === 0) result.empty_sources.push(source.name);
@@ -183,6 +208,13 @@ export async function runReportWatchScan(
           if (!registered.ok) {
             await markAttemptFailed(row.id, row.attempts, registered.error);
             result.reports_failed += 1;
+            recordFailure(result, {
+              source: source.name,
+              url: candidate.url,
+              stage: 'register',
+              blocked: false,
+              reason: registered.error,
+            });
             continue;
           }
           await markRegistered(row.id, registered.documentId);
@@ -232,9 +264,28 @@ export async function runReportWatchScan(
           result.reports_duplicate += 1;
           continue;
         }
+        if (outcome.outcome === 'blocked') {
+          await markBlocked(row.id, outcome.message);
+          result.reports_blocked += 1;
+          recordFailure(result, {
+            source: source.name,
+            url: candidate.url,
+            stage: 'acquire',
+            blocked: true,
+            reason: outcome.message,
+          });
+          continue;
+        }
         if (outcome.outcome === 'failed') {
           await markAttemptFailed(row.id, row.attempts, outcome.message);
           result.reports_failed += 1;
+          recordFailure(result, {
+            source: source.name,
+            url: candidate.url,
+            stage: 'acquire',
+            blocked: false,
+            reason: outcome.message,
+          });
           continue;
         }
 
@@ -271,6 +322,13 @@ export async function runReportWatchScan(
         if (!persisted.reportId) {
           await markAttemptFailed(row.id, row.attempts, persisted.error ?? 'persist failed');
           result.reports_failed += 1;
+          recordFailure(result, {
+            source: source.name,
+            url: candidate.url,
+            stage: 'persist',
+            blocked: false,
+            reason: persisted.error ?? 'persist failed',
+          });
           continue;
         }
 
@@ -305,6 +363,7 @@ export async function runReportWatchScan(
         acquired: result.reports_acquired,
         duplicates: result.reports_duplicate,
         failures: result.reports_failed,
+        blocked: result.reports_blocked,
         segments: result.segments_embedded,
         registered: result.documents_registered,
       },
@@ -315,6 +374,6 @@ export async function runReportWatchScan(
     return result;
   } catch (err) {
     log.error({ err }, 'report watch scan failed');
-    return { ...EMPTY, failed_sources: [], empty_sources: [] };
+    return emptyResult();
   }
 }

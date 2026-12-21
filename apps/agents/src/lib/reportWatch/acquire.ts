@@ -74,6 +74,8 @@ export type AcquisitionResult =
   | { outcome: 'duplicate'; reportId: string; contentHash: string; head: Partial<HeadInfo> }
   /** A decision we would make again. Terminal. */
   | { outcome: 'skipped'; reason: ReportSkipReason; head: Partial<HeadInfo> }
+  /** The site refused this crawler (HTTP 403). Terminal: a retry gets the same answer. */
+  | { outcome: 'blocked'; message: string; head: Partial<HeadInfo> }
   /** Transient. The caller decides whether the retry budget is spent. */
   | { outcome: 'failed'; message: string; head: Partial<HeadInfo> };
 
@@ -206,6 +208,10 @@ async function acquire(
     if (head.contentType && !isPdf && !isHtml && !isOctet) {
       return { outcome: 'skipped', reason: 'wrong_content_type', head };
     }
+  } else if (headResult.status === 403) {
+    // Some servers refuse HEAD alone, so a 403 here is settled by the GET below:
+    // only a GET that is refused too marks the candidate blocked.
+    head = { status: headResult.status };
   } else if (headResult.status && headResult.status !== 405 && headResult.status !== 501) {
     // A 405/501 is the server refusing HEAD, not refusing the artefact.
     return { outcome: 'failed', message: headResult.error.message, head: { status: headResult.status } };
@@ -215,6 +221,9 @@ async function acquire(
   await sleep(delayMs);
   const bytesResult = await fetchBytes(targetUrl);
   if (!bytesResult.ok) {
+    if (bytesResult.error.kind === 'blocked') {
+      return { outcome: 'blocked', message: bytesResult.error.message, head: { ...head, status: 403 } };
+    }
     return { outcome: 'failed', message: bytesResult.error.message, head };
   }
 

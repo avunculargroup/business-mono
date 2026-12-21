@@ -49,11 +49,16 @@ export interface DocumentRow {
   pdf_url: string | null;
   title: string;
   content_sha256: string | null;
+  /** 'unfetchable' once a fetch was refused with HTTP 403; such a row is not fetched again. */
+  resolution_status?: string | null;
+  retrieval_error?: string | null;
 }
 
 export type DocumentRef =
   | { id: string; title: string; url: string; knownSha: string | null; status: 'resolved' }
-  | { id: string; title: string; url: null; knownSha: string | null; status: 'unresolved'; reason: string };
+  | { id: string; title: string; url: null; knownSha: string | null; status: 'unresolved'; reason: string }
+  /** An earlier fetch was refused (HTTP 403). Not requested again; `reason` is that refusal. */
+  | { id: string; title: string; url: null; knownSha: string | null; status: 'blocked'; reason: string };
 
 /**
  * Where a venue's announcement PDFs live, from the environment.
@@ -78,6 +83,17 @@ export function resolveDocuments(
 ): DocumentRef[] {
   return rows.map((row): DocumentRef => {
     const base = { id: row.id, title: row.title, knownSha: row.content_sha256 };
+
+    // A site that refused this fetcher once refuses it every time, so the
+    // document is not requested again. Clearing resolution_status re-enables it.
+    if (row.resolution_status === 'unfetchable') {
+      return {
+        ...base,
+        url: null,
+        status: 'blocked',
+        reason: row.retrieval_error ?? 'blocked: an earlier fetch was refused',
+      };
+    }
 
     // A direct link is what actually worked in every case, so it wins outright.
     if (row.pdf_url) return { ...base, url: row.pdf_url, status: 'resolved' };
@@ -121,7 +137,15 @@ export type FetchOutcome =
    * signal. `resolution` separates a document that was never attempted — no URL
    * to send a request to — from one that was attempted and failed.
    */
-  | { kind: 'failed'; documentId: string; error: string; resolution: 'no_url' | 'fetch_failed' };
+  | {
+      kind: 'failed';
+      documentId: string;
+      error: string;
+      /** `unfetchable`: the site refused the fetch with HTTP 403, so it is not retried. */
+      resolution: 'no_url' | 'fetch_failed' | 'unfetchable';
+    }
+  /** Refused on an earlier run and not requested again. Nothing new to record. */
+  | { kind: 'blocked'; documentId: string; error: string };
 
 export function sha256(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
@@ -142,6 +166,9 @@ export async function fetchDocument(ref: DocumentRef): Promise<FetchOutcome> {
   if (ref.status === 'unresolved') {
     return { kind: 'failed', documentId: ref.id, error: `unresolved: ${ref.reason}`, resolution: 'no_url' };
   }
+  if (ref.status === 'blocked') {
+    return { kind: 'blocked', documentId: ref.id, error: ref.reason };
+  }
 
   const result = await fetchBytes(ref.url);
   if (!result.ok) {
@@ -150,7 +177,7 @@ export async function fetchDocument(ref: DocumentRef): Promise<FetchOutcome> {
       kind: 'failed',
       documentId: ref.id,
       error: `${result.error.kind}: ${result.error.message}`,
-      resolution: 'fetch_failed',
+      resolution: result.error.kind === 'blocked' ? 'unfetchable' : 'fetch_failed',
     };
   }
 

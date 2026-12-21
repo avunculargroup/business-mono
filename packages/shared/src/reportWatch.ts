@@ -285,6 +285,8 @@ export interface ReportWatchScanResult {
   reports_acquired: number;
   reports_duplicate: number;
   reports_failed: number;
+  /** Candidates the site refused with HTTP 403. Not retried, and not in `reports_failed`. */
+  reports_blocked: number;
   segments_embedded: number;
   news_items_created: number;
   /** Filings a company-bound source registered in research_documents. */
@@ -293,6 +295,22 @@ export interface ReportWatchScanResult {
   failed_sources: string[];
   /** Sources that returned zero candidates — the silent-failure signal. */
   empty_sources: string[];
+  /**
+   * One entry per failed or blocked candidate, and per source whose discovery
+   * errored, with the reason. Without it a run reads "10 failed" and the cause
+   * is only in report_candidates.
+   */
+  failures: ReportWatchFailure[];
+}
+
+export interface ReportWatchFailure {
+  source: string;
+  /** The candidate URL; null when the source's discovery itself failed. */
+  url: string | null;
+  stage: 'discover' | 'acquire' | 'register' | 'persist';
+  /** True when the site refused the crawler (HTTP 403), so it is not retried. */
+  blocked: boolean;
+  reason: string;
 }
 
 // ── Health view (v_report_watch_health) ───────────────────────────────────
