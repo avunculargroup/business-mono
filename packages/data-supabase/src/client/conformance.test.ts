@@ -13,6 +13,18 @@ const principal: Extract<Principal, { kind: 'client' }> = {
 
 const SERVICE_STATEMENT = { version: '2.1' };
 
+/**
+ * The newest day of `v_btc_trend`, where 90-day realised volatility is derived.
+ *
+ * This fixture used to carry an onchain indicator keyed `realised_vol_90d` with
+ * its own observations. No such indicator exists in the database, and the fake
+ * agreeing with the registry about it is how the fact resolved here and on no
+ * pack in production.
+ */
+const TREND_ROWS = [
+  { observed_at: '2026-09-10', close: 112480.1, realized_vol_30d: 38.412, realized_vol_90d: 41.268 },
+];
+
 const ONCHAIN_ROWS = [
   {
     key: 'btc_price_aud',
@@ -28,18 +40,6 @@ const ONCHAIN_ROWS = [
       { value: 168342.5, observed_at: '2026-09-10', is_current: true },
       { value: 167120.0, observed_at: '2026-09-09', is_current: false },
     ],
-  },
-  {
-    key: 'realised_vol_90d',
-    name: 'Realised volatility, 90 day',
-    short_label: 'RV 90d',
-    unit: '%',
-    decimals: 1,
-    provider: 'Coin Metrics',
-    poll_frequency: 'daily',
-    is_active: true,
-    is_displayed: true,
-    onchain_observations: [{ value: 41.27, observed_at: '2026-09-10', is_current: true }],
   },
 ];
 
@@ -85,12 +85,6 @@ const ONCHAIN_LATEST_ROWS = [
     key: 'btc_price_aud', name: 'Bitcoin price (AUD)', short_label: 'BTC/AUD', unit: 'AUD',
     decimals: 0, provider: 'Coin Metrics', poll_frequency: 'daily',
     latest_at: '2026-09-10', latest_value: 168342.5,
-    previous_at: null, previous_value: null, change: null,
-  },
-  {
-    key: 'realised_vol_90d', name: 'Realised volatility, 90 day', short_label: 'RV 90d',
-    unit: '%', decimals: 1, provider: 'Coin Metrics', poll_frequency: 'daily',
-    latest_at: '2026-09-10', latest_value: 41.27,
     previous_at: null, previous_value: null, change: null,
   },
 ];
@@ -255,6 +249,7 @@ function seed(
   client.__setResponse('onchain_indicators', { data: ONCHAIN_ROWS, error: null });
   client.__setResponse('economic_indicators', { data: MACRO_ROWS, error: null });
   client.__setResponse('v_client_onchain_latest', { data: ONCHAIN_LATEST_ROWS, error: null });
+  client.__setResponse('v_btc_trend', { data: TREND_ROWS, error: null });
   client.__setResponse('v_client_indicator_latest', { data: MACRO_LATEST_ROWS, error: null });
   client.__setDataset('market_reports', REPORT_ROWS);
   client.__setResponse('ecosystem_changes', {

@@ -1,0 +1,97 @@
+import { describe, it, expect, vi } from 'vitest';
+import {
+  createCampaignDraft,
+  mailjetConfigFromEnv,
+  missingMailjetSettings,
+  MailjetError,
+  type MailjetConfig,
+} from './mailjet.js';
+
+const cfg: MailjetConfig = {
+  apiKey: 'pub',
+  secretKey: 'sec',
+  listId: 42,
+  senderEmail: 'news@btreasury.com.au',
+  locale: 'en_US',
+};
+
+const input = {
+  title: 'The Treasury Note — 5 January 2027',
+  subject: 'The Treasury Note — 5 January 2027',
+  senderName: 'The Treasury Note',
+  html: '<p>hi</p>',
+  text: 'hi',
+};
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status });
+}
+
+describe('mailjetConfigFromEnv', () => {
+  it('needs the key, the secret and a numeric list id', () => {
+    expect(mailjetConfigFromEnv({})).toBeNull();
+    expect(mailjetConfigFromEnv({ MAILJET_API_KEY: 'a', MAILJET_SECRET_KEY: 'b', MAILJET_LIST_ID: 'x' })).toBeNull();
+    expect(mailjetConfigFromEnv({ MAILJET_API_KEY: 'a', MAILJET_SECRET_KEY: 'b', MAILJET_LIST_ID: '7' })).toEqual({
+      apiKey: 'a',
+      secretKey: 'b',
+      listId: 7,
+      senderEmail: 'news@btreasury.com.au',
+      senderName: undefined,
+      locale: 'en_US',
+    });
+  });
+
+  it('names what is missing', () => {
+    expect(missingMailjetSettings({ MAILJET_API_KEY: 'a' })).toEqual(['MAILJET_SECRET_KEY', 'MAILJET_LIST_ID']);
+  });
+});
+
+describe('createCampaignDraft', () => {
+  it('creates a draft to the list, fills its content, and calls nothing else', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ Count: 1, Data: [{ ID: 987 }], Total: 1 }))
+      .mockResolvedValueOnce(jsonResponse({ Count: 1, Data: [{}], Total: 1 }));
+
+    await expect(createCampaignDraft(cfg, input, fetchImpl)).resolves.toEqual({ id: 987 });
+
+    const urls = fetchImpl.mock.calls.map((c) => c[0] as string);
+    expect(urls).toEqual([
+      'https://api.mailjet.com/v3/REST/campaigndraft',
+      'https://api.mailjet.com/v3/REST/campaigndraft/987/detailcontent',
+    ]);
+    // Never a send, schedule or test.
+    expect(urls.some((u) => /\/(send|schedule|test)\b/.test(u))).toBe(false);
+
+    const [, first] = fetchImpl.mock.calls[0] as [string, RequestInit];
+    expect(first.method).toBe('POST');
+    expect((first.headers as Record<string, string>)['Authorization']).toBe(
+      `Basic ${Buffer.from('pub:sec').toString('base64')}`,
+    );
+    expect(JSON.parse(first.body as string)).toMatchObject({
+      ContactsListID: 42,
+      SenderEmail: 'news@btreasury.com.au',
+      Sender: 'The Treasury Note',
+      Subject: input.subject,
+      Locale: 'en_US',
+    });
+    const [, second] = fetchImpl.mock.calls[1] as [string, RequestInit];
+    expect(JSON.parse(second.body as string)).toMatchObject({ 'Html-part': '<p>hi</p>', 'Text-part': 'hi' });
+  });
+
+  it("raises Mailjet's own error message", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ ErrorMessage: 'Sender is not validated' }, 400));
+    const err = await createCampaignDraft(cfg, input, fetchImpl).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(MailjetError);
+    expect((err as MailjetError).status).toBe(400);
+    expect((err as Error).message).toContain('Sender is not validated');
+  });
+
+  it('fails when Mailjet returns no draft id', async () => {
+    const fetchImpl = vi.fn().mockResolvedValueOnce(jsonResponse({ Count: 0, Data: [] }));
+    await expect(createCampaignDraft(cfg, input, fetchImpl)).rejects.toThrow(/no id/);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});

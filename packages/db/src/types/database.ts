@@ -4756,17 +4756,23 @@ export type Database = {
           completed_at: string | null
           content_item_id: string | null
           editorial_scores: Json | null
+          from_bts: Json | null
           gate_draft_markdown: string | null
           gate_message: string | null
           id: string
+          mailjet_draft_id: string | null
+          mailjet_handed_off_at: string | null
+          mailjet_handoff: boolean
           notes: string | null
           pending_decision: Json | null
+          publication_name: string | null
           requested_by: string | null
           requested_by_signal: string | null
           shortlist: Json | null
           started_at: string
           status: string
           story_count_target: number
+          tagline: string | null
           time_range: string
           total_word_count: number | null
           trigger_source: string
@@ -4781,17 +4787,23 @@ export type Database = {
           completed_at?: string | null
           content_item_id?: string | null
           editorial_scores?: Json | null
+          from_bts?: Json | null
           gate_draft_markdown?: string | null
           gate_message?: string | null
           id?: string
+          mailjet_draft_id?: string | null
+          mailjet_handed_off_at?: string | null
+          mailjet_handoff?: boolean
           notes?: string | null
           pending_decision?: Json | null
+          publication_name?: string | null
           requested_by?: string | null
           requested_by_signal?: string | null
           shortlist?: Json | null
           started_at?: string
           status?: string
           story_count_target: number
+          tagline?: string | null
           time_range: string
           total_word_count?: number | null
           trigger_source: string
@@ -4805,17 +4817,23 @@ export type Database = {
           completed_at?: string | null
           content_item_id?: string | null
           editorial_scores?: Json | null
+          from_bts?: Json | null
           gate_draft_markdown?: string | null
           gate_message?: string | null
           id?: string
+          mailjet_draft_id?: string | null
+          mailjet_handed_off_at?: string | null
+          mailjet_handoff?: boolean
           notes?: string | null
           pending_decision?: Json | null
+          publication_name?: string | null
           requested_by?: string | null
           requested_by_signal?: string | null
           shortlist?: Json | null
           started_at?: string
           status?: string
           story_count_target?: number
+          tagline?: string | null
           time_range?: string
           total_word_count?: number | null
           trigger_source?: string
@@ -9483,6 +9501,7 @@ export type Database = {
           mayer_multiple: number | null
           observed_at: string | null
           realized_vol_30d: number | null
+          realized_vol_90d: number | null
           rsi_14: number | null
         }
         ComputedFields: never

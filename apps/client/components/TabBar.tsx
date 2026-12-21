@@ -6,6 +6,7 @@ import { BookOpen, Newspaper, NotebookPen, UserRound, type LucideIcon } from 'lu
 import { useClientEdition } from '@/lib/client-editions/context';
 import { PRIMARY, primaryFor, shownIn, type PrimaryKey } from '@/lib/navigation';
 import { LinkPending } from './LinkPending';
+import { startAtTop } from './StartAtTop';
 import styles from './TabBar.module.css';
 
 const ICONS: Record<PrimaryKey, LucideIcon> = {
@@ -46,6 +47,7 @@ export function TabBar() {
             <li key={place.key}>
               <Link
                 href={place.href}
+                onNavigate={() => startAtTop(place.href)}
                 className={`${styles.tab} ${isCurrent ? styles.current : ''}`}
                 aria-current={isCurrent ? 'page' : undefined}
               >

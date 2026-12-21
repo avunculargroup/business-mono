@@ -16,6 +16,7 @@ import {
 } from '@/lib/edition';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
+import { signalLabel } from '@/lib/signals';
 import styles from './brief.module.css';
 
 export const metadata: Metadata = { title: 'The Brief' };
@@ -179,7 +180,7 @@ function WhatChanged({ signals, none }: { signals: Signal[]; none: string }) {
           <Link href="/signals" className={styles.change}>
             <span className={styles.changeEntity}>{signal.entityName}</span>
             <span className={styles.changeType}>
-              {signal.changeType.replace(/_/g, ' ')}
+              {signalLabel(signal.changeType)}
               {signal.isAbsenceSignal ? ', expected, not observed' : ''}
             </span>
             <span className={styles.transition}>

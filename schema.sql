@@ -1965,6 +1965,15 @@ CREATE TABLE newsletter_runs (
   gate_message        TEXT,
   gate_draft_markdown TEXT,
   pending_decision    JSONB,
+  -- Mailjet hand-off (migration: 20261220150000_newsletter_mailjet_handoff):
+  -- the run's publication settings, kept so a resumed run still has them, and
+  -- the Mailjet campaign *draft* id once the saved issue was handed off.
+  mailjet_handoff       BOOLEAN NOT NULL DEFAULT FALSE,
+  publication_name      TEXT,
+  tagline               TEXT,
+  from_bts              JSONB,
+  mailjet_draft_id      TEXT,
+  mailjet_handed_off_at TIMESTAMPTZ,
   started_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   completed_at        TIMESTAMPTZ,
   updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -2635,8 +2644,10 @@ CREATE TABLE onchain_observations (
 --   v_btc_trend — per-day trend metrics from the btc_price_usd close series:
 --     ma_50d, ma_200d, ma_200w (1400-day SMA proxy), mayer_multiple, ma_cross_spread_pct
 --     + above_200d flag, realized_vol_30d (annualised), rsi_14 (Cutler SMA), drawdown_pct
---     (from running high). Same ROWS-window caveat as v_hash_ribbons. Each metric is
---     NULL until its window has enough contiguous days.
+--     (from running high), realized_vol_90d (annualised; appended last by migration
+--     20261220200000 — the /prepare fact btc_realised_vol_90d reads it). Same ROWS-window
+--     caveat as v_hash_ribbons. Each metric is NULL until its window has enough contiguous
+--     days.
 --   v_btc_trend_metrics — latest v_btc_trend row unpivoted to one row per trend metric,
 --     shaped exactly like v_onchain_dashboard (with day-over-day deltas; the ma_cross
 --     signal is above/below/cross_up/cross_down from the latest-vs-prior transition).

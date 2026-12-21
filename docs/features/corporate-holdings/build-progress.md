@@ -1341,6 +1341,22 @@ health panel still shows every source.
 - **Generated types:** hand-added to `database.ts` until the migrate workflow regenerates
   them.
 
+## Session 18 — a 403 is a block, and `unfetchable` is written
+
+The 21 December ingest filed 403s from theblock.co, investing.com, listcorp.com and
+tipranks.com as `rate_limit`, because the shared report-watch fetcher classified 403 with 429.
+Those sites answer this fetcher with 403 every time, so each run requested them again.
+
+- **`lib/reportWatch/http.ts`** files a 403 as `blocked`; only a 429 is `rate_limit`.
+- **The ingest writes `unfetchable`.** A fetch refused with 403 records
+  `resolution_status = 'unfetchable'`, the value the Session 7 CHECK already allowed and nothing
+  wrote until now. `resolveDocuments` turns such a row into a `blocked` ref, and `fetchDocument`
+  returns it without a request, so later runs neither fetch it nor overwrite its
+  `retrieval_error`. Clearing `resolution_status` re-enables it.
+
+**Not done.** A document whose curated `pdf_url` is later corrected stays `unfetchable` until
+its status is cleared by hand.
+
 ## December 2026 — loading screens
 
 The register, a record and the jurisdiction notes each have a `loading.tsx` now, as part of

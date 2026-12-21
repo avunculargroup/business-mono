@@ -24,6 +24,21 @@ export function editionLabel(timeRange: TimeRange): string {
 
 const LETTERS = 'ABCDEFGHIJ';
 
+// The lines that tell the director how to answer on Signal. Kept as constants
+// so the emailed copy of a gate message (toEmailText) can swap them for
+// instructions that make sense in an inbox, where the answer is given in HQ.
+const GATE1_INTRO_SIGNAL = 'Here are my top picks — reply to approve, swap, or adjust:';
+const GATE1_REPLY_SIGNAL = [
+  'Reply "go" to approve, or tell me what to change.',
+  '(e.g. "swap 3 for B" or "drop story 2, add more on regulation")',
+];
+const GATE2_REPLY_SIGNAL = [
+  'Full draft attached. Reply:',
+  '• "publish" to approve and save as draft in the content pipeline',
+  '• "revise [story number]: [instruction]" to request a change',
+  '• "hold" to pause without discarding',
+];
+
 export function buildGate1Message(args: {
   candidates: StoryCandidate[];
   recommendedIds: string[];
@@ -37,7 +52,7 @@ export function buildGate1Message(args: {
     'Newsletter draft — story selection',
     '',
     `I've found ${candidates.length} candidate stories from the past ${TIME_RANGE_LABEL[timeRange]}.`,
-    'Here are my top picks — reply to approve, swap, or adjust:',
+    GATE1_INTRO_SIGNAL,
     '',
     `✓ RECOMMENDED (${recommended.length} stories):`,
     '',
@@ -60,8 +75,7 @@ export function buildGate1Message(args: {
     lines.push('');
   }
 
-  lines.push('Reply "go" to approve, or tell me what to change.');
-  lines.push('(e.g. "swap 3 for B" or "drop story 2, add more on regulation")');
+  lines.push(...GATE1_REPLY_SIGNAL);
   return lines.join('\n');
 }
 
@@ -113,10 +127,7 @@ export function buildGate2Message(args: {
   });
 
   lines.push('');
-  lines.push('Full draft attached. Reply:');
-  lines.push('• "publish" to approve and save as draft in the content pipeline');
-  lines.push('• "revise [story number]: [instruction]" to request a change');
-  lines.push('• "hold" to pause without discarding');
+  lines.push(...GATE2_REPLY_SIGNAL);
   return lines.join('\n');
 }
 
@@ -136,4 +147,32 @@ export function buildConfirmationMessage(args: {
     '',
     `View or schedule it in the platform: ${hqUrl}/content/${contentItemId}`,
   ].join('\n');
+}
+
+/**
+ * The emailed copy of a gate message. Signal's "reply go" instructions are
+ * replaced with the ones that hold in an inbox: the decision is made in HQ,
+ * from the button under the message. Anything else passes through unchanged.
+ */
+export function toEmailText(message: string): string {
+  const lines = message.split('\n');
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i] === GATE1_INTRO_SIGNAL) {
+      out.push('Here are my top picks:');
+      continue;
+    }
+    if (lines[i] === GATE1_REPLY_SIGNAL[0] && lines[i + 1] === GATE1_REPLY_SIGNAL[1]) {
+      out.push('Approve them, or ask for a swap, in HQ.');
+      i += GATE1_REPLY_SIGNAL.length - 1;
+      continue;
+    }
+    if (lines[i] === GATE2_REPLY_SIGNAL[0]) {
+      out.push('The full draft is below. In HQ you can publish it, ask for a story to be revised, or hold it.');
+      i += GATE2_REPLY_SIGNAL.length - 1;
+      continue;
+    }
+    out.push(lines[i] as string);
+  }
+  return out.join('\n');
 }

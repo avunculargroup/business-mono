@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { Lockup } from '@/components/Lockup';
 import { Markdown } from '@/components/Markdown';
-import { acknowledgeDisclosure } from '@/app/actions/disclosure';
 import { resolveDocument } from '@platform/shared';
 import { getClientRepositories, readContext } from '@/lib/repositories';
+import { AcknowledgeForm } from './AcknowledgeForm';
 import styles from './disclosure.module.css';
 
 export const metadata: Metadata = { title: 'Before you start' };
@@ -114,17 +114,7 @@ export default async function DisclosurePage() {
               <Markdown>{resolved!.body}</Markdown>
             </section>
 
-            <form action={acknowledgeDisclosure} className={styles.form}>
-              <input type="hidden" name="documentId" value={statement.id} />
-              <input type="hidden" name="documentVersion" value={statement.version} />
-              <button type="submit" className={styles.submit}>
-                I have read the Service Statement
-              </button>
-              <p className={styles.note}>
-                We record the date, the version shown above, and the network address this
-                confirmation came from.
-              </p>
-            </form>
+            <AcknowledgeForm documentId={statement.id} documentVersion={statement.version} />
           </>
         )}
 
