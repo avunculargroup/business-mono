@@ -1343,6 +1343,26 @@ included.
 - **Still to build before any of them go out:** a send path for subscribers, somewhere to store
   each person's email choices, and an unsubscribe page that needs no sign-in.
 
+### 2026-12-21 — the copy lint
+
+The launch plan's copy lint task: a test that fails the build on the constructions the 12-14
+rewrite took out. `lib/copy.test.ts` reads every string literal, template literal and piece of
+JSX text under `app/`, `components/` and `lib/` (tests excluded, comments never read), and
+fails on "not X but Y", "rather than", "nothing here is", and talk of narrators, materiality
+floors or series. Neighbouring literals in one array or call are also read joined, so a phrase
+split across two lines of a pack appendix is still caught. It runs in `pnpm test`, so CI fails
+on a hit and names the file, the line and the phrase.
+
+- **Fixed on the first run.** The Brief's indicator table header ("Series" is now
+  "Indicator"), the Reference hub's indicator count ("2 series" is now "2 indicators"), and
+  both cited-evidence notes in the pack appendix, which said "rather than bound by the
+  template".
+- **Kept, as the one listed exception.** The information-only notice's "nothing here is a
+  recommendation". It carries the not-advice position and changes with the adviser. An
+  exception that stops matching fails the build too, so the entry goes when the line does.
+- **Not covered:** copy held in the database (the Brief's narration, the Service Statement,
+  Prepare templates, Library entries).
+
 ## Open, and deliberately so
 
 - **A1, now "was the not-advice position assessed against Minute specifically".** Outstanding,

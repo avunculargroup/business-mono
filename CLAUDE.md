@@ -48,7 +48,7 @@ Transform tasks into verifiable goals before implementing:
 - `packages/ui` has its own Vitest suite (`pnpm --filter @platform/ui test`). It is jsdom throughout, with no node/jsdom project split, because every module in it renders. Shared presentational components and their `*.test.tsx` live here, **not** in `apps/web/components/` — there is no `components/ui/` in the app any more. Design tokens live in `packages/ui/src/tokens.css`; `apps/web/app/globals.css` only carries app-level base styles and defines no tokens.
 - `packages/data`, `packages/data-supabase` and `packages/data-fixtures` each have their own Vitest suite (`pnpm --filter @platform/data test`). A new repository domain adds its cases to the shared contract harness in `packages/data/src/testing/` — parameterised over an adapter and imported as `@platform/data/testing` — rather than building its own; both the live and fixture adapters must pass the same suite (`@platform/data-fixtures` runs the demo one in `src/bundle.test.ts` and the client one in `src/client.conformance.test.ts`). **A green conformance run against a new adapter is not evidence on its own** — assertion 7 passed vacuously once, because its fixture was defined and never wired in. Break the adapter deliberately, one rule at a time, and check the suite catches each; the client fixture adapter was signed off that way. Do not add fields to `ReadContext`: it is guarded at compile time and by `context.test.ts`, because scoping belongs at bundle construction and never in a method argument (see `docs/features/demo-app/repository-contract.md`).
 - `apps/client` has its own Vitest suite (`pnpm --filter @platform/client test`), same
-  node/jsdom project split as `apps/web` and `apps/demo`. Four of its tests are structural
+  node/jsdom project split as `apps/web` and `apps/demo`. Five of its tests are structural
   rather than behavioural and should be treated as load-bearing: `lib/boundary.test.ts` (no
   agent stack, no service-role key, no direct table write), `lib/prepare/prose.test.ts` (the
   modules holding subscriber prose contain no transport at all),
@@ -57,7 +57,10 @@ Transform tasks into verifiable goals before implementing:
   resolver, and the claims it makes about the product — no facility for personal
   circumstances, prose never transmitted, every fact carries a link — are still true). That
   last one is the only test that reads a migration as its fixture, because the statement is a
-  string in SQL and nothing else connects it to the code that renders it.
+  string in SQL and nothing else connects it to the code that renders it. The fifth is
+  `lib/copy.test.ts`, the copy lint: it fails on the constructions the copy rewrite took out
+  ("not X but Y", "rather than", "nothing here is", talk of narrators, materiality floors or
+  series) in any string or JSX text in the app's source.
   Its page tests use `@platform/data-fixtures` as the test double, via
   `test/mocks/repositories.ts`, rather than a hand-written fake — that adapter already passes
   the client contract suite, so a page test exercises something production-shaped instead of a
