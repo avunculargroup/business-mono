@@ -41,8 +41,10 @@ export interface PersistReportInput {
   fileName: string;
   fileSizeBytes: number;
   fileFormat: 'pdf' | 'html';
-  /** Scraped title from discovery — third in the title waterfall. */
+  /** Scraped title from discovery — third in the title waterfall, first when it came from a feed. */
   titleHint: string | null;
+  /** The strategy that found the candidate, e.g. 'rss'. */
+  discoveryMethod?: string;
   /** Scraped date from discovery — second in the date waterfall. */
   publishedAtHint: string | null;
   /** HTTP Last-Modified — last resort for the date. */
@@ -72,15 +74,21 @@ export interface PersistReportResult {
  * filename. Each rung is more likely to be a real title than the next, and the
  * filename is included only because a report with no title at all reads as a
  * bug in the feed.
+ *
+ * A feed item's own title goes first. It is the publisher's title for that
+ * item, where a page's first heading is often the site or series name: every
+ * Coin Metrics issue came out as "Coin Metrics State of the Network".
  */
 export function resolveTitle(input: PersistReportInput): string {
+  const hint = input.titleHint?.trim();
+  if (hint && input.discoveryMethod === 'rss') return hint;
+
   const fromExtraction = input.extraction.titleHint?.trim();
   if (fromExtraction) return fromExtraction;
 
   const heading = /^#{1,6}\s+(.+)$/m.exec(input.extraction.body ?? '')?.[1]?.trim();
   if (heading) return heading;
 
-  const hint = input.titleHint?.trim();
   if (hint) return hint;
 
   return input.fileName.replace(/\.(pdf|html?)$/i, '').replace(/[-_]+/g, ' ').trim() || 'Untitled report';

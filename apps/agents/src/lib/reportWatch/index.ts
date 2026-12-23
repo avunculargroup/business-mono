@@ -312,6 +312,7 @@ export async function runReportWatchScan(
           fileSizeBytes: artefact.fileSizeBytes,
           fileFormat: artefact.fileFormat,
           titleHint: candidate.titleHint,
+          discoveryMethod: candidate.discoveryMethod,
           publishedAtHint: candidate.publishedAtHint,
           httpLastModified: artefact.lastModified,
           redistribution: source.redistribution_default ?? 'internal_only',
