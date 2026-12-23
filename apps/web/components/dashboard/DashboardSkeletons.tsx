@@ -16,6 +16,17 @@ export function BannerCardSkeleton() {
   );
 }
 
+/** One audience card: title, value, sparkline, a few rows. */
+export function AudienceCardSkeleton() {
+  return (
+    <Card>
+      <div className={styles.audience}>
+        <SkeletonLoader lines={5} height="20px" />
+      </div>
+    </Card>
+  );
+}
+
 /** One indicator panel, standing in for all three until the read lands. */
 export function IndicatorsSkeleton() {
   return (

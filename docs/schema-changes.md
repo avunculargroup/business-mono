@@ -6,6 +6,23 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-23 — `minute_usage_summary()` for HQ's dashboard
+
+`20261223060000_minute_usage_summary.sql` adds one function, `minute_usage_summary()`: a
+`SECURITY DEFINER` read that returns a single row of counts — active Minute seats, how many
+signed in within 7 and 30 days, the latest sign-in time, accounts by status, unexpired invites
+and `/prepare` generations in the last 30 days. It raises `42501` for anyone who isn't a team
+member, is revoked from `anon` and `PUBLIC`, and returns no names or emails. The generated types
+gain its row shape by hand until `pnpm db:generate-types` runs after the migration applies.
+
+Why: HQ's dashboard now has a Minute card, and the only honest usage signal is each seat's last
+sign-in in `auth.users`, which the authenticated role can't read. `client_users.last_seen_at`
+was meant for this but nothing writes it, so it is null on every seat. A definer function that
+hands back counts gives HQ the number without a key that reads auth directly. Magic-link
+sessions last, so sign-ins undercount visits; the card says "signed in", not "visited".
+
+---
+
 ## 2026-12-20 — 90-day realised volatility on `v_btc_trend`
 
 `20261220200000_btc_trend_realised_vol_90d.sql` redefines `v_btc_trend` with one new column,
