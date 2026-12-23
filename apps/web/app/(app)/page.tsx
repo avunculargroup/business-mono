@@ -5,11 +5,15 @@ import { BitcoinPriceAUD } from '@/components/dashboard/BitcoinPriceAUD';
 import { BitcoinPriceUSD } from '@/components/dashboard/BitcoinPriceUSD';
 import { BlockHeight } from '@/components/dashboard/BlockHeight';
 import { OpenRouterCredits } from '@/components/dashboard/OpenRouterCredits';
+import { WebsiteTrafficCard } from '@/components/dashboard/WebsiteTrafficCard';
+import { SubscribersCard } from '@/components/dashboard/SubscribersCard';
+import { MinuteUsageCard } from '@/components/dashboard/MinuteUsageCard';
 import { DashboardIndicators } from '@/components/dashboard/DashboardIndicators';
 import { OpenTasksCard, OpenTasksCardSkeleton } from '@/components/dashboard/OpenTasksCard';
 import { DashboardRoutines } from '@/components/dashboard/DashboardRoutines';
 import { QuickAddCard } from '@/components/dashboard/QuickAddCard';
 import {
+  AudienceCardSkeleton,
   BannerCardSkeleton,
   IndicatorsSkeleton,
   QuickAddSkeleton,
@@ -40,6 +44,19 @@ export default function DashboardPage() {
         </Suspense>
         <Suspense fallback={<BannerCardSkeleton />}>
           <OpenRouterCredits />
+        </Suspense>
+      </div>
+      {/* Audience: who is reading. Same one-boundary-per-card rule as the banner,
+          since two of the three call outside APIs. */}
+      <div className={styles.audience}>
+        <Suspense fallback={<AudienceCardSkeleton />}>
+          <WebsiteTrafficCard />
+        </Suspense>
+        <Suspense fallback={<AudienceCardSkeleton />}>
+          <SubscribersCard />
+        </Suspense>
+        <Suspense fallback={<AudienceCardSkeleton />}>
+          <MinuteUsageCard />
         </Suspense>
       </div>
       <Suspense fallback={<IndicatorsSkeleton />}>

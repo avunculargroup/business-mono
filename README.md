@@ -220,7 +220,7 @@ RLS grants any authenticated team member read/write across the app tables, so on
 
 ```bash
 cp apps/agents/.env.example apps/agents/.env       # ~20 keys, heavily commented
-cp apps/web/.env.example apps/web/.env.local       # 6 keys, 2 required
+cp apps/web/.env.example apps/web/.env.local       # 2 required, the rest optional
 ```
 
 This table lists only what the agent server cannot boot without. Everything else — provider keys for research, indicators, reports and LinkedIn; listener kill switches; log level; observability — is documented inline in `apps/agents/.env.example`.
@@ -233,7 +233,7 @@ This table lists only what the agent server cannot boot without. Everything else
 | `ANTHROPIC_API_KEY` *or* `OPENROUTER_API_KEY` | The model provider. Set one. If both are set, OpenRouter wins. |
 | `OPENAI_API_KEY` | Embeddings — `text-embedding-3-small`, 1536 dimensions |
 
-For `apps/web`, only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are required; the other four keys each disable one feature when unset, and the app says so in the UI rather than failing.
+For `apps/web`, only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are required; every other key disables one feature when unset (the dashboard's Website and Subscribers cards, for example, read "Not connected yet"), and the app says so in the UI rather than failing.
 
 ---
 

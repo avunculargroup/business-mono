@@ -14,6 +14,9 @@ vi.mock('@/components/dashboard/BitcoinPriceAUD', () => ({ BitcoinPriceAUD: Pend
 vi.mock('@/components/dashboard/BitcoinPriceUSD', () => ({ BitcoinPriceUSD: Pending }));
 vi.mock('@/components/dashboard/BlockHeight', () => ({ BlockHeight: Pending }));
 vi.mock('@/components/dashboard/OpenRouterCredits', () => ({ OpenRouterCredits: Pending }));
+vi.mock('@/components/dashboard/WebsiteTrafficCard', () => ({ WebsiteTrafficCard: Pending }));
+vi.mock('@/components/dashboard/SubscribersCard', () => ({ SubscribersCard: Pending }));
+vi.mock('@/components/dashboard/MinuteUsageCard', () => ({ MinuteUsageCard: Pending }));
 vi.mock('@/components/dashboard/DashboardIndicators', () => ({ DashboardIndicators: Pending }));
 vi.mock('@/components/dashboard/DashboardRoutines', () => ({ DashboardRoutines: Pending }));
 vi.mock('@/components/dashboard/QuickAddCard', () => ({ QuickAddCard: Pending }));
@@ -39,7 +42,7 @@ describe('DashboardPage', () => {
   it('gives each banner card its own boundary', () => {
     render(<DashboardPage />);
 
-    // 5 banner cards + indicators + open tasks + routines + quick-add.
-    expect(screen.getAllByRole('status', { name: 'Loading' })).toHaveLength(9);
+    // 5 banner cards + 3 audience cards + indicators + open tasks + routines + quick-add.
+    expect(screen.getAllByRole('status', { name: 'Loading' })).toHaveLength(12);
   });
 });
