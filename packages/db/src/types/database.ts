@@ -10790,6 +10790,20 @@ export type Database = {
           topic_tags: string[]
         }[]
       }
+      minute_usage_summary: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          accounts_active: number
+          accounts_invited: number
+          accounts_total: number
+          active_seats: number
+          invites_pending: number
+          latest_sign_in_at: string | null
+          prepared_30d: number
+          signed_in_30d: number
+          signed_in_7d: number
+        }[]
+      }
       redeem_client_invite: { Args: { invite_token: string }; Returns: string }
       refresh_paper_access: {
         Args: { p_paper_id: string; p_source?: string }
