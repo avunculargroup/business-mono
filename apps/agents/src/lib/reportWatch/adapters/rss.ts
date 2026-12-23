@@ -49,18 +49,34 @@ function decodeEntities(text: string): string {
 
 /**
  * Atom's link is an attribute, RSS's is element text. Prefer an enclosure when
- * one is present — a feed item that both links a landing page and encloses the
- * artefact is telling us where the artefact is, and taking the link instead
+ * it is a document — a feed item that both links a landing page and encloses
+ * the artefact is telling us where the artefact is, and taking the link instead
  * would cost an extra hop for information already in hand.
+ *
+ * An enclosure that is not a document is ignored. Substack, for one, encloses
+ * each post's cover image, and taking it meant every post was skipped as
+ * `wrong_content_type` while the post itself was never fetched.
+ *
+ * `preferLink` ignores the enclosure altogether, for feeds whose enclosed PDFs
+ * are attachments to a post rather than the post itself.
  */
-function entryUrl(block: string): { url: string | null; landing: string | null } {
+function entryUrl(block: string, preferLink: boolean): { url: string | null; landing: string | null } {
   const enclosure = attr(block, 'enclosure', 'url');
   const link =
     tagText(block, 'link') ??
     attr(block, 'link', 'href') ??
     tagText(block, 'guid');
-  if (enclosure) return { url: enclosure, landing: link };
-  return { url: link, landing: null };
+  if (enclosure && !preferLink && isDocumentEnclosure(block, enclosure)) {
+    return { url: enclosure, landing: link };
+  }
+  return { url: link ?? enclosure, landing: null };
+}
+
+/** A PDF or HTML enclosure, by its declared type, or by extension when it declares none. */
+function isDocumentEnclosure(block: string, url: string): boolean {
+  const type = attr(block, 'enclosure', 'type')?.split(';')[0]!.trim().toLowerCase();
+  if (type) return /^(application\/(x-)?pdf|text\/html|application\/xhtml\+xml)$/.test(type);
+  return /\.pdf(?:$|[?#])/i.test(url);
 }
 
 export const rssAdapter: ReportDiscoveryAdapter = {
@@ -68,6 +84,7 @@ export const rssAdapter: ReportDiscoveryAdapter = {
 
   async discover({ config }: ReportAdapterInput): Promise<ReportAdapterResult> {
     const feedUrl = config.rss?.feed_url?.trim();
+    const preferLink = config.rss?.prefer_link === true;
     if (!feedUrl) return configError('rss detection needs `detection_config.rss.feed_url`');
 
     const result = await fetchText(feedUrl, { Accept: 'application/rss+xml, application/xml, text/xml, */*' });
@@ -80,7 +97,7 @@ export const rssAdapter: ReportDiscoveryAdapter = {
 
     const candidates: DiscoveredCandidate[] = [];
     for (const block of blocks) {
-      const { url, landing } = entryUrl(block);
+      const { url, landing } = entryUrl(block, preferLink);
       if (!url) continue;
       candidates.push({
         rawUrl: url,
