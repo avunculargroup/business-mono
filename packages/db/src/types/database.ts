@@ -10798,7 +10798,7 @@ export type Database = {
           accounts_total: number
           active_seats: number
           invites_pending: number
-          latest_sign_in_at: string | null
+          latest_sign_in_at: string
           prepared_30d: number
           signed_in_30d: number
           signed_in_7d: number
