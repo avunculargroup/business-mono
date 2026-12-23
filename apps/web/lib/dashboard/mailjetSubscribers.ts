@@ -58,7 +58,7 @@ function listId(value: string | undefined): number | null {
 }
 
 /** Null until the keys are set. Lists without an id are left off rather than failing the card. */
-export function mailjetConfigFromEnv(env: NodeJS.ProcessEnv = process.env): MailjetConfig | null {
+export function mailjetConfigFromEnv(env: Readonly<Record<string, string | undefined>> = process.env): MailjetConfig | null {
   const apiKey = env['MAILJET_API_KEY']?.trim();
   const secretKey = env['MAILJET_SECRET_KEY']?.trim();
   if (!apiKey || !secretKey) return null;

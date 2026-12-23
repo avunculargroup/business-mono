@@ -43,7 +43,7 @@ export interface WebsiteTraffic {
   topPages: TopPage[];
 }
 
-export function websiteConfigFromEnv(env: NodeJS.ProcessEnv = process.env): WebsiteAnalyticsConfig | null {
+export function websiteConfigFromEnv(env: Readonly<Record<string, string | undefined>> = process.env): WebsiteAnalyticsConfig | null {
   const token = env['VERCEL_ANALYTICS_TOKEN']?.trim();
   const teamId = env['VERCEL_TEAM_ID']?.trim();
   const projectId = env['VERCEL_WEBSITE_PROJECT_ID']?.trim();
