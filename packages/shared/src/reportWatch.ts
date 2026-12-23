@@ -37,6 +37,8 @@ export type ReportDiscoveryMethod =
 
 export interface RssDetectionConfig {
   feed_url: string;
+  /** Take each item's link and ignore its enclosure, e.g. a Substack whose enclosed PDFs are attachments. */
+  prefer_link?: boolean;
 }
 
 export interface SitemapDetectionConfig {

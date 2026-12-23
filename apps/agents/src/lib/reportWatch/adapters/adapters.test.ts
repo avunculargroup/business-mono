@@ -66,6 +66,45 @@ describe('rssAdapter', () => {
     });
   });
 
+  it('takes the link when the enclosure is not a document, such as a cover image', async () => {
+    vi.stubGlobal('fetch', mockFetch(fixture('substack-feed.xml')));
+
+    const result = await rssAdapter.discover({
+      config: { rss: { feed_url: 'https://coinmetrics.substack.com/feed' } },
+      siteUrl: null,
+      now: NOW,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.candidates[0]).toMatchObject({
+      rawUrl: 'https://coinmetrics.substack.com/p/forecasting-the-fed',
+      landingUrl: null,
+    });
+    // A PDF enclosure is still preferred by default.
+    expect(result.candidates[1]).toMatchObject({
+      rawUrl: 'https://substackcdn.com/files/mstr-8k.pdf',
+      landingUrl: 'https://coinmetrics.substack.com/p/strategy-selling-btc',
+    });
+  });
+
+  it('ignores every enclosure when prefer_link is set', async () => {
+    vi.stubGlobal('fetch', mockFetch(fixture('substack-feed.xml')));
+
+    const result = await rssAdapter.discover({
+      config: { rss: { feed_url: 'https://coinmetrics.substack.com/feed', prefer_link: true } },
+      siteUrl: null,
+      now: NOW,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.candidates.map((c) => c.rawUrl)).toEqual([
+      'https://coinmetrics.substack.com/p/forecasting-the-fed',
+      'https://coinmetrics.substack.com/p/strategy-selling-btc',
+    ]);
+  });
+
   it('reports a config error rather than an empty read when feed_url is missing', async () => {
     const result = await rssAdapter.discover({ config: {}, siteUrl: null, now: NOW });
     expect(result.ok).toBe(false);
