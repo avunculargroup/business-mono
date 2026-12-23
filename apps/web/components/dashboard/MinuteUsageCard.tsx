@@ -13,12 +13,15 @@ export function activityChip(usage: MinuteUsage): { label: string; color: ChipCo
     : { label: 'Quiet this week', color: 'warning' };
 }
 
-export function accountsLine(usage: MinuteUsage): string {
-  const parts = [`${usage.accountsActive} active`];
-  if (usage.accountsInvited > 0) parts.push(`${usage.accountsInvited} invited`);
+/** Account rows by status. Paused, lapsed and cancelled share a row, and only show when there are any. */
+export function accountRows(usage: MinuteUsage): { label: string; value: number }[] {
+  const rows = [
+    { label: 'Accounts active', value: usage.accountsActive },
+    { label: 'Accounts invited', value: usage.accountsInvited },
+  ];
   const other = usage.accountsTotal - usage.accountsActive - usage.accountsInvited;
-  if (other > 0) parts.push(`${other} paused or ended`);
-  return parts.join(', ');
+  if (other > 0) rows.push({ label: 'Accounts paused or ended', value: other });
+  return rows;
 }
 
 export function MinuteUsageView({ usage, now = new Date() }: { usage: MinuteUsage | null; now?: Date }) {
@@ -51,10 +54,12 @@ export function MinuteUsageView({ usage, now = new Date() }: { usage: MinuteUsag
           <span className={styles.rowLabel}>Signed in, 30 days</span>
           <span className={styles.rowValue}>{usage.signedIn30d}</span>
         </li>
-        <li className={styles.row}>
-          <span className={styles.rowLabel}>Accounts</span>
-          <span className={styles.rowValue}>{accountsLine(usage)}</span>
-        </li>
+        {accountRows(usage).map((row) => (
+          <li key={row.label} className={styles.row}>
+            <span className={styles.rowLabel}>{row.label}</span>
+            <span className={styles.rowValue}>{row.value}</span>
+          </li>
+        ))}
         <li className={styles.row}>
           <span className={styles.rowLabel}>Invites waiting</span>
           <span className={styles.rowValue}>{usage.invitesPending}</span>

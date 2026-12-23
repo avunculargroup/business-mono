@@ -6,7 +6,7 @@ vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }));
 
 import { WebsiteTrafficView } from './WebsiteTrafficCard';
 import { SubscribersView, changeLine, netChip } from './SubscribersCard';
-import { MinuteUsageView, accountsLine, activityChip } from './MinuteUsageCard';
+import { MinuteUsageView, accountRows, activityChip } from './MinuteUsageCard';
 import type { ListSummary } from '@/lib/dashboard/mailjetSubscribers';
 import type { MinuteUsage } from '@/lib/dashboard/minuteUsage';
 
@@ -93,7 +93,8 @@ describe('MinuteUsageView', () => {
     expect(screen.getByRole('heading', { name: 'Minute' })).toBeInTheDocument();
     expect(screen.getByText('1 of 2')).toBeInTheDocument();
     expect(screen.getByText(/last sign-in 3 days ago/)).toBeInTheDocument();
-    expect(screen.getByText('0 active, 2 invited')).toBeInTheDocument();
+    expect(screen.getByText('Accounts invited').nextSibling).toHaveTextContent('2');
+    expect(screen.queryByText('Accounts paused or ended')).not.toBeInTheDocument();
     expect(screen.getByText('Active this week')).toBeInTheDocument();
   });
 
@@ -109,9 +110,11 @@ describe('minute helpers', () => {
     expect(activityChip(usage({ activeSeats: 0, signedIn7d: 0 }))).toBeNull();
   });
 
-  it('counts paused and ended accounts together', () => {
-    expect(accountsLine(usage({ accountsTotal: 4, accountsActive: 1, accountsInvited: 1 }))).toBe(
-      '1 active, 1 invited, 2 paused or ended',
-    );
+  it('counts paused and ended accounts together, in their own row', () => {
+    expect(accountRows(usage({ accountsTotal: 4, accountsActive: 1, accountsInvited: 1 }))).toEqual([
+      { label: 'Accounts active', value: 1 },
+      { label: 'Accounts invited', value: 1 },
+      { label: 'Accounts paused or ended', value: 2 },
+    ]);
   });
 });
