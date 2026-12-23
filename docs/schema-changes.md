@@ -6,6 +6,18 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-23 — Citadel Dispatch points at its RSS feed
+
+`20261223090000_citadel_dispatch_feed_url.sql` is data only: it changes one `news_sources` row's
+`feed_url` from the show's Podhome page to its Podhome RSS address, guarded on the old URL. No
+columns, constraints or types change, so `schema.sql` and the generated types are untouched.
+
+Why: the source was added with the show page as its feed URL, so every podcast ingest parsed HTML
+and failed ("Attribute without value"), and no episode was ever stored. The show page lists the
+RSS address under "Show RSS Feed".
+
+---
+
 ## 2026-12-20 — 90-day realised volatility on `v_btc_trend`
 
 `20261220200000_btc_trend_realised_vol_90d.sql` redefines `v_btc_trend` with one new column,
