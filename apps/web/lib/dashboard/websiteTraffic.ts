@@ -43,8 +43,6 @@ export interface WebsiteTraffic {
   topPages: TopPage[];
 }
 
-type ChipColor = 'neutral' | 'success' | 'warning';
-
 export function websiteConfigFromEnv(env: NodeJS.ProcessEnv = process.env): WebsiteAnalyticsConfig | null {
   const token = env['VERCEL_ANALYTICS_TOKEN']?.trim();
   const teamId = env['VERCEL_TEAM_ID']?.trim();
@@ -102,17 +100,15 @@ export function parseTopPages(json: unknown, limit = 3): TopPage[] | null {
 }
 
 /**
- * Week-on-week change as a chip. Null when there's no prior week to compare
- * with, because "+∞%" says nothing and "new" is what the number already shows.
+ * Week-on-week change as a chip. Neutral either way: the design rules keep
+ * deltas uncoloured, so a quiet week doesn't read as an alarm. Null when there's
+ * no prior week to compare with, because "+∞%" says nothing.
  */
-export function changeChip(current: number, prior: number): { label: string; color: ChipColor } | null {
+export function changeChip(current: number, prior: number): { label: string; color: 'neutral' } | null {
   if (prior <= 0) return null;
   const pct = Math.round(((current - prior) / prior) * 100);
   if (pct === 0) return { label: 'Same as last week', color: 'neutral' };
-  return {
-    label: `${pct > 0 ? '+' : ''}${pct}% vs last week`,
-    color: pct > 0 ? 'success' : 'warning',
-  };
+  return { label: `${pct > 0 ? '+' : ''}${pct}% vs last week`, color: 'neutral' };
 }
 
 type FetchLike = (url: string, init: RequestInit) => Promise<Response>;

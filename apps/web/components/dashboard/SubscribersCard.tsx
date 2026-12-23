@@ -10,11 +10,11 @@ import styles from './AudienceCards.module.css';
 
 const count = new Intl.NumberFormat('en-AU');
 
-/** Net change across every list this week, as a chip. Null when nothing moved. */
-export function netChip(lists: readonly ListSummary[]): { label: string; color: 'success' | 'warning' } | null {
+/** Net change across every list this week, as an uncoloured chip. Null when nothing moved. */
+export function netChip(lists: readonly ListSummary[]): { label: string; color: 'neutral' } | null {
   const net = lists.reduce((sum, list) => sum + list.joined7d - list.left7d, 0);
   if (net === 0) return null;
-  return { label: `${net > 0 ? '+' : ''}${net} this week`, color: net > 0 ? 'success' : 'warning' };
+  return { label: `${net > 0 ? '+' : ''}${net} this week`, color: 'neutral' };
 }
 
 /** "2 joined, 1 left this week", or "No change this week". */

@@ -3,13 +3,13 @@ import { StatusChip } from '@platform/ui/StatusChip';
 import { daysAgo, getMinuteUsage, type MinuteUsage } from '@/lib/dashboard/minuteUsage';
 import styles from './AudienceCards.module.css';
 
-type ChipColor = 'neutral' | 'success' | 'warning';
+type ChipColor = 'neutral' | 'warning';
 
-/** Green when any seat signed in this week, amber when there are seats and none did. */
+/** A state, not a delta: amber only when there are seats and none signed in this week. */
 export function activityChip(usage: MinuteUsage): { label: string; color: ChipColor } | null {
   if (usage.activeSeats === 0) return null;
   return usage.signedIn7d > 0
-    ? { label: 'Active this week', color: 'success' }
+    ? { label: 'Active this week', color: 'neutral' }
     : { label: 'Quiet this week', color: 'warning' };
 }
 

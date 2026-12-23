@@ -67,9 +67,9 @@ describe('parseTopPages', () => {
 });
 
 describe('changeChip', () => {
-  it('shows growth in green and a fall in amber', () => {
-    expect(changeChip(15, 10)).toEqual({ label: '+50% vs last week', color: 'success' });
-    expect(changeChip(5, 10)).toEqual({ label: '-50% vs last week', color: 'warning' });
+  it('labels the change and keeps it uncoloured either way', () => {
+    expect(changeChip(15, 10)).toEqual({ label: '+50% vs last week', color: 'neutral' });
+    expect(changeChip(5, 10)).toEqual({ label: '-50% vs last week', color: 'neutral' });
   });
 
   it('says so when nothing changed', () => {

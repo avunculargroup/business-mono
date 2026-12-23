@@ -77,7 +77,7 @@ describe('SubscribersView', () => {
 
 describe('subscriber helpers', () => {
   it('nets joins and leaves across lists', () => {
-    expect(netChip([list({ joined7d: 1, left7d: 3 })])).toEqual({ label: '-2 this week', color: 'warning' });
+    expect(netChip([list({ joined7d: 1, left7d: 3 })])).toEqual({ label: '-2 this week', color: 'neutral' });
     expect(netChip([list({ joined7d: 2, left7d: 2 })])).toBeNull();
   });
 
