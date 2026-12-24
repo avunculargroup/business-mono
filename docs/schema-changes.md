@@ -6,6 +6,92 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-24 — Publishers and headlines in the Brief
+
+Two migrations, the data layer of "Headlines in the Brief" (Minute):
+
+- `20261224060000_publishers.sql` adds `publishers` and `publisher_domains` (team-only), a
+  `publisher_id` on `news_sources` and `news_items`, and a stored `news_items.url_host`. A trigger
+  stamps every new item's publisher whichever path ingested it, and puts an approved publisher's
+  name in `source_name`. It seeds one approved publisher per distinct source name (The Block and
+  The Bitcoin Layer each get one publisher over two sources), their observed article hosts
+  (hosts seen under two publishers, such as `federalreserve.gov`, are left for a founder to map),
+  and backfills the last 90 days.
+- `20261224060100_brief_headlines.sql` adds `brief_headline_editions`, `brief_headlines` and
+  `brief_headline_reviews`, the gate trigger, subscriber read policies on the first two, and
+  `v_publisher_queue`.
+
+Why: the news curation routine overwrites `routines.last_result` daily, so headlines need dated
+editions of their own, and a headline needs a publisher a founder has approved before it can
+appear under BTS's name. The gate is in the database so application code cannot skip it. Links
+followed out of newsletters already reach `news_items` unwrapped (`lib/urlClean.ts`, since
+October), so they take the linked page's publisher from their own URL; the spec's separate link
+resolver isn't needed. The generated types gain these tables by hand until
+`pnpm db:generate-types` runs after the migration applies. Acceptance:
+`supabase/tests/brief_headlines_acceptance.sql`.
+
+---
+
+## 2026-12-23 — Citadel Dispatch points at its RSS feed
+
+`20261223090000_citadel_dispatch_feed_url.sql` is data only: it changes one `news_sources` row's
+`feed_url` from the show's Podhome page to its Podhome RSS address, guarded on the old URL. No
+columns, constraints or types change, so `schema.sql` and the generated types are untouched.
+
+Why: the source was added with the show page as its feed URL, so every podcast ingest parsed HTML
+and failed ("Attribute without value"), and no episode was ever stored. The show page lists the
+RSS address under "Show RSS Feed".
+
+---
+
+## 2026-12-23 — `minute_usage_summary()` for HQ's dashboard
+
+`20261223060000_minute_usage_summary.sql` adds one function, `minute_usage_summary()`: a
+`SECURITY DEFINER` read that returns a single row of counts — active Minute seats, how many
+signed in within 7 and 30 days, the latest sign-in time, accounts by status, unexpired invites
+and `/prepare` generations in the last 30 days. It raises `42501` for anyone who isn't a team
+member, is revoked from `anon` and `PUBLIC`, and returns no names or emails. The generated types
+gain its row shape by hand until `pnpm db:generate-types` runs after the migration applies.
+
+Why: HQ's dashboard now has a Minute card, and the only honest usage signal is each seat's last
+sign-in in `auth.users`, which the authenticated role can't read. `client_users.last_seen_at`
+was meant for this but nothing writes it, so it is null on every seat. A definer function that
+hands back counts gives HQ the number without a key that reads auth directly. Magic-link
+sessions last, so sign-ins undercount visits; the card says "signed in", not "visited".
+
+---
+
+## 2026-12-20 — 90-day realised volatility on `v_btc_trend`
+
+`20261220200000_btc_trend_realised_vol_90d.sql` redefines `v_btc_trend` with one new column,
+`realized_vol_90d`, appended after the existing ones: the sample standard deviation of 90 daily
+log returns of the BTC/USD close × √365 × 100, NULL until 90 returns exist. Same method as
+`realized_vol_30d`. The existing columns are unchanged, so the dependent views
+(`v_btc_trend_metrics`, `v_onchain_dashboard`) stay as they are; `security_invoker` is restated.
+`schema.sql` and the `v_btc_trend` row type in the generated types are updated to match.
+
+Why: the `/prepare` fact `btc_realised_vol_90d`, bound by the board paper, trustee minute and
+investment strategy addendum templates, pointed at an onchain indicator `realised_vol_90d` that
+was never created. Every pack built from those templates listed realised volatility as "not
+available". The fact registry now reads the 90-day figure from this view. No indicator row is
+added, because nothing would store observations for it.
+
+---
+
+## 2026-12-20 — Newsletter runs hand off to Mailjet
+
+`20261220150000_newsletter_mailjet_handoff.sql` adds six columns to `newsletter_runs`:
+`mailjet_handoff` (default false), `publication_name`, `tagline`, `from_bts`, `mailjet_draft_id`
+and `mailjet_handed_off_at`. It also sets `mailjet_handoff: true` on The Treasury Note's routine,
+which stays inactive.
+
+Why: a saved issue of The Treasury Note now becomes a Mailjet draft campaign. The hand-off runs
+after the final gate, often days after launch, when the launch input is gone, so the run keeps
+what it needs on its row. `mailjet_draft_id` makes the hand-off happen once per run. Only runs
+that hand off write the new columns.
+
+---
+
 ## 2026-12-15 — US CPI, US M2 and Philly Fed poll daily
 
 `20261215000000_daily_poll_us_monthly_macro.sql` is data only: it sets `poll_frequency = 'daily'`

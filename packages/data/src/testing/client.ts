@@ -18,6 +18,8 @@ import { describe, expect, it } from 'vitest';
 import type { ReadContext } from '../context';
 import {
   CLIENT_READ_DOMAINS,
+  HEADLINE_CATEGORIES,
+  compareHeadlines,
   type ClientDataContext,
   type ClientReadDomain,
   type ClientType,
@@ -336,6 +338,45 @@ export function describeClientContract(adapter: ClientAdapterUnderTest): void {
     });
 
     // --------------------------------------------------------
+    // 4b — headlines: not yet, empty and populated are different states
+    // --------------------------------------------------------
+    it('serves headlines as one of three states, never as null', async () => {
+      const ctx = await adapter.createContext('corporate');
+      const read = testReadContext();
+
+      const result = await ctx.brief.headlines(read);
+
+      expect(['populated', 'empty', 'not_yet']).toContain(result.state);
+      if (result.state === 'not_yet') return;
+      expect(result.asAt, 'an edition says when it was as at').toBeTruthy();
+      expect(result.editionDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      if (result.state === 'empty') return;
+
+      expect(
+        result.headlines.length,
+        'a populated edition with no rows is the empty state, and must say so',
+      ).toBeGreaterThan(0);
+      for (const headline of result.headlines) {
+        expect(HEADLINE_CATEGORIES).toContain(headline.category);
+        expect(headline.sourceUrl).toMatch(/^https?:\/\//);
+        expect(headline.sourceName).toBeTruthy();
+      }
+    });
+
+    it('orders headlines by category then newest first, never by the editor', async () => {
+      const ctx = await adapter.createContext('corporate');
+      const read = testReadContext();
+
+      const result = await ctx.brief.headlines(read);
+      expect(result.state, 'no populated edition, so the order assertion is vacuous').toBe('populated');
+      if (result.state !== 'populated') return;
+
+      expect(result.headlines.map((h) => h.id)).toEqual(
+        [...result.headlines].sort(compareHeadlines).map((h) => h.id),
+      );
+    });
+
+    // --------------------------------------------------------
     // 5 — unpromoted signals never appear
     // --------------------------------------------------------
     it('returns no unpromoted signal', async () => {
@@ -387,6 +428,7 @@ export function describeClientContract(adapter: ClientAdapterUnderTest): void {
         ['brief.recent', () => ctx.brief.recent(read, 7)],
         ['brief.byDate', () => ctx.brief.byDate(read, '2026-01-01')],
         ['brief.archive', () => ctx.brief.archive(read)],
+        ['brief.headlines', () => ctx.brief.headlines(read)],
         ['signals.list', () => ctx.signals.list(read)],
         ['signals.byEntity', () => ctx.signals.byEntity(read, 'any')],
         ['indicators.available', () => ctx.indicators.available(read)],

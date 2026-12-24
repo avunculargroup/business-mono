@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../agents/researcher/index.js', () => ({ rex: { generate: vi.fn() } }));
-vi.mock('../../config/model.js', () => ({ stepRequestContext: vi.fn() }));
+vi.mock('@mastra/core/agent', () => ({ Agent: class { generate = vi.fn(); } }));
+vi.mock('../../config/model.js', () => ({ dynamicModelFor: vi.fn(), stepRequestContext: vi.fn() }));
 
 const { runWatches, runPaperWatchRoutine, watchFilter } = await import('./watch.js');
 import type { WatchDeps, WatchRow } from './watch.js';

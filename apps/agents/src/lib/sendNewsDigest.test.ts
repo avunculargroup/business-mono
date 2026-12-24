@@ -30,7 +30,7 @@ vi.mock('./fastmailJmap.js', () => ({
   },
 }));
 
-import { deliverNewsDigest } from './sendNewsDigest.js';
+import { deliverNewsDigest, deliverTeamEmail } from './sendNewsDigest.js';
 
 let TABLE_DATA: Record<string, unknown> = {};
 
@@ -158,5 +158,26 @@ describe('deliverNewsDigest', () => {
     const out = await deliverNewsDigest(routine, result);
     expect(out).toEqual({ configured: true, attempted: 0, sent: 0, failed: 0 });
     expect(h.sendHtmlEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe('deliverTeamEmail — recipientIds', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetTableData();
+    wireSupabase();
+    wireJmap();
+  });
+
+  it('sends only to the named team members', async () => {
+    const out = await deliverTeamEmail(
+      routine,
+      { subject: 'For one director', html: '<p>hi</p>', text: 'hi' },
+      { recipientIds: ['u1'] },
+    );
+
+    expect(out).toEqual({ configured: true, attempted: 1, sent: 1, failed: 0 });
+    const call = h.sendHtmlEmail.mock.calls[0]![0] as { to: Array<{ email: string }> };
+    expect(call.to[0]!.email).toBe('chris@btreasury.com.au');
   });
 });

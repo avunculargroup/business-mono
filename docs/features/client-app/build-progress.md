@@ -1332,6 +1332,63 @@ redirect without any scroll flag, so the Brief opened at the statement's scroll 
 action now records and returns, and `app/disclosure/AcknowledgeForm.tsx` calls it and then
 `router.push('/')`, which scrolls to the top. The write itself is unchanged.
 
+### 2026-12-14 — sign-in links that work on a phone
+
+The redirect was already right in production (auth logs showed magic-link sign-ins completing
+through `/auth/callback`), but the link was PKCE, which only works in the browser that asked for
+it. Phone mail apps open links in a browser of their own, and Microsoft 365's Safe Links fetches
+a link before the reader does, which spends a one-time token.
+
+- **`/auth/confirm`** replaces `/auth/callback` for new links. The email carries a `token_hash`;
+  the page renders a button and verifies nothing until it is pressed (`app/actions/confirm.ts`),
+  then redeems an invitation if one rode along. Every redirect is to a fixed relative path.
+- **A typed code** on `/login` and `/invite/[token]` covers "asked on the laptop, read on the
+  phone". On the invite page the address still comes from the invitation, never the form.
+- **`/login?error=link`** now says what happened. It used to show a blank form.
+- **Branded templates** in `supabase/templates/` (Magic Link for sign-in, Confirm signup for
+  invitations), checked by `lib/authEmails.test.ts`. They are pasted into the hosted project by
+  hand, after this deploys, and the redirect allow-list becomes `…/auth/**`. Both steps are in
+  the README.
+- **Kept:** `/auth/callback`, for links sent before the template change. Remove it once the
+  auth logs show no `grant_type: pkce` for a week.
+
+### 2026-12-19 — one layout for every email a subscriber gets
+
+`packages/shared/src/minuteEmail/` renders every email Minute sends a subscriber, on one layout:
+the BTS mark, gold rule and stacked lockup, a 560px card, and a footer with the trading name,
+ABN, contact address and privacy link, which the Spam Act asks of every message, factual ones
+included.
+
+- **Sent today:** the two Supabase auth emails. `supabase/templates/*.html` are now this
+  package's output, kept in step by `lib/authEmails.test.ts`. Same copy and same link as before.
+- **Not sent yet:** the invitation (hq shows its link once and a founder sends it by hand), the
+  weekly summary and the opt-in daily alert from the Minute email strategy (16 Dec), and the
+  Service Statement notice. The weekly and the alert carry the information-only notice verbatim,
+  an unsubscribe link and RFC 8058 one-click headers, and tag every Minute link `?from=weekly`
+  or `?from=alert` in place of open tracking. The alert refuses to render a quiet day.
+- **Still to build before any of them go out:** a send path for subscribers, somewhere to store
+  each person's email choices, and an unsubscribe page that needs no sign-in.
+
+### 2026-12-21 — the copy lint
+
+The launch plan's copy lint task: a test that fails the build on the constructions the 12-14
+rewrite took out. `lib/copy.test.ts` reads every string literal, template literal and piece of
+JSX text under `app/`, `components/` and `lib/` (tests excluded, comments never read), and
+fails on "not X but Y", "rather than", "nothing here is", and talk of narrators, materiality
+floors or series. Neighbouring literals in one array or call are also read joined, so a phrase
+split across two lines of a pack appendix is still caught. It runs in `pnpm test`, so CI fails
+on a hit and names the file, the line and the phrase.
+
+- **Fixed on the first run.** The Brief's indicator table header ("Series" is now
+  "Indicator"), the Reference hub's indicator count ("2 series" is now "2 indicators"), and
+  both cited-evidence notes in the pack appendix, which said "rather than bound by the
+  template".
+- **Kept, as the one listed exception.** The information-only notice's "nothing here is a
+  recommendation". It carries the not-advice position and changes with the adviser. An
+  exception that stops matching fails the build too, so the entry goes when the line does.
+- **Not covered:** copy held in the database (the Brief's narration, the Service Statement,
+  Prepare templates, Library entries).
+
 ## Open, and deliberately so
 
 - **A1, now "was the not-advice position assessed against Minute specifically".** Outstanding,

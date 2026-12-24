@@ -3,7 +3,7 @@
 import '@platform/ui/tokens.css';
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
-import { DM_Sans, JetBrains_Mono, Playfair_Display } from 'next/font/google';
+import localFont from 'next/font/local';
 import { DisclosureBanner } from '@/components/DisclosureBanner';
 import { Nav } from '@/components/Nav';
 import { DemoRepositoryProvider } from '@/providers/DemoRepositoryProvider';
@@ -37,33 +37,45 @@ export const dynamic = 'force-dynamic';
  * fonts.googleapis.com the page was slow to become interactive, not merely
  * unstyled, which quietly contradicts the claim this app is built around.
  *
- * `next/font` downloads the faces at build time and serves them from the
- * demo's own origin, so the running app makes no external request at all.
- * `display: 'swap'` keeps the fallback stacks in `tokens.css` doing their job
- * while a face is still arriving.
+ * The faces are committed in `./fonts` (the latin subsets Google Fonts serves,
+ * under the OFL files beside them) and read by `next/font/local`, so neither
+ * the build nor the running app touches the network. This used to be
+ * `next/font/google`, which fetches at build time: about one CI build in four
+ * failed with "An error occurred in `next/font`. TypeError: Cannot read
+ * properties of null (reading '1')", Next's parser choking on a reply from
+ * Google, and the visual regression workflow went red with it.
+ *
+ * Each file is a variable font, so one file per style covers every weight in
+ * the range. `display: 'swap'` keeps the fallback stacks in `tokens.css` doing
+ * their job while a face is still arriving.
  *
  * The divergence from `apps/web` is deliberate: that app is internal and
  * authed, and nobody is evaluating whether it works with the network down.
  */
-const display = Playfair_Display({
-  subsets: ['latin'],
-  weight: ['400', '600', '700'],
-  style: ['normal', 'italic'],
+const display = localFont({
+  src: [
+    { path: './fonts/PlayfairDisplay-latin.woff2', weight: '400 700', style: 'normal' },
+    { path: './fonts/PlayfairDisplay-Italic-latin.woff2', weight: '400 700', style: 'italic' },
+  ],
   display: 'swap',
+  adjustFontFallback: 'Times New Roman',
   variable: '--font-display-loaded',
 });
 
-const body = DM_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
+const body = localFont({
+  src: './fonts/DMSans-latin.woff2',
+  weight: '400 600',
+  style: 'normal',
   display: 'swap',
   variable: '--font-body-loaded',
 });
 
-const mono = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500'],
+const mono = localFont({
+  src: './fonts/JetBrainsMono-latin.woff2',
+  weight: '400 500',
+  style: 'normal',
   display: 'swap',
+  adjustFontFallback: false,
   variable: '--font-mono-loaded',
 });
 

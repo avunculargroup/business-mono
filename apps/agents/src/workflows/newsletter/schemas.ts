@@ -16,6 +16,26 @@ export const newsletterInputSchema = z.object({
   // override is given, so accept null here (not just undefined) — otherwise the
   // routine-launched run fails Zod parse at the startNewsletterRun boundary.
   audienceContext: z.string().nullish(),
+  // A named publication (e.g. The Treasury Note) — its name heads the issue,
+  // its tagline closes it, and its voice replaces the default advisor tone in
+  // the drafting prompts. Unset = the generic BTS newsletter, as before. Nullish
+  // for the same reason as audienceContext.
+  publicationName: z.string().nullish(),
+  tagline: z.string().nullish(),
+  voice: z.string().nullish(),
+  // Once the issue is saved, make it a draft campaign in Mailjet (never sent)
+  // and email the director. Off unless the routine sets mailjet_handoff.
+  mailjetHandoff: z.boolean().nullish(),
+  // The optional "From BTS" slot in the subscriber email: a line pointing
+  // readers to a paid offer. Left out of the email unless text and url are set.
+  fromBts: z
+    .object({
+      text: z.string(),
+      url: z.string(),
+      label: z.string().nullish(),
+      heading: z.string().nullish(),
+    })
+    .nullish(),
   triggerSource: z.enum(['signal', 'schedule', 'web']).default('signal'),
   requestedBy: z.string().optional(),        // team_members.id
   requestedBySignal: z.string().optional(),  // sender E.164 for gate replies
@@ -41,6 +61,9 @@ export const retrievedItemSchema = z.object({
 export type RetrievedItem = z.infer<typeof retrievedItemSchema>;
 
 // ── Step 2: story selection (Rex structuredOutput) ──────────────────────────
+export const sourceLinkSchema = z.object({ title: z.string(), url: z.string() });
+export type SourceLink = z.infer<typeof sourceLinkSchema>;
+
 export const storyCandidateSchema = z.object({
   story_id: z.string(),
   working_title: z.string(),
@@ -52,6 +75,9 @@ export const storyCandidateSchema = z.object({
   needs_research: z.boolean(),
   research_queries: z.array(z.string()).optional(),
   rex_rationale: z.string(),
+  // The news links behind the story, for its Further reading line. Always set
+  // in code from the retrieved pool (attachSourceLinks), never taken from Rex.
+  source_links: z.array(sourceLinkSchema).optional(),
 });
 export type StoryCandidate = z.infer<typeof storyCandidateSchema>;
 

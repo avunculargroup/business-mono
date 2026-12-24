@@ -51,7 +51,9 @@ export default async function ReferencePage() {
 
   const meta: Record<string, string | null> = {
     '/editions': editions ? `${editions} ${editions === 1 ? 'edition' : 'editions'}` : null,
-    '/indicators': indicators ? `${indicators} series` : null,
+    '/indicators': indicators
+      ? `${indicators} ${indicators === 1 ? 'indicator' : 'indicators'}`
+      : null,
     '/signals': signals ? `${signals} this week` : null,
     '/register': register ? `${register} ${register === 1 ? 'record' : 'records'}` : null,
   };

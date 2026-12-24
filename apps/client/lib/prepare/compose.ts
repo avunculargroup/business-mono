@@ -300,8 +300,8 @@ function provenanceAppendix(input: ComposeInput): string {
     lines.push(
       '### Cited from the register',
       '',
-      'These facts were selected by the author from the corporate register rather than',
-      'bound by the template. Each is an implementation fact about how another entity',
+      'These facts were selected by the author from the corporate register. The template did',
+      'not bind them. Each is an implementation fact about how another entity',
       'did something, and none is a statement about how it went for them.',
       '',
       '| Entity | Fact | Value | As at | Source | Basis | Cited |',
@@ -328,8 +328,8 @@ function provenanceAppendix(input: ComposeInput): string {
     lines.push(
       '### Cited from the Brief',
       '',
-      'These findings were selected by the author from the Brief rather than bound by the',
-      'template. Each is stated as published in the edition shown.',
+      'These findings were selected by the author from the Brief. The template did not bind',
+      'them. Each is stated as published in the edition shown.',
       '',
       '| Finding | As at | Source | Basis | Edition | Cited |',
       '|---|---|---|---|---|---|',

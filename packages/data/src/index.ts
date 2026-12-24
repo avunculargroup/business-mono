@@ -51,11 +51,19 @@ export type {
   VariantGateDecision,
   VariantReview,
 } from './repositories/campaigns';
-export { CLIENT_READ_DOMAINS, CLIENT_SECTIONS } from './repositories/client';
+export {
+  CLIENT_READ_DOMAINS,
+  CLIENT_SECTIONS,
+  HEADLINE_CATEGORIES,
+  HEADLINES_STALE_AFTER_DAYS,
+  compareHeadlines,
+} from './repositories/client';
 export type {
   AbsentFact,
   ArtefactType,
   Brief,
+  BriefHeadline,
+  BriefHeadlines,
   ClientAccountRepository,
   ClientBriefRepository,
   ClientComplianceRepository,
@@ -84,6 +92,7 @@ export type {
   Finding,
   FindingEvidence,
   FindingType,
+  HeadlineCategory,
   IndicatorChange,
   IndicatorPoint,
   IndicatorReading,

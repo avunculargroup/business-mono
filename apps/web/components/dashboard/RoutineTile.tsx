@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Card } from '@platform/ui/Card';
 import { StatusChip } from '@platform/ui/StatusChip';
 import { formatRelativeDate, formatTimeInTz } from '@/lib/utils';
-import { cleanNewsTitle } from '@/lib/news/cleanTitle';
+import { cleanNewsTitle } from '@platform/shared';
 import styles from './RoutineTile.module.css';
 
 interface RoutineSource {

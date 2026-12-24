@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { cleanNewsTitle } from './cleanTitle';
+import { cleanNewsTitle } from './cleanNewsTitle.js';
 
 describe('cleanNewsTitle', () => {
   it('strips a trailing " - Publication" source suffix', () => {
