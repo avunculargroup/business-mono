@@ -549,8 +549,7 @@ export type Database = {
           window_start?: string
           workflow_run_id?: string | null
         }
-        Relationships: [
-        ]
+        Relationships: []
       }
       brief_headline_reviews: {
         Row: {
@@ -619,6 +618,27 @@ export type Database = {
             columns: ["episode_id"]
             isOneToOne: false
             referencedRelation: "podcast_episodes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "brief_headline_reviews_episode_id_fkey"
+            columns: ["episode_id"]
+            isOneToOne: false
+            referencedRelation: "v_episode_library"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "brief_headline_reviews_episode_id_fkey"
+            columns: ["episode_id"]
+            isOneToOne: false
+            referencedRelation: "v_episodes_awaiting_action"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "brief_headline_reviews_episode_id_fkey"
+            columns: ["episode_id"]
+            isOneToOne: false
+            referencedRelation: "v_podcast_ingestion_status"
             referencedColumns: ["id"]
           },
           {
@@ -4690,6 +4710,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "news_items_publisher_id_fkey"
+            columns: ["publisher_id"]
+            isOneToOne: false
+            referencedRelation: "publishers"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "news_items_report_id_fkey"
             columns: ["report_id"]
             isOneToOne: false
@@ -4897,6 +4924,13 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "news_sources_publisher_id_fkey"
+            columns: ["publisher_id"]
+            isOneToOne: false
+            referencedRelation: "publishers"
             referencedColumns: ["id"]
           },
           {
@@ -10522,6 +10556,19 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      v_publisher_queue: {
+        Row: {
+          brief_drops: number | null
+          categories: string[] | null
+          host: string | null
+          items_30d: number | null
+          last_seen: string | null
+          sample_item_ids: string[] | null
+          strong_30d: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       v_ready_to_post: {
         Row: {
           account_name: string | null
@@ -11059,6 +11106,11 @@ export type Database = {
           signed_in_7d: number
         }[]
       }
+      news_item_publisher: {
+        Args: { p_canonical_url: string; p_source_id: string; p_url: string }
+        Returns: string
+      }
+      publisher_for_host: { Args: { p_host: string }; Returns: string }
       redeem_client_invite: { Args: { invite_token: string }; Returns: string }
       refresh_paper_access: {
         Args: { p_paper_id: string; p_source?: string }
@@ -11098,6 +11150,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      url_host: { Args: { p_url: string }; Returns: string }
       vector_search_content: {
         Args: {
           filter_days?: number
