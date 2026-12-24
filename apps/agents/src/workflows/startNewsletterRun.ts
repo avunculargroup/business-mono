@@ -253,7 +253,7 @@ export async function handleRunResult(args: {
     const keyLimit = isKeyLimitError(result.error);
     const notes = keyLimit
       ? "AI provider usage limit reached — the newsletter couldn't be generated."
-      : String(result.error ?? result.status);
+      : describeRunError(result.error, result.status);
     const message = keyLimit
       ? "I couldn't build the newsletter — the AI provider's usage limit has been reached. It'll need topping up before I can try again."
       : "I hit a problem putting the newsletter together and couldn't finish it. Try again when you're ready.";
@@ -271,6 +271,17 @@ export async function handleRunResult(args: {
     }
     await sendGateEmail({ runId, signalNumber, kind: 'failed', message });
   }
+}
+
+/** The text to keep on a failed run. Mastra can hand back the step's error as
+ *  a plain serialised object, which String() turns into "[object Object]". */
+function describeRunError(err: unknown, fallback: string): string {
+  if (err instanceof Error) return String(err);
+  if (typeof err === 'object' && err !== null) {
+    const message = (err as { message?: unknown }).message;
+    if (typeof message === 'string' && message) return message;
+  }
+  return String(err ?? fallback);
 }
 
 /** Start a brand-new newsletter run. Resolves once the workflow hits gate 1, or

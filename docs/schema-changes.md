@@ -6,6 +6,18 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-24 — Faster news vector search
+
+`20261224090000_vector_search_news_fast.sql` rewrites `vector_search_news` in plpgsql with the same
+signature and results. The old SQL version's `filter_days IS NULL OR published_at >= …` filter
+couldn't use the `published_at` index when called through the API, so each call scored all ~20,000
+`news_items` embeddings: 7.8s warm, 15.6s cold, past the 8s API statement timeout. The newsletter's
+retrieve step failed on it on 24 Dec. Now a windowed call narrows by `published_at` first and scores
+only those rows (about 70ms for the newsletter's 7-day call), and a call with no window walks the
+HNSW index.
+
+---
+
 ## 2026-12-24 — Publishing and vetting for headlines in the Brief
 
 `20261224070000_brief_headline_actions.sql` adds a `title` column to `brief_headline_reviews`, a

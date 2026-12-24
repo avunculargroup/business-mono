@@ -219,6 +219,21 @@ describe('handleRunResult — failed', () => {
       expect.objectContaining({ status: 'failed', notes: 'Error: something broke' }),
     );
   });
+
+  it('keeps the message of an error that arrives as a plain object', async () => {
+    const result = {
+      status: 'failed',
+      error: { name: 'Error', message: 'News vector search failed: canceling statement due to statement timeout' },
+    };
+    await handleRunResult({ runId: 'run-9', result, signalNumber: null });
+
+    expect(lastUpdate()?.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'failed',
+        notes: 'News vector search failed: canceling statement due to statement timeout',
+      }),
+    );
+  });
 });
 
 describe('resumeNewsletterRun', () => {

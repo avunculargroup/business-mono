@@ -1707,7 +1707,8 @@ CREATE TABLE paywalled_domains (
 --     {enabled, review_mode, min_items, max_items, vet_notify_ids}, seeded on, in
 --     review mode, with the "sites to vet" email going to Chris
 
--- RPC: semantic search on news_items
+-- RPC: semantic search on news_items. plpgsql so the published_at window can use
+-- its index under a generic plan (20261224090000_vector_search_news_fast.sql).
 CREATE OR REPLACE FUNCTION vector_search_news(
   query_embedding  VECTOR(1536),
   match_threshold  FLOAT   DEFAULT 0.7,
@@ -1716,21 +1717,60 @@ CREATE OR REPLACE FUNCTION vector_search_news(
   filter_days      INT     DEFAULT 30
 )
 RETURNS TABLE (
-  id UUID, title TEXT, summary TEXT, category news_category,
-  published_at TIMESTAMPTZ, url TEXT, similarity FLOAT
+  id           UUID,
+  title        TEXT,
+  summary      TEXT,
+  category     news_category,
+  published_at TIMESTAMPTZ,
+  url          TEXT,
+  similarity   FLOAT
 )
-LANGUAGE sql STABLE AS $$
-  SELECT id, title, summary, category, published_at, url,
-         1 - (embedding <=> query_embedding) AS similarity
-  FROM news_items
-  WHERE embedding IS NOT NULL
-    AND (filter_category IS NULL OR category::TEXT = filter_category)
-    AND (filter_days IS NULL
-         OR published_at >= NOW() - (filter_days || ' days')::INTERVAL
-         OR published_at IS NULL)
-    AND 1 - (embedding <=> query_embedding) > match_threshold
-  ORDER BY similarity DESC
-  LIMIT match_count;
+LANGUAGE plpgsql STABLE AS $$
+DECLARE
+  v_since TIMESTAMPTZ;
+BEGIN
+  IF filter_days IS NULL THEN
+    -- No window: walk the HNSW index in distance order. The threshold is
+    -- applied after the walk, so a high threshold can return fewer rows.
+    RETURN QUERY
+      SELECT n.id, n.title, n.summary, n.category, n.published_at, n.url, n.similarity
+      FROM (
+        SELECT ni.id, ni.title, ni.summary, ni.category, ni.published_at, ni.url,
+               1 - (ni.embedding <=> query_embedding) AS similarity
+        FROM news_items ni
+        WHERE ni.embedding IS NOT NULL
+          AND (filter_category IS NULL OR ni.category::TEXT = filter_category)
+        ORDER BY ni.embedding <=> query_embedding
+        LIMIT match_count
+      ) n
+      WHERE n.similarity > match_threshold
+      ORDER BY n.similarity DESC;
+    RETURN;
+  END IF;
+
+  -- A window: narrow by published_at first (btree index), then score only
+  -- those rows exactly. Scoring every row timed out at 8s once the table
+  -- passed ~20,000 rows.
+  v_since := NOW() - make_interval(days => filter_days);
+  RETURN QUERY
+    WITH candidates AS MATERIALIZED (
+      SELECT ni.id, ni.title, ni.summary, ni.category, ni.published_at, ni.url, ni.embedding
+      FROM news_items ni
+      WHERE ni.embedding IS NOT NULL
+        AND (ni.published_at >= v_since OR ni.published_at IS NULL)
+        AND (filter_category IS NULL OR ni.category::TEXT = filter_category)
+    ),
+    scored AS (
+      SELECT c.id, c.title, c.summary, c.category, c.published_at, c.url,
+             1 - (c.embedding <=> query_embedding) AS similarity
+      FROM candidates c
+    )
+    SELECT s.id, s.title, s.summary, s.category, s.published_at, s.url, s.similarity
+    FROM scored s
+    WHERE s.similarity > match_threshold
+    ORDER BY s.similarity DESC
+    LIMIT match_count;
+END;
 $$;
 
 
