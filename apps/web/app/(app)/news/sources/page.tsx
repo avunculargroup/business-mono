@@ -3,13 +3,21 @@ import { PageHeader } from '@/components/app-shell/PageHeader';
 import { NewsSourcesClient, type SourceStats } from './NewsSourcesClient';
 import { ReportWatchHealth } from './ReportWatchHealth';
 import { PaywalledDomains, type PaywalledDomainRow } from './PaywalledDomains';
+import { PublisherVetting, type PublisherRow, type QueueRow } from './PublisherVetting';
 import { RESEARCH_INBOUND_DOMAIN } from '@/lib/news/emailSource';
 import type { NewsSourceRecord, ReportWatchHealthRow } from '@platform/shared';
 
 export default async function NewsSourcesPage() {
   const supabase = await createClient();
 
-  const [{ data: sources }, { data: episodes }, { data: health }, { data: paywalled }] = await Promise.all([
+  const [
+    { data: sources },
+    { data: episodes },
+    { data: health },
+    { data: paywalled },
+    { data: queue },
+    { data: publishers },
+  ] = await Promise.all([
     // A source bound to a research company discovers that company's filings
     // for /research, never for the feed, and this form cannot edit its
     // binding. It still appears in the health panel below.
@@ -27,6 +35,12 @@ export default async function NewsSourcesPage() {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (supabase.from('v_report_watch_health' as any).select('*') as any),
     supabase.from('paywalled_domains').select('id, domain').order('domain', { ascending: true }),
+    // Sites with regular stories and no vetted publisher, busiest first.
+    supabase.from('v_publisher_queue').select('host, items_30d, strong_30d, brief_drops').limit(40),
+    supabase
+      .from('publishers')
+      .select('id, name, status, publisher_domains(host)')
+      .order('name', { ascending: true }),
   ]);
 
   const stats: Record<string, SourceStats> = {};
@@ -46,6 +60,24 @@ export default async function NewsSourcesPage() {
         initialSources={(sources ?? []) as unknown as NewsSourceRecord[]}
         stats={stats}
         inboundDomain={RESEARCH_INBOUND_DOMAIN}
+      />
+      <PublisherVetting
+        initialQueue={(queue ?? []).map(
+          (q): QueueRow => ({
+            host: q.host ?? '',
+            items30d: Number(q.items_30d ?? 0),
+            strong30d: Number(q.strong_30d ?? 0),
+            briefDrops: Number(q.brief_drops ?? 0),
+          }),
+        )}
+        initialPublishers={(publishers ?? []).map(
+          (p): PublisherRow => ({
+            id: p.id,
+            name: p.name,
+            status: p.status as PublisherRow['status'],
+            hosts: (p.publisher_domains ?? []).map((d) => d.host).sort(),
+          }),
+        )}
       />
       <PaywalledDomains initialDomains={(paywalled ?? []) as PaywalledDomainRow[]} />
     </>

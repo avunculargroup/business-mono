@@ -4,6 +4,7 @@ import type { Brief, IndicatorReading, Signal } from '@platform/data';
 import { ChangeFigure } from '@/components/ChangeFigure';
 import { EmptyDay } from '@/components/EmptyDay';
 import { EditionSection, FindingList, Masthead, Stated } from '@/components/edition/Edition';
+import { InTheNews } from '@/components/edition/InTheNews';
 import { Freshness } from '@/components/Freshness';
 import { Markdown } from '@/components/Markdown';
 import {
@@ -53,10 +54,11 @@ export default async function BriefPage() {
 
   // `indicators.latest` is one row per series — the figure and its change,
   // without the history behind them.
-  const [brief, recent, series] = await Promise.all([
+  const [brief, recent, series, headlines] = await Promise.all([
     repositories.brief.latest(ctx),
     repositories.brief.recent(ctx, 7),
     repositories.indicators.latest(ctx),
+    repositories.brief.headlines(ctx),
   ]);
 
   const previous = brief ? previousBrief(brief, recent) : null;
@@ -71,7 +73,9 @@ export default async function BriefPage() {
   const populated = brief !== null && !brief.isQuietDay;
 
   // Numbered as rendered, so a missing section leaves no gap in the count.
-  const sections: Array<{ id: SectionId; chip: string }> = [];
+  // In the news comes first and is always shown: every one of its states has
+  // a line to say, and a section that vanishes reads as one never there.
+  const sections: Array<{ id: SectionId; chip: string }> = [{ id: 'news', chip: 'In the news' }];
   if (populated) sections.push({ id: 'report', chip: 'Report' });
   if (populated && brief.findings.length > 0) {
     sections.push({ id: 'findings', chip: `Findings ${brief.findings.length}` });
@@ -97,6 +101,10 @@ export default async function BriefPage() {
           ))}
         </nav>
       ) : null}
+
+      <EditionSection id="news" number={number('news')} label="In the news" margin={rail.news}>
+        <InTheNews headlines={headlines} quietLine={notes.headlinesQuiet} notYetLine={notes.headlinesNotYet} />
+      </EditionSection>
 
       {brief === null ? (
         <EmptyDay headline={empty.briefNone.headline} detail={empty.briefNone.detail} />
@@ -153,7 +161,7 @@ export default async function BriefPage() {
   );
 }
 
-type SectionId = 'report' | 'findings' | 'changes' | 'indicators';
+type SectionId = 'news' | 'report' | 'findings' | 'changes' | 'indicators';
 
 /**
  * How each section was produced, stated in the margin.

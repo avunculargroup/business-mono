@@ -37,6 +37,9 @@ export const SHARED_COPY: ClientEditionConfig['copy'] = {
     notInEdition: 'Your Minute subscription does not include this section.',
   },
   briefMargin: {
+    news:
+      'Headlines other publishers reported in the past day, each linked to the original. '
+      + 'Bitcoin Treasury Solutions picks them and does not endorse them.',
     report: 'A summary of the findings below, which carry the figures and their sources.',
     findings:
       'Listed when a change passes a set threshold, with the figures and sources behind it. '
@@ -108,6 +111,9 @@ export const SHARED_COPY: ClientEditionConfig['copy'] = {
   notes: {
     briefNoChanges: 'No changes since the previous Brief.',
     reportWithoutFindings: 'No individual findings are listed with this Brief.',
+    // {time} is the end of the day's window, in Melbourne time.
+    headlinesQuiet: 'No headlines met our selection standard in the 24 hours to {time}.',
+    headlinesNotYet: "Today's headlines have not been published yet.",
     // Overridden by each edition.
     prepareStorage: '',
     prepareNoPacks:

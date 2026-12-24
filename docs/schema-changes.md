@@ -6,6 +6,38 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-24 — Publishing and vetting for headlines in the Brief
+
+`20261224070000_brief_headline_actions.sql` adds a `title` column to `brief_headline_reviews`, a
+`paywalled` flag to `brief_headlines` (copied from `news_items.paywalled` at publish, so Minute can
+mark a paywalled link as the team digest does), and
+the functions HQ uses to run each day's edition: `publish_brief_headline_edition`,
+`reinstate_brief_headline`, and the publisher vetting trio `approve_publisher_host`,
+`map_host_to_publisher` and `ignore_publisher_host` (with `assert_host_unclaimed` and
+`backfill_host_publisher` behind them). All are SECURITY INVOKER, so RLS keeps them to team
+members, and EXECUTE is revoked from anon. It also sets
+`action_config.brief_headlines = {enabled: true, review_mode: true, min_items: 3, max_items: 6,
+vet_notify_ids: [Chris]}` on the news curation routine, unless a founder has already set it. Each run
+emails those team members once when the day's picks include a site with no vetted publisher.
+
+It also widens vetting so good stories from new sites aren't missed (in 30 days, 29 of 49 strong
+search-found stories came from sites seen only once, such as the IMF and Brookings):
+`publishers.status` gains `platform` for sites anyone can post on, whose stories are vetted one
+at a time; a curated story from an unvetted site now reaches the morning review withheld, with
+Lex's suggestion about the site (`site_*` columns on `brief_headline_reviews`); `keep_brief_story`
+keeps one such story without approving the site, and the gate accepts it; and a starter list of
+about 65 known quality sites is approved from day one, which also maps `reuters.com` to Reuters
+Finance.
+
+Why: publishing copies reviews into `brief_headlines` in one transaction, so the gate trigger
+sees every row and a half-published edition can't happen. Review mode holds each edition as
+`pending` until a founder publishes it on /news/daily; nothing reaches subscribers before then.
+Vetting goes through functions so a host can belong to only one publisher and its recent items
+are attributed in the same step. The generated types gain these by hand until
+`pnpm db:generate-types` runs.
+
+---
+
 ## 2026-12-24 — Publishers and headlines in the Brief
 
 Two migrations, the data layer of "Headlines in the Brief" (Minute):

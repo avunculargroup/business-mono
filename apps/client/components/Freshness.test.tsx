@@ -31,4 +31,14 @@ describe('Freshness', () => {
     render(<Freshness asAt="2020-01-01" now={NOW} />);
     expect(screen.queryByText(/expected every/)).not.toBeInTheDocument();
   });
+
+  it('warns sooner when told the feed has no release lag', () => {
+    render(<Freshness asAt="2026-09-09T00:00:00Z" expectedCadenceDays={1} allowanceDays={0} now={NOW} />);
+    expect(screen.getByText(/2 days ago, expected daily/)).toBeInTheDocument();
+  });
+
+  it('keeps a one-day-old headline edition in the fresh tone', () => {
+    render(<Freshness asAt="2026-09-10T00:00:00Z" expectedCadenceDays={1} allowanceDays={0} now={NOW} />);
+    expect(screen.queryByText(/expected/)).not.toBeInTheDocument();
+  });
 });
