@@ -1675,6 +1675,37 @@ CREATE TABLE paywalled_domains (
 --     has no approved publisher or no neutral/reinstated review in its edition.
 --   v_publisher_queue (security_invoker): unattributed hosts with 2+ strong or
 --     5+ items in 30 days, with sample ids and Brief drop counts.
+--
+-- BRIEF HEADLINE ACTIONS (migration: 20261224070000_brief_headline_actions;
+-- SECURITY INVOKER, revoked from anon)
+--   brief_headline_reviews.title: the cleaned title Lex judged
+--   brief_headlines.paywalled: copied from news_items.paywalled at publish;
+--     Minute marks these "Paywall" beside the publisher
+--   publish_brief_headline_edition(edition_id) → (status, headlines): copies a
+--     pending edition's neutral and reinstated reviews into brief_headlines;
+--     status becomes published, or empty when none passed
+--   reinstate_brief_headline(review_id): withheld → reinstated; on a live
+--     edition it inserts the headline straight away (empty → published)
+--   approve_publisher_host(host, name, redistribution),
+--   map_host_to_publisher(host, publisher_id),
+--   ignore_publisher_host(host, name, reason) → (publisher_id, attributed):
+--     the /news/sources vetting actions; each refuses a host another publisher
+--     holds (assert_host_unclaimed, 23505 "host_claimed: …") and backfills
+--     the host's items from the last 90 days (backfill_host_publisher)
+--   publishers.status gains 'platform' (Facebook, X, LinkedIn, YouTube, Medium,
+--     Substack...): never approved as a whole; each story is vetted on its own
+--   brief_headline_reviews.site_host / site_suggestion (approve|ignore) /
+--     site_name / site_reason: a curated story from a site nobody has vetted,
+--     withheld for a founder with Lex's view of the site; story_vetted_by /
+--     story_vetted_at when a founder keeps that one story without the site
+--   keep_brief_story(review_id): keeps such a story; the gate accepts it
+--   insert_brief_headline(review_id), brief_headline_source_name(item_id):
+--     shared by publish, reinstate and keep
+--   Seeds the platforms and a starter list of ~65 known quality sites
+--     (central banks, regulators, research, wires, crypto outlets)
+--   routines.action_config.brief_headlines on the news_curation routine:
+--     {enabled, review_mode, min_items, max_items, vet_notify_ids}, seeded on, in
+--     review mode, with the "sites to vet" email going to Chris
 
 -- RPC: semantic search on news_items
 CREATE OR REPLACE FUNCTION vector_search_news(

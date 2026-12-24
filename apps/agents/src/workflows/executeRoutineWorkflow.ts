@@ -53,6 +53,7 @@ import { fetchUrl } from '../agents/researcher/tools.js';
 import { coerceToSchema } from './newsletter/coerce.js';
 import { startNewsletterRun } from './startNewsletterRun.js';
 import { shouldDropForRelevance } from './newsRelevance.js';
+import { startBriefHeadlines } from './briefHeadlines/start.js';
 import { verifyMoodSummary } from './newsCurationVerify.js';
 import { checkIntroCashRate, loadStoredCashRate } from '../lib/introCashRate.js';
 import { extractNewsMetadata } from './newsExtract.js';
@@ -774,6 +775,16 @@ ${candidateLines}`;
   // Email the curated digest to the team. Best-effort: deliverNewsDigest never
   // throws, so a delivery problem can't fail the routine.
   const delivery = await deliverNewsDigest({ id: routine.id, title: routine.name }, result);
+
+  // Copy the picks into today's edition of Minute's "In the news". Fire and
+  // forget, after the email, so a slow Lex call never delays it; it logs and
+  // swallows its own failures. Off unless action_config.brief_headlines is.
+  void startBriefHeadlines({
+    settingsRaw: (routine.action_config as Record<string, unknown> | null)?.['brief_headlines'],
+    windowStart: since,
+    windowEnd: retrievedAt,
+    stories: stories.map((s) => ({ kind: s.kind, id: s.id })),
+  });
 
   return {
     ...base,

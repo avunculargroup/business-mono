@@ -8,6 +8,9 @@ import { newsItemHref } from '@/lib/news/itemHref';
 import type { NewsCategory } from '@platform/shared';
 import type { NewsDigestItem } from '@platform/data';
 import { NEWS_CATEGORY_LABELS, DEFAULT_TIMEZONE, dayBoundsInTz } from '@platform/shared';
+import { createClient } from '@/lib/supabase/server';
+import { BriefHeadlinesReview } from './BriefHeadlinesReview';
+import { loadBriefEdition } from './briefEdition';
 import styles from './DailyDigest.module.css';
 
 const ORDERED_CATEGORIES: NewsCategory[] = ['regulatory', 'corporate', 'macro', 'international'];
@@ -21,6 +24,8 @@ export default async function DailyDigestPage() {
   // The day this page is showing. The repository bounds the query from the same
   // anchor, so the heading and the rows can never disagree about which day it is.
   const { start } = dayBoundsInTz(DEFAULT_TIMEZONE, ctx.asOf);
+  const today = start.toLocaleDateString('en-CA', { timeZone: DEFAULT_TIMEZONE });
+  const edition = await loadBriefEdition(await createClient(), today);
 
   // Top five per category. Left here rather than pushed into the adapter: it is
   // presentation over an already-bounded set, and doing it in SQL needs a window
@@ -51,6 +56,7 @@ export default async function DailyDigestPage() {
         <Link href="/news" className={styles.headerLink}>Full feed</Link>
       </PageHeader>
       <div className={styles.container}>
+        <BriefHeadlinesReview edition={edition} today={today} />
         {activeCats.length === 0 ? (
           <div className={styles.empty}>
             <p>No articles have been ingested for today yet.</p>

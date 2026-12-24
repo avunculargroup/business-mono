@@ -566,6 +566,13 @@ export type Database = {
           id: string
           news_item_id: string | null
           origin: string
+          site_host: string | null
+          site_name: string | null
+          site_reason: string | null
+          site_suggestion: string | null
+          story_vetted_at: string | null
+          story_vetted_by: string | null
+          title: string | null
           verdict: string
         }
         ComputedFields: never
@@ -582,6 +589,13 @@ export type Database = {
           id?: string
           news_item_id?: string | null
           origin: string
+          site_host?: string | null
+          site_name?: string | null
+          site_reason?: string | null
+          site_suggestion?: string | null
+          story_vetted_at?: string | null
+          story_vetted_by?: string | null
+          title?: string | null
           verdict?: string
         }
         Update: {
@@ -597,6 +611,13 @@ export type Database = {
           id?: string
           news_item_id?: string | null
           origin?: string
+          site_host?: string | null
+          site_name?: string | null
+          site_reason?: string | null
+          site_suggestion?: string | null
+          story_vetted_at?: string | null
+          story_vetted_by?: string | null
+          title?: string | null
           verdict?: string
         }
         Relationships: [
@@ -637,6 +658,7 @@ export type Database = {
           edition_id: string
           id: string
           news_item_id: string | null
+          paywalled: boolean
           published_at: string | null
           source_name: string
           source_url: string
@@ -650,6 +672,7 @@ export type Database = {
           edition_id: string
           id?: string
           news_item_id?: string | null
+          paywalled?: boolean
           published_at?: string | null
           source_name: string
           source_url: string
@@ -662,6 +685,7 @@ export type Database = {
           edition_id?: string
           id?: string
           news_item_id?: string | null
+          paywalled?: boolean
           published_at?: string | null
           source_name?: string
           source_url?: string
@@ -4683,6 +4707,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "news_items_publisher_id_fkey"
+            columns: ["publisher_id"]
+            isOneToOne: false
+            referencedRelation: "publishers"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "news_items_knowledge_item_id_fkey"
             columns: ["knowledge_item_id"]
             isOneToOne: false
@@ -4892,6 +4923,13 @@ export type Database = {
           youtube_channel_url?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "news_sources_publisher_id_fkey"
+            columns: ["publisher_id"]
+            isOneToOne: false
+            referencedRelation: "publishers"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "news_sources_created_by_fkey"
             columns: ["created_by"]
@@ -10522,6 +10560,18 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      v_publisher_queue: {
+        Row: {
+          brief_drops: number | null
+          categories: string[] | null
+          host: string | null
+          items_30d: number | null
+          last_seen: string | null
+          sample_item_ids: string[] | null
+          strong_30d: number | null
+        }
+        Relationships: []
+      }
       v_ready_to_post: {
         Row: {
           account_name: string | null
@@ -10971,6 +11021,11 @@ export type Database = {
         Args: { p_id: string }
         Returns: undefined
       }
+      approve_publisher_host: {
+        Args: { p_host: string; p_name: string; p_redistribution?: string }
+        Returns: { attributed: number; publisher_id: string }[]
+      }
+      assert_host_unclaimed: { Args: { p_host: string }; Returns: undefined }
       assert_source_accepted: {
         Args: { doc_id: string; section_id: string; target_field: string }
         Returns: undefined
@@ -10984,6 +11039,8 @@ export type Database = {
           tablename: string
         }[]
       }
+      backfill_host_publisher: { Args: { p_host: string }; Returns: number }
+      brief_headline_source_name: { Args: { p_item_id: string }; Returns: string }
       client_invite_details: {
         Args: { invite_token: string }
         Returns: {
@@ -11021,7 +11078,17 @@ export type Database = {
         Args: { p_social_account_id: string }
         Returns: undefined
       }
+      ignore_publisher_host: {
+        Args: { p_host: string; p_name: string; p_reason: string }
+        Returns: { attributed: number; publisher_id: string }[]
+      }
+      insert_brief_headline: { Args: { p_review_id: string }; Returns: number }
       is_team_member: { Args: Record<PropertyKey, never>; Returns: boolean }
+      keep_brief_story: { Args: { p_review_id: string }; Returns: string }
+      map_host_to_publisher: {
+        Args: { p_host: string; p_publisher_id: string }
+        Returns: { attributed: number; publisher_id: string }[]
+      }
       match_voice_snippets: {
         Args: {
           match_count?: number
@@ -11059,11 +11126,21 @@ export type Database = {
           signed_in_7d: number
         }[]
       }
+      news_item_publisher: {
+        Args: { p_canonical_url: string; p_source_id: string; p_url: string }
+        Returns: string
+      }
+      publish_brief_headline_edition: {
+        Args: { p_edition_id: string }
+        Returns: { headlines: number; status: string }[]
+      }
+      publisher_for_host: { Args: { p_host: string }; Returns: string }
       redeem_client_invite: { Args: { invite_token: string }; Returns: string }
       refresh_paper_access: {
         Args: { p_paper_id: string; p_source?: string }
         Returns: string
       }
+      reinstate_brief_headline: { Args: { p_review_id: string }; Returns: string }
       search_segments: {
         Args: {
           match_count?: number
@@ -11098,6 +11175,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      url_host: { Args: { p_url: string }; Returns: string }
       vector_search_content: {
         Args: {
           filter_days?: number
