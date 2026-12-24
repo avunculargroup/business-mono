@@ -16,10 +16,17 @@ import { isPastDue } from '@/lib/freshness';
 export function Freshness({
   asAt,
   expectedCadenceDays,
+  allowanceDays,
   now = new Date(),
 }: {
   asAt: string;
   expectedCadenceDays?: number;
+  /**
+   * Days past the cadence before the warning tone. Defaults to the publication
+   * lag a data feed allows (see isPastDue). Headlines have no release lag, so
+   * they pass 0 and warn the second day.
+   */
+  allowanceDays?: number;
   now?: Date;
 }) {
   const observed = new Date(asAt);
@@ -36,7 +43,10 @@ export function Freshness({
   }
 
   const days = Math.floor((now.getTime() - observed.getTime()) / 86_400_000);
-  const stale = isPastDue(days, expectedCadenceDays);
+  const stale =
+    allowanceDays !== undefined && expectedCadenceDays !== undefined
+      ? days > expectedCadenceDays + allowanceDays
+      : isPastDue(days, expectedCadenceDays);
 
   return (
     <span
@@ -46,7 +56,9 @@ export function Freshness({
       <span className={styles.dot} aria-hidden="true" />
       {describeAge(days)}
       {stale && expectedCadenceDays !== undefined
-        ? `, expected every ${expectedCadenceDays} days`
+        ? expectedCadenceDays === 1
+          ? ', expected daily'
+          : `, expected every ${expectedCadenceDays} days`
         : ''}
     </span>
   );
