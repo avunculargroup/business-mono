@@ -14,6 +14,7 @@ const fetchOgImage = vi.fn();
 const verifyMoodSummary = vi.fn();
 const isEmailSafeImage = vi.fn();
 const deliverNewsDigest = vi.fn();
+const startBriefHeadlines = vi.fn();
 
 vi.mock('@platform/db', () => ({ get supabase() { return fakeSupabase; } }));
 vi.mock('../agents/researcher/index.js', () => ({ rex: { generate: vi.fn() } }));
@@ -37,6 +38,7 @@ vi.mock('../lib/emailImage.js', async (importOriginal) => ({
 }));
 vi.mock('./newsCurationVerify.js', () => ({ verifyMoodSummary }));
 vi.mock('../lib/sendNewsDigest.js', () => ({ deliverNewsDigest }));
+vi.mock('./briefHeadlines/start.js', () => ({ startBriefHeadlines }));
 vi.mock('../config/model.js', () => ({
   stepRequestContext: vi.fn(() => ({})),
   dynamicModelFor: vi.fn(() => 'mock-model'),
@@ -120,6 +122,25 @@ describe('runNewsCuration', () => {
       'https://podcast.example.com/3',
       'https://news.example.com/0',
     ]);
+  });
+
+  it("hands the picks to the Brief headlines run with the routine's settings", async () => {
+    setPool([newsItem(0), newsItem(1)], [podcastEpisode(2)]);
+    editorGenerate.mockResolvedValue({ object: { selected: [{ index: 2 }, { index: 0 }, { index: 1 }] } });
+    const settings = { enabled: true, review_mode: true };
+
+    await runNewsCuration({ ...ROUTINE, action_config: { ...ROUTINE.action_config, brief_headlines: settings } });
+
+    expect(startBriefHeadlines).toHaveBeenCalledWith(
+      expect.objectContaining({
+        settingsRaw: settings,
+        stories: [
+          { kind: 'podcast', id: 'pod-2' },
+          { kind: 'news', id: 'news-0' },
+          { kind: 'news', id: 'news-1' },
+        ],
+      }),
+    );
   });
 
   it('carries news_items.paywalled onto the story and its source, only when true', async () => {

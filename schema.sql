@@ -1675,6 +1675,23 @@ CREATE TABLE paywalled_domains (
 --     has no approved publisher or no neutral/reinstated review in its edition.
 --   v_publisher_queue (security_invoker): unattributed hosts with 2+ strong or
 --     5+ items in 30 days, with sample ids and Brief drop counts.
+--
+-- BRIEF HEADLINE ACTIONS (migration: 20261224070000_brief_headline_actions;
+-- SECURITY INVOKER, revoked from anon)
+--   brief_headline_reviews.title: the cleaned title Lex judged
+--   publish_brief_headline_edition(edition_id) → (status, headlines): copies a
+--     pending edition's neutral and reinstated reviews into brief_headlines;
+--     status becomes published, or empty when none passed
+--   reinstate_brief_headline(review_id): withheld → reinstated; on a live
+--     edition it inserts the headline straight away (empty → published)
+--   approve_publisher_host(host, name, redistribution),
+--   map_host_to_publisher(host, publisher_id),
+--   ignore_publisher_host(host, name, reason) → (publisher_id, attributed):
+--     the /news/sources vetting actions; each refuses a host another publisher
+--     holds (assert_host_unclaimed, 23505 "host_claimed: …") and backfills
+--     the host's items from the last 90 days (backfill_host_publisher)
+--   routines.action_config.brief_headlines on the news_curation routine:
+--     {enabled, review_mode, min_items, max_items}, seeded on, in review mode
 
 -- RPC: semantic search on news_items
 CREATE OR REPLACE FUNCTION vector_search_news(

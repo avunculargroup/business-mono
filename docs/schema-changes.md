@@ -6,6 +6,26 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-24 — Publishing and vetting for headlines in the Brief
+
+`20261224070000_brief_headline_actions.sql` adds a `title` column to `brief_headline_reviews` and
+the functions HQ uses to run each day's edition: `publish_brief_headline_edition`,
+`reinstate_brief_headline`, and the publisher vetting trio `approve_publisher_host`,
+`map_host_to_publisher` and `ignore_publisher_host` (with `assert_host_unclaimed` and
+`backfill_host_publisher` behind them). All are SECURITY INVOKER, so RLS keeps them to team
+members, and EXECUTE is revoked from anon. It also sets
+`action_config.brief_headlines = {enabled: true, review_mode: true, min_items: 3, max_items: 6}`
+on the news curation routine, unless a founder has already set it.
+
+Why: publishing copies reviews into `brief_headlines` in one transaction, so the gate trigger
+sees every row and a half-published edition can't happen. Review mode holds each edition as
+`pending` until a founder publishes it on /news/daily; nothing reaches subscribers before then.
+Vetting goes through functions so a host can belong to only one publisher and its recent items
+are attributed in the same step. The generated types gain these by hand until
+`pnpm db:generate-types` runs.
+
+---
+
 ## 2026-12-24 — Publishers and headlines in the Brief
 
 Two migrations, the data layer of "Headlines in the Brief" (Minute):
