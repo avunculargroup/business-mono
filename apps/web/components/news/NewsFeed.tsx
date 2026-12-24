@@ -9,7 +9,7 @@ import type { NewsCategory, NewsStatus } from '@platform/shared';
 import type { NewsDigestItem, NewsFeedItem } from '@platform/data';
 import { CategoryChip } from './CategoryChip';
 import { NewsCard } from './NewsCard';
-import { cleanNewsTitle } from '@/lib/news/cleanTitle';
+import { cleanNewsTitle } from '@platform/shared';
 import { newsItemHref } from '@/lib/news/itemHref';
 import styles from './NewsFeed.module.css';
 

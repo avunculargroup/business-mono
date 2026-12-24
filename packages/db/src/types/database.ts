@@ -514,6 +514,177 @@ export type Database = {
           },
         ]
       }
+      brief_headline_editions: {
+        Row: {
+          created_at: string
+          edition_date: string
+          id: string
+          published_at: string | null
+          status: string
+          updated_at: string
+          window_end: string
+          window_start: string
+          workflow_run_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          edition_date: string
+          id?: string
+          published_at?: string | null
+          status?: string
+          updated_at?: string
+          window_end: string
+          window_start: string
+          workflow_run_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          edition_date?: string
+          id?: string
+          published_at?: string | null
+          status?: string
+          updated_at?: string
+          window_end?: string
+          window_start?: string
+          workflow_run_id?: string | null
+        }
+        Relationships: [
+        ]
+      }
+      brief_headline_reviews: {
+        Row: {
+          compliance_class: string | null
+          compliance_notes: string | null
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          edition_id: string
+          editor_position: number | null
+          eligibility: string
+          episode_id: string | null
+          id: string
+          news_item_id: string | null
+          origin: string
+          verdict: string
+        }
+        ComputedFields: never
+        Insert: {
+          compliance_class?: string | null
+          compliance_notes?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          edition_id: string
+          editor_position?: number | null
+          eligibility: string
+          episode_id?: string | null
+          id?: string
+          news_item_id?: string | null
+          origin: string
+          verdict?: string
+        }
+        Update: {
+          compliance_class?: string | null
+          compliance_notes?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          edition_id?: string
+          editor_position?: number | null
+          eligibility?: string
+          episode_id?: string | null
+          id?: string
+          news_item_id?: string | null
+          origin?: string
+          verdict?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "brief_headline_reviews_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "brief_headline_reviews_edition_id_fkey"
+            columns: ["edition_id"]
+            isOneToOne: false
+            referencedRelation: "brief_headline_editions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "brief_headline_reviews_episode_id_fkey"
+            columns: ["episode_id"]
+            isOneToOne: false
+            referencedRelation: "podcast_episodes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "brief_headline_reviews_news_item_id_fkey"
+            columns: ["news_item_id"]
+            isOneToOne: false
+            referencedRelation: "news_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      brief_headlines: {
+        Row: {
+          category: string
+          created_at: string
+          edition_id: string
+          id: string
+          news_item_id: string | null
+          published_at: string | null
+          source_name: string
+          source_url: string
+          title: string
+          withdrawn_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          created_at?: string
+          edition_id: string
+          id?: string
+          news_item_id?: string | null
+          published_at?: string | null
+          source_name: string
+          source_url: string
+          title: string
+          withdrawn_at?: string | null
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          edition_id?: string
+          id?: string
+          news_item_id?: string | null
+          published_at?: string | null
+          source_name?: string
+          source_url?: string
+          title?: string
+          withdrawn_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "brief_headlines_edition_id_fkey"
+            columns: ["edition_id"]
+            isOneToOne: false
+            referencedRelation: "brief_headline_editions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "brief_headlines_news_item_id_fkey"
+            columns: ["news_item_id"]
+            isOneToOne: false
+            referencedRelation: "news_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaign_accounts: {
         Row: {
           campaign_id: string
@@ -4414,6 +4585,7 @@ export type Database = {
           knowledge_item_id: string | null
           paywalled: boolean | null
           published_at: string | null
+          publisher_id: string | null
           relevance_reasoning: string | null
           relevance_score: number | null
           report_id: string | null
@@ -4428,6 +4600,7 @@ export type Database = {
           updated_at: string
           url: string
           url_hash: string | null
+          url_host: string | null
         }
         ComputedFields: never
         Insert: {
@@ -4452,6 +4625,7 @@ export type Database = {
           knowledge_item_id?: string | null
           paywalled?: boolean | null
           published_at?: string | null
+          publisher_id?: string | null
           relevance_reasoning?: string | null
           relevance_score?: number | null
           report_id?: string | null
@@ -4466,6 +4640,7 @@ export type Database = {
           updated_at?: string
           url: string
           url_hash?: never
+          url_host?: never
         }
         Update: {
           attachment_count?: number
@@ -4489,6 +4664,7 @@ export type Database = {
           knowledge_item_id?: string | null
           paywalled?: boolean | null
           published_at?: string | null
+          publisher_id?: string | null
           relevance_reasoning?: string | null
           relevance_score?: number | null
           report_id?: string | null
@@ -4503,6 +4679,7 @@ export type Database = {
           updated_at?: string
           url?: string
           url_hash?: never
+          url_host?: never
         }
         Relationships: [
           {
@@ -4614,6 +4791,7 @@ export type Database = {
           ocr_enabled: boolean
           ocr_page_limit: number
           preferred_transcript_lang: string
+          publisher_id: string | null
           redistribution_default: string
           relevance_threshold: number
           research_company_id: string | null
@@ -4657,6 +4835,7 @@ export type Database = {
           ocr_enabled?: boolean
           ocr_page_limit?: number
           preferred_transcript_lang?: string
+          publisher_id?: string | null
           redistribution_default?: string
           relevance_threshold?: number
           research_company_id?: string | null
@@ -4699,6 +4878,7 @@ export type Database = {
           ocr_enabled?: boolean
           ocr_page_limit?: number
           preferred_transcript_lang?: string
+          publisher_id?: string | null
           redistribution_default?: string
           relevance_threshold?: number
           research_company_id?: string | null
@@ -6955,6 +7135,81 @@ export type Database = {
             columns: ["related_company_id"]
             isOneToOne: false
             referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      publisher_domains: {
+        Row: {
+          created_at: string
+          host: string
+          publisher_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          host: string
+          publisher_id: string
+        }
+        Update: {
+          created_at?: string
+          host?: string
+          publisher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "publisher_domains_publisher_id_fkey"
+            columns: ["publisher_id"]
+            isOneToOne: false
+            referencedRelation: "publishers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      publishers: {
+        Row: {
+          created_at: string
+          decided_at: string
+          decided_by: string | null
+          id: string
+          ignore_reason: string | null
+          name: string
+          notes: string | null
+          redistribution_default: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          decided_at?: string
+          decided_by?: string | null
+          id?: string
+          ignore_reason?: string | null
+          name: string
+          notes?: string | null
+          redistribution_default?: string
+          status: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          decided_at?: string
+          decided_by?: string | null
+          id?: string
+          ignore_reason?: string | null
+          name?: string
+          notes?: string | null
+          redistribution_default?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "publishers_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
             referencedColumns: ["id"]
           },
         ]

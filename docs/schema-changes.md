@@ -6,6 +6,32 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-24 — Publishers and headlines in the Brief
+
+Two migrations, the data layer of "Headlines in the Brief" (Minute):
+
+- `20261224060000_publishers.sql` adds `publishers` and `publisher_domains` (team-only), a
+  `publisher_id` on `news_sources` and `news_items`, and a stored `news_items.url_host`. A trigger
+  stamps every new item's publisher whichever path ingested it, and puts an approved publisher's
+  name in `source_name`. It seeds one approved publisher per distinct source name (The Block and
+  The Bitcoin Layer each get one publisher over two sources), their observed article hosts
+  (hosts seen under two publishers, such as `federalreserve.gov`, are left for a founder to map),
+  and backfills the last 90 days.
+- `20261224060100_brief_headlines.sql` adds `brief_headline_editions`, `brief_headlines` and
+  `brief_headline_reviews`, the gate trigger, subscriber read policies on the first two, and
+  `v_publisher_queue`.
+
+Why: the news curation routine overwrites `routines.last_result` daily, so headlines need dated
+editions of their own, and a headline needs a publisher a founder has approved before it can
+appear under BTS's name. The gate is in the database so application code cannot skip it. Links
+followed out of newsletters already reach `news_items` unwrapped (`lib/urlClean.ts`, since
+October), so they take the linked page's publisher from their own URL; the spec's separate link
+resolver isn't needed. The generated types gain these tables by hand until
+`pnpm db:generate-types` runs after the migration applies. Acceptance:
+`supabase/tests/brief_headlines_acceptance.sql`.
+
+---
+
 ## 2026-12-23 — Citadel Dispatch points at its RSS feed
 
 `20261223090000_citadel_dispatch_feed_url.sql` is data only: it changes one `news_sources` row's
