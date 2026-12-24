@@ -97,7 +97,7 @@ describe('BriefHeadlinesReview', () => {
           headlines: [
             {
               id: 'h1',
-              title: 'Paywalled story',
+              title: 'A locked story',
               sourceName: 'Example Wire',
               sourceUrl: 'https://example.com/p',
               category: 'macro',
@@ -109,7 +109,7 @@ describe('BriefHeadlinesReview', () => {
         today="2026-12-24"
       />,
     );
-    expect(screen.getByText(/Paywall/)).toBeInTheDocument();
+    expect(screen.getByText(/· Paywall/)).toBeInTheDocument();
   });
 
   it('says when there is no edition yet', () => {
