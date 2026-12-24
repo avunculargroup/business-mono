@@ -7,6 +7,9 @@ import { ConfirmDialog } from '@platform/ui/ConfirmDialog';
 import { useToast } from '@platform/ui/ToastProvider';
 import { NEWS_CATEGORY_LABELS, type NewsCategory } from '@platform/shared';
 import {
+  approvePublisherHost,
+  ignorePublisherHost,
+  keepBriefStory,
   publishBriefEdition,
   reinstateBriefHeadline,
   withdrawBriefEdition,
@@ -61,6 +64,9 @@ export function BriefHeadlinesReview({ edition: initial, today }: Props) {
   const [edition, setEdition] = useState(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirmWithdraw, setConfirmWithdraw] = useState(false);
+  // Sites decided on this screen, so the other stories from them update too.
+  const [approvedHosts, setApprovedHosts] = useState<Set<string>>(new Set());
+  const [ignoredHosts, setIgnoredHosts] = useState<Set<string>>(new Set());
   const { success, error } = useToast();
 
   if (!edition) {
@@ -77,7 +83,8 @@ export function BriefHeadlinesReview({ edition: initial, today }: Props) {
   const isToday = edition.editionDate === today;
   const live = edition.status === 'published' || edition.status === 'empty';
   const passing = edition.reviews.filter((r) => r.verdict === 'neutral' || r.verdict === 'reinstated');
-  const withheld = edition.reviews.filter((r) => r.verdict === 'withheld');
+  const withheld = edition.reviews.filter((r) => r.verdict === 'withheld' && !r.site);
+  const toVet = edition.reviews.filter((r) => r.site && r.verdict === 'withheld');
   const dropped = edition.reviews.filter((r) => r.verdict === 'dropped');
   const liveHeadlines = edition.headlines.filter((h) => !h.withdrawn);
 
@@ -110,6 +117,55 @@ export function BriefHeadlinesReview({ edition: initial, today }: Props) {
       status: edition.status === 'empty' ? 'published' : edition.status,
       reviews: edition.reviews.map((r) => (r.id === review.id ? { ...r, verdict: 'reinstated' } : r)),
     });
+  };
+
+  const markReinstated = (review: EditionReview, keptOnItsOwn: boolean) =>
+    setEdition((current) =>
+      current
+        ? {
+            ...current,
+            status: current.status === 'empty' ? 'published' : current.status,
+            reviews: current.reviews.map((r) =>
+              r.id === review.id
+                ? { ...r, verdict: 'reinstated', site: r.site ? { ...r.site, keptOnItsOwn } : null }
+                : r,
+            ),
+          }
+        : current,
+    );
+
+  // One tap: approve the site, then put this story in with it.
+  const handleApproveSite = async (review: EditionReview) => {
+    const site = review.site!;
+    setBusy(`approve:${review.id}`);
+    if (!approvedHosts.has(site.host)) {
+      const approved = await approvePublisherHost(site.host, site.name ?? suggestedName(site.host), 'internal_only');
+      if ('error' in approved) {
+        setBusy(null);
+        return error(approved.error);
+      }
+      setApprovedHosts((prev) => new Set(prev).add(site.host));
+    }
+    const kept = await reinstateBriefHeadline(review.id);
+    setBusy(null);
+    if ('error' in kept) return error(kept.error);
+    markReinstated(review, false);
+    success(`${site.name ?? site.host} approved, and the story is in`);
+  };
+
+  const handleKeepStory = async (review: EditionReview) => {
+    const ok = await run(`keep:${review.id}`, () => keepBriefStory(review.id), 'Story kept');
+    if (ok) markReinstated(review, true);
+  };
+
+  const handleIgnoreSite = async (review: EditionReview) => {
+    const site = review.site!;
+    const ok = await run(
+      `ignore:${review.id}`,
+      () => ignorePublisherHost(site.host, site.name ?? site.host, 'other'),
+      `${site.host} will stay out of the Brief`,
+    );
+    if (ok) setIgnoredHosts((prev) => new Set(prev).add(site.host));
   };
 
   const handleWithdrawHeadline = async (id: string) => {
@@ -189,6 +245,58 @@ export function BriefHeadlinesReview({ edition: initial, today }: Props) {
         </ReviewList>
       )}
 
+      {toVet.length > 0 && edition.status !== 'withdrawn' && (
+        <ReviewList title="New sites to vet">
+          {toVet.map((r) => {
+            const site = r.site!;
+            const approved = approvedHosts.has(site.host);
+            const ignored = ignoredHosts.has(site.host);
+            return (
+              <Row key={r.id} review={r}>
+                <div className={styles.vetActions}>
+                  {ignored ? (
+                    <span className={styles.rowMeta}>Site ignored</span>
+                  ) : (
+                    <>
+                      {!site.platform && (
+                        <Button
+                          size="sm"
+                          variant={site.suggestion === 'approve' ? 'primary' : 'secondary'}
+                          onClick={() => (approved ? handleReinstate(r) : handleApproveSite(r))}
+                          loading={busy === `approve:${r.id}` || busy === `reinstate:${r.id}`}
+                        >
+                          {approved ? 'Add story' : 'Approve site'}
+                        </Button>
+                      )}
+                      {!approved && (
+                        <Button
+                          size="sm"
+                          variant={site.platform ? 'secondary' : 'ghost'}
+                          onClick={() => handleKeepStory(r)}
+                          loading={busy === `keep:${r.id}`}
+                        >
+                          Keep this story
+                        </Button>
+                      )}
+                      {!site.platform && !approved && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleIgnoreSite(r)}
+                          loading={busy === `ignore:${r.id}`}
+                        >
+                          Ignore site
+                        </Button>
+                      )}
+                    </>
+                  )}
+                </div>
+              </Row>
+            );
+          })}
+        </ReviewList>
+      )}
+
       {withheld.length > 0 && edition.status !== 'withdrawn' && (
         <ReviewList title="Withheld by Lex">
           {withheld.map((r) => (
@@ -248,14 +356,26 @@ function ReviewList({ title, empty, children }: { title: string; empty?: string;
 }
 
 function Row({ review, children }: { review: EditionReview; children?: React.ReactNode }) {
+  const site = review.site;
+  const siteLine = site
+    ? site.platform
+      ? `${site.name ?? site.host} is a platform, so each story is kept on its own`
+      : site.suggestion === 'approve'
+        ? `Lex suggests approving ${site.name ?? site.host}${site.reason ? `: ${site.reason}` : ''}`
+        : site.suggestion === 'ignore'
+          ? `Lex suggests ignoring ${site.host}${site.reason ? `: ${site.reason}` : ''}`
+          : `${site.host} has not been vetted`
+    : null;
   const reason =
-    review.verdict === 'dropped'
-      ? review.complianceNotes === 'Over the edition limit'
-        ? 'Over the edition limit'
-        : (ELIGIBILITY_LABELS[review.eligibility] ?? review.eligibility)
-      : review.verdict === 'withheld'
-        ? (CLASS_LABELS[review.complianceClass ?? ''] ?? review.complianceNotes ?? 'Withheld')
-        : null;
+    site && (review.complianceClass === 'neutral' || review.verdict === 'reinstated')
+      ? null
+      : review.verdict === 'dropped'
+        ? review.complianceNotes === 'Over the edition limit'
+          ? 'Over the edition limit'
+          : (ELIGIBILITY_LABELS[review.eligibility] ?? review.eligibility)
+        : review.verdict === 'withheld'
+          ? (CLASS_LABELS[review.complianceClass ?? ''] ?? review.complianceNotes ?? 'Withheld')
+          : null;
 
   return (
     <li className={styles.row}>
@@ -271,11 +391,12 @@ function Row({ review, children }: { review: EditionReview; children?: React.Rea
           {[
             review.sourceName,
             review.origin === 'top_up' ? 'Topped up' : null,
-            review.verdict === 'reinstated' ? 'Reinstated' : null,
+            review.verdict === 'reinstated' ? (review.site?.keptOnItsOwn ? 'Kept on its own' : 'Reinstated') : null,
           ]
             .filter(Boolean)
             .join(' · ')}
         </span>
+        {siteLine && <span className={styles.reason}>{siteLine}</span>}
         {reason && <span className={styles.reason}>{reason}</span>}
         {review.verdict === 'withheld' && review.complianceNotes && reason !== review.complianceNotes && (
           <span className={styles.notes}>{review.complianceNotes}</span>
@@ -284,4 +405,10 @@ function Row({ review, children }: { review: EditionReview; children?: React.Rea
       {children}
     </li>
   );
+}
+
+/** imf.org → Imf, a starting point a founder can fix later on News sources. */
+function suggestedName(host: string): string {
+  const base = host.split('.').slice(-2, -1)[0] ?? host;
+  return base.charAt(0).toUpperCase() + base.slice(1);
 }

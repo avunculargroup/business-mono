@@ -18,6 +18,7 @@ vi.mock('@/lib/action', () => ({
 import {
   approvePublisherHost,
   ignorePublisherHost,
+  keepBriefStory,
   mapHostToPublisher,
   publishBriefEdition,
   reinstateBriefHeadline,
@@ -48,6 +49,13 @@ describe('editions', () => {
     const result = await reinstateBriefHeadline('rev-1');
 
     expect(supabase.rpc).toHaveBeenCalledWith('reinstate_brief_headline', { p_review_id: 'rev-1' });
+    expect(result).toEqual({ success: true });
+  });
+
+  it('keeps one story on its own through the database function', async () => {
+    const result = await keepBriefStory('rev-2');
+
+    expect(supabase.rpc).toHaveBeenCalledWith('keep_brief_story', { p_review_id: 'rev-2' });
     expect(result).toEqual({ success: true });
   });
 

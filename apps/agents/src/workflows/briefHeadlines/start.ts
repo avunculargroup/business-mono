@@ -10,7 +10,7 @@ import { stepRequestContext } from '../../config/model.js';
 import { createLogger } from '../../lib/logger.js';
 import { deliverTeamEmail, loadCompanyFooter } from '../../lib/sendNewsDigest.js';
 import { CLASSIFY_SCOPE_KEY, headlineVerdictsSchema } from './classify.js';
-import { renderEditionEmail } from './email.js';
+import { renderEditionEmail, renderVetEmail } from './email.js';
 import {
   parseSettings,
   runBriefHeadlines,
@@ -44,7 +44,8 @@ function toCandidate(row: ItemRow): LoadedCandidate {
     canonical_url: row.canonical_url,
     category: row.category,
     status: row.status,
-    publisher_status: pub?.status === 'approved' || pub?.status === 'ignored' ? pub.status : null,
+    publisher_status:
+      pub?.status === 'approved' || pub?.status === 'ignored' || pub?.status === 'platform' ? pub.status : null,
     publisher_name: pub?.name ?? null,
   };
 }
@@ -189,6 +190,14 @@ export async function startBriefHeadlines(input: {
         await deliverTeamEmail(
           { id: 'brief-headlines', title: 'Brief headlines' },
           renderEditionEmail(notice, company, process.env['WEB_APP_URL']),
+        );
+      },
+      notifyVet: async (notice, recipientIds) => {
+        const company = await loadCompanyFooter();
+        await deliverTeamEmail(
+          { id: 'brief-headlines-vet', title: 'Brief headlines: sites to vet' },
+          renderVetEmail(notice, company, process.env['WEB_APP_URL']),
+          { recipientIds },
         );
       },
     });

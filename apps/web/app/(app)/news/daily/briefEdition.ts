@@ -14,6 +14,16 @@ export interface EditionReview {
   complianceNotes: string | null;
   verdict: 'pending' | 'neutral' | 'withheld' | 'reinstated' | 'dropped';
   origin: 'curated' | 'top_up';
+  /** Set on a story from a site nobody has vetted. */
+  site: {
+    host: string;
+    /** A platform such as LinkedIn: its stories are kept one at a time. */
+    platform: boolean;
+    suggestion: 'approve' | 'ignore' | null;
+    name: string | null;
+    reason: string | null;
+    keptOnItsOwn: boolean;
+  } | null;
 }
 
 export interface EditionHeadline {
@@ -54,7 +64,7 @@ export async function loadBriefEdition(supabase: Supabase, today: string): Promi
     supabase
       .from('brief_headline_reviews')
       .select(
-        'id, title, eligibility, compliance_class, compliance_notes, verdict, origin, editor_position, created_at, news_item:news_items(url, canonical_url, source_name, publisher:publishers(name))',
+        'id, title, eligibility, compliance_class, compliance_notes, verdict, origin, editor_position, created_at, site_host, site_suggestion, site_name, site_reason, story_vetted_at, news_item:news_items(url, canonical_url, source_name, publisher:publishers(name, status))',
       )
       .eq('edition_id', edition.id)
       .order('editor_position', { ascending: true, nullsFirst: false })
@@ -75,11 +85,16 @@ export async function loadBriefEdition(supabase: Supabase, today: string): Promi
     compliance_notes: string | null;
     verdict: EditionReview['verdict'];
     origin: EditionReview['origin'];
+    site_host: string | null;
+    site_suggestion: 'approve' | 'ignore' | null;
+    site_name: string | null;
+    site_reason: string | null;
+    story_vetted_at: string | null;
     news_item: {
       url: string | null;
       canonical_url: string | null;
       source_name: string | null;
-      publisher: { name: string } | null;
+      publisher: { name: string; status: string } | null;
     } | null;
   };
 
@@ -91,13 +106,26 @@ export async function loadBriefEdition(supabase: Supabase, today: string): Promi
     reviews: ((reviews ?? []) as unknown as ReviewRow[]).map((r) => ({
       id: r.id,
       title: r.title,
-      sourceName: r.news_item?.publisher?.name ?? r.news_item?.source_name ?? null,
+      sourceName:
+        r.news_item?.publisher?.status === 'approved' || r.news_item?.publisher?.status === 'platform'
+          ? r.news_item.publisher.name
+          : (r.site_host ?? r.news_item?.source_name ?? null),
       url: r.news_item?.canonical_url ?? r.news_item?.url ?? null,
       eligibility: r.eligibility,
       complianceClass: r.compliance_class,
       complianceNotes: r.compliance_notes,
       verdict: r.verdict,
       origin: r.origin,
+      site: r.site_host
+        ? {
+            host: r.site_host,
+            platform: r.news_item?.publisher?.status === 'platform',
+            suggestion: r.site_suggestion,
+            name: r.site_name,
+            reason: r.site_reason,
+            keptOnItsOwn: r.story_vetted_at !== null,
+          }
+        : null,
     })),
     headlines: (headlines ?? []).map((h) => ({
       id: h.id,

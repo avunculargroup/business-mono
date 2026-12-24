@@ -63,6 +63,20 @@ export async function reinstateBriefHeadline(reviewId: string): Promise<Result> 
   return { success: true };
 }
 
+/**
+ * Keep one story from a site nobody has vetted, or from a platform such as
+ * LinkedIn, without approving the site. On a live edition it goes in now.
+ */
+export async function keepBriefStory(reviewId: string): Promise<Result> {
+  const auth = await getAuthedClient();
+  if (!auth.ok) return { error: auth.error };
+
+  const { error } = await auth.supabase.rpc('keep_brief_story', { p_review_id: reviewId });
+  if (error) return { error: humanizeError(error, "Couldn't keep that story.") };
+  revalidatePath(DAILY);
+  return { success: true };
+}
+
 /** Take one headline off a live edition. The row stays, so the record does too. */
 export async function withdrawBriefHeadline(headlineId: string): Promise<Result> {
   const auth = await getAuthedClient();

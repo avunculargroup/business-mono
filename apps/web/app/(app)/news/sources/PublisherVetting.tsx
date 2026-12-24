@@ -24,7 +24,7 @@ export interface QueueRow {
 export interface PublisherRow {
   id: string;
   name: string;
-  status: 'approved' | 'ignored';
+  status: 'approved' | 'ignored' | 'platform';
   hosts: string[];
 }
 
@@ -60,6 +60,7 @@ export function PublisherVetting({ initialQueue, initialPublishers }: Props) {
 
   const approved = publishers.filter((p) => p.status === 'approved');
   const ignored = publishers.filter((p) => p.status === 'ignored');
+  const platforms = publishers.filter((p) => p.status === 'platform');
 
   const start = (host: string) => {
     setOpen(host);
@@ -237,14 +238,18 @@ export function PublisherVetting({ initialQueue, initialPublishers }: Props) {
 
       <details className={styles.vetDetails}>
         <summary>
-          Approved ({approved.length}) and ignored ({ignored.length})
+          Approved ({approved.length}), platforms ({platforms.length}) and ignored ({ignored.length})
         </summary>
         <ul className={styles.vetList}>
-          {[...approved, ...ignored].map((p) => (
+          {[...approved, ...platforms, ...ignored].map((p) => (
             <li key={p.id} className={styles.vetSummary}>
               <span className={styles.vetHost}>{p.name}</span>
               <span className={styles.vetMeta}>
-                {p.status === 'ignored' ? 'Ignored · ' : ''}
+                {p.status === 'ignored'
+                  ? 'Ignored · '
+                  : p.status === 'platform'
+                    ? 'Platform, stories vetted one by one · '
+                    : ''}
                 {p.hosts.length > 0 ? p.hosts.join(', ') : 'No site yet'}
               </span>
             </li>

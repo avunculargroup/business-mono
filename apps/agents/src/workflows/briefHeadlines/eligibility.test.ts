@@ -47,6 +47,13 @@ describe('eligibilityOf', () => {
 
   it('gives the first reason that applies', () => {
     expect(eligibilityOf({ ...base, title: 'x', publisher_status: null, status: 'archived' })).toBe('bad_title');
+    // A story that would reach a founder for vetting must otherwise be usable.
+    expect(eligibilityOf({ ...base, publisher_status: null, status: 'archived' })).toBe('archived');
+    expect(eligibilityOf({ ...base, publisher_status: null, category: null })).toBe('no_category');
+  });
+
+  it('treats a platform story as one to vet', () => {
+    expect(eligibilityOf({ ...base, publisher_status: 'platform' })).toBe('unvetted_publisher');
   });
 });
 

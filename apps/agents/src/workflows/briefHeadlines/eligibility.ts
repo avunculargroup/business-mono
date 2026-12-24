@@ -29,7 +29,8 @@ export interface HeadlineCandidate {
   canonical_url: string | null;
   category: string | null;
   status: string;
-  publisher_status: 'approved' | 'ignored' | null;
+  /** A platform's stories are vetted one by one, so they read as unvetted here. */
+  publisher_status: 'approved' | 'ignored' | 'platform' | null;
 }
 
 /**
@@ -48,11 +49,13 @@ export function eligibilityOf(item: HeadlineCandidate): Eligibility {
   if (/^email:\/\//i.test(item.url)) return 'email_issue';
   if (!/^https?:\/\//i.test(link) || isWrapperUrl(link)) return 'unresolved_link';
   if (isBadTitle(item.title)) return 'bad_title';
-  if (item.publisher_status === null) return 'unvetted_publisher';
-  if (item.publisher_status === 'ignored') return 'ignored_publisher';
   if (item.status === 'archived') return 'archived';
   if (!item.category || !(HEADLINE_CATEGORIES as readonly string[]).includes(item.category)) {
     return 'no_category';
   }
+  // Publisher last, so a story that reaches a founder for vetting could
+  // otherwise go straight in.
+  if (item.publisher_status === 'ignored') return 'ignored_publisher';
+  if (item.publisher_status !== 'approved') return 'unvetted_publisher';
   return 'eligible';
 }

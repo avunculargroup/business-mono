@@ -16,8 +16,18 @@ the functions HQ uses to run each day's edition: `publish_brief_headline_edition
 `map_host_to_publisher` and `ignore_publisher_host` (with `assert_host_unclaimed` and
 `backfill_host_publisher` behind them). All are SECURITY INVOKER, so RLS keeps them to team
 members, and EXECUTE is revoked from anon. It also sets
-`action_config.brief_headlines = {enabled: true, review_mode: true, min_items: 3, max_items: 6}`
-on the news curation routine, unless a founder has already set it.
+`action_config.brief_headlines = {enabled: true, review_mode: true, min_items: 3, max_items: 6,
+vet_notify_ids: [Chris]}` on the news curation routine, unless a founder has already set it. Each run
+emails those team members once when the day's picks include a site with no vetted publisher.
+
+It also widens vetting so good stories from new sites aren't missed (in 30 days, 29 of 49 strong
+search-found stories came from sites seen only once, such as the IMF and Brookings):
+`publishers.status` gains `platform` for sites anyone can post on, whose stories are vetted one
+at a time; a curated story from an unvetted site now reaches the morning review withheld, with
+Lex's suggestion about the site (`site_*` columns on `brief_headline_reviews`); `keep_brief_story`
+keeps one such story without approving the site, and the gate accepts it; and a starter list of
+about 65 known quality sites is approved from day one, which also maps `reuters.com` to Reuters
+Finance.
 
 Why: publishing copies reviews into `brief_headlines` in one transaction, so the gate trigger
 sees every row and a half-published edition can't happen. Review mode holds each edition as
