@@ -1692,8 +1692,20 @@ CREATE TABLE paywalled_domains (
 --     the /news/sources vetting actions; each refuses a host another publisher
 --     holds (assert_host_unclaimed, 23505 "host_claimed: …") and backfills
 --     the host's items from the last 90 days (backfill_host_publisher)
+--   publishers.status gains 'platform' (Facebook, X, LinkedIn, YouTube, Medium,
+--     Substack...): never approved as a whole; each story is vetted on its own
+--   brief_headline_reviews.site_host / site_suggestion (approve|ignore) /
+--     site_name / site_reason: a curated story from a site nobody has vetted,
+--     withheld for a founder with Lex's view of the site; story_vetted_by /
+--     story_vetted_at when a founder keeps that one story without the site
+--   keep_brief_story(review_id): keeps such a story; the gate accepts it
+--   insert_brief_headline(review_id), brief_headline_source_name(item_id):
+--     shared by publish, reinstate and keep
+--   Seeds the platforms and a starter list of ~65 known quality sites
+--     (central banks, regulators, research, wires, crypto outlets)
 --   routines.action_config.brief_headlines on the news_curation routine:
---     {enabled, review_mode, min_items, max_items}, seeded on, in review mode
+--     {enabled, review_mode, min_items, max_items, vet_notify_ids}, seeded on, in
+--     review mode, with the "sites to vet" email going to Chris
 
 -- RPC: semantic search on news_items
 CREATE OR REPLACE FUNCTION vector_search_news(

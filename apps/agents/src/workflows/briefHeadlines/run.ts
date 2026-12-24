@@ -26,6 +26,8 @@ export interface BriefHeadlinesSettings {
   /** Top up from the same window when fewer than this many curated stories pass. */
   min_items: number;
   max_items: number;
+  /** Team members emailed when a day's picks include a site nobody has vetted. */
+  vet_notify_ids: string[];
 }
 
 export const DEFAULT_SETTINGS: BriefHeadlinesSettings = {
@@ -33,7 +35,10 @@ export const DEFAULT_SETTINGS: BriefHeadlinesSettings = {
   review_mode: true,
   min_items: 3,
   max_items: 6,
+  vet_notify_ids: [],
 };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The curation routine's `action_config.brief_headlines`, or null when off. */
 export function parseSettings(raw: unknown): BriefHeadlinesSettings | null {
@@ -48,6 +53,9 @@ export function parseSettings(raw: unknown): BriefHeadlinesSettings | null {
     review_mode: r['review_mode'] !== false,
     min_items: int(r['min_items'], DEFAULT_SETTINGS.min_items, 6),
     max_items: int(r['max_items'], DEFAULT_SETTINGS.max_items, 6),
+    vet_notify_ids: Array.isArray(r['vet_notify_ids'])
+      ? r['vet_notify_ids'].filter((v): v is string => typeof v === 'string' && UUID.test(v))
+      : [],
   };
 }
 
@@ -78,6 +86,11 @@ export interface ReviewRow {
   compliance_notes: string | null;
   verdict: 'neutral' | 'withheld' | 'dropped';
   title: string | null;
+  /** For a story from a site nobody has vetted: the site, and Lex's view of it. */
+  site_host?: string | null;
+  site_suggestion?: 'approve' | 'ignore' | null;
+  site_name?: string | null;
+  site_reason?: string | null;
 }
 
 export interface ActivityRow {
@@ -99,6 +112,13 @@ export interface EditionNotice {
   ready: Array<{ title: string; publisher: string; origin: 'curated' | 'top_up' }>;
   withheld: Array<{ title: string; publisher: string; complianceClass: ComplianceClass | null; notes: string }>;
   dropped: Array<{ title: string; eligibility: Eligibility }>;
+  toVet: Array<{ title: string; host: string; platform: boolean }>;
+}
+
+/** Sites behind today's picks that have no publisher yet, one entry per site. */
+export interface VetNotice {
+  editionDate: string;
+  sites: Array<{ host: string; platform: boolean; suggestion: 'approve' | 'ignore' | null; titles: string[] }>;
 }
 
 export interface BriefHeadlinesStore {
@@ -122,6 +142,8 @@ export interface BriefHeadlinesDeps {
   /** Lex's structured answer for the prompt, or null when the call failed. */
   classify: (prompt: string) => Promise<unknown>;
   notify: (notice: EditionNotice) => Promise<void>;
+  /** Emails the settings' vet_notify_ids. Optional so a run without it still works. */
+  notifyVet?: (notice: VetNotice, recipientIds: string[]) => Promise<void>;
 }
 
 export interface BriefHeadlinesResult {
@@ -217,24 +239,36 @@ export async function runBriefHeadlines(
     kept += 1;
     return kept <= input.settings.max_items;
   });
+  // Curated stories from sites nobody has vetted go to the morning review,
+  // withheld, so a founder can approve the site or keep the story. Lex judges
+  // the title as usual, and the site too.
+  const toVet = pending.filter((p) => p.row.eligibility === 'unvetted_publisher' && p.candidate && hostOf(p.candidate));
+  const classified = [...eligible, ...toVet];
 
   let verdicts: ReturnType<typeof verdictsByIndex> = [];
-  if (eligible.length > 0) {
+  if (classified.length > 0) {
     let raw: unknown = null;
     try {
       raw = await deps.classify(
         buildClassifyPrompt(
-          eligible.map((p) => ({ title: p.row.title ?? '', publisher: p.candidate?.publisher_name ?? '' })),
+          classified.map((p) => {
+            const host = toVet.includes(p) ? hostOf(p.candidate!) : null;
+            return {
+              title: p.row.title ?? '',
+              publisher: p.candidate?.publisher_name ?? '',
+              ...(host ? { newSite: { host, platform: p.candidate!.publisher_status === 'platform' } } : {}),
+            };
+          }),
         ),
       );
     } catch {
       raw = null; // every title withheld below: fail closed
     }
-    verdicts = verdictsByIndex(raw, eligible.length);
+    verdicts = verdictsByIndex(raw, classified.length);
   }
 
   const reviewRows: ReviewRow[] = pending.map((p) => {
-    const index = eligible.indexOf(p);
+    const index = classified.indexOf(p);
     if (index === -1) {
       // Ineligible, or eligible past max_items.
       const overLimit = p.row.eligibility === 'eligible';
@@ -246,6 +280,19 @@ export async function runBriefHeadlines(
       };
     }
     const v = verdicts[index]!;
+    if (toVet.includes(p)) {
+      const platform = p.candidate!.publisher_status === 'platform';
+      return {
+        ...p.row,
+        compliance_class: v.complianceClass,
+        compliance_notes: v.complianceClass === 'neutral' ? null : v.notes || null,
+        verdict: 'withheld',
+        site_host: hostOf(p.candidate!),
+        site_suggestion: platform ? null : v.site?.suggestion ?? null,
+        site_name: platform ? p.candidate!.publisher_name : v.site?.name ?? null,
+        site_reason: platform ? null : v.site?.reason ?? null,
+      };
+    }
     return { ...p.row, compliance_class: v.complianceClass, compliance_notes: v.notes || null, verdict: v.verdict };
   });
   await store.insertReviews(reviewRows);
@@ -260,17 +307,20 @@ export async function runBriefHeadlines(
       .filter((r) => r.verdict === 'neutral')
       .map((r) => ({ title: r.title ?? '', publisher: publisherOf(r), origin: r.origin })),
     withheld: reviewRows
-      .filter((r) => r.verdict === 'withheld')
+      .filter((r) => r.verdict === 'withheld' && !r.site_host)
       .map((r) => ({ title: r.title ?? '', publisher: publisherOf(r), complianceClass: r.compliance_class, notes: r.compliance_notes ?? '' })),
     dropped: reviewRows
       .filter((r) => r.verdict === 'dropped')
       .map((r) => ({ title: r.title ?? '(untitled)', eligibility: r.eligibility })),
+    toVet: reviewRows
+      .filter((r) => r.site_host)
+      .map((r) => ({ title: r.title ?? '', host: r.site_host!, platform: isPlatform(r, pending) })),
   };
 
   // Nothing eligible publishes as a stated quiet day, review mode or not:
   // there is nothing for a founder to approve.
   let status: BriefHeadlinesResult['status'] = 'pending';
-  if (eligible.length === 0 || !input.settings.review_mode) {
+  if ((eligible.length === 0 && toVet.length === 0) || !input.settings.review_mode) {
     const published = await store.publish(edition.id);
     status = published.status === 'published' ? 'published' : 'empty';
   }
@@ -293,8 +343,15 @@ export async function runBriefHeadlines(
 
   // Review mode always asks a founder; otherwise the team hears only when Lex
   // withheld something.
-  if (status === 'pending' || notice.withheld.length > 0) {
+  if (status === 'pending' || notice.withheld.length > 0 || notice.toVet.length > 0) {
     await deps.notify(notice);
+  }
+
+  // One email per run, to whoever the settings name, listing each site behind
+  // today's picks that kept a story out for want of a vetted publisher.
+  const sites = sitesToVet(toVet, reviewRows);
+  if (sites.length > 0 && input.settings.vet_notify_ids.length > 0 && deps.notifyVet) {
+    await deps.notifyVet({ editionDate: input.editionDate, sites }, input.settings.vet_notify_ids);
   }
 
   return {
@@ -304,4 +361,37 @@ export async function runBriefHeadlines(
     withheld: notice.withheld.length,
     dropped: notice.dropped.length,
   };
+}
+
+function hostOf(candidate: LoadedCandidate): string | null {
+  try {
+    return new URL(candidate.canonical_url ?? candidate.url).hostname.toLowerCase().replace(/^www\./, '');
+  } catch {
+    return null;
+  }
+}
+
+function isPlatform(row: ReviewRow, pending: Array<{ row: { news_item_id: string | null }; candidate: LoadedCandidate | null }>): boolean {
+  return pending.find((p) => p.row.news_item_id === row.news_item_id)?.candidate?.publisher_status === 'platform';
+}
+
+function sitesToVet(
+  rows: Array<{ row: { news_item_id: string | null; title: string | null }; candidate: LoadedCandidate | null }>,
+  reviews: ReviewRow[],
+): VetNotice['sites'] {
+  const byHost = new Map<string, VetNotice['sites'][number]>();
+  for (const { row, candidate } of rows) {
+    const host = candidate ? hostOf(candidate) : null;
+    if (!host || !candidate) continue;
+    const review = reviews.find((r) => r.news_item_id === row.news_item_id);
+    const site = byHost.get(host) ?? {
+      host,
+      platform: candidate.publisher_status === 'platform',
+      suggestion: review?.site_suggestion ?? null,
+      titles: [],
+    };
+    site.titles.push(row.title ?? candidate.title);
+    byHost.set(host, site);
+  }
+  return [...byHost.values()].sort((a, b) => a.host.localeCompare(b.host));
 }

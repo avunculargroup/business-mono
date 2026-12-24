@@ -6,6 +6,7 @@ import {
   type BriefHeadlinesStore,
   type LoadedCandidate,
   type ReviewRow,
+  type VetNotice,
 } from './run.js';
 
 function item(id: string, overrides: Partial<LoadedCandidate> = {}): LoadedCandidate {
@@ -61,7 +62,7 @@ function input(overrides: Partial<BriefHeadlinesInput> = {}): BriefHeadlinesInpu
       { kind: 'news', id: 'n3', editor_position: 3 },
       { kind: 'news', id: 'n4', editor_position: 4 },
     ],
-    settings: { enabled: true, review_mode: true, min_items: 3, max_items: 6 },
+    settings: { enabled: true, review_mode: true, min_items: 3, max_items: 6, vet_notify_ids: [] },
     ...overrides,
   };
 }
@@ -82,11 +83,16 @@ describe('runBriefHeadlines', () => {
 
     const result = await runBriefHeadlines(input(), { store, classify, notify });
 
-    expect(result).toMatchObject({ status: 'pending', ready: 2, withheld: 1, dropped: 2 });
+    expect(result).toMatchObject({ status: 'pending', ready: 2, withheld: 1, dropped: 1 });
     expect(store.publish).not.toHaveBeenCalled();
     expect(notify).toHaveBeenCalledTimes(1);
     expect(reviews.find((r) => r.episode_id === 'ep-1')).toMatchObject({ eligibility: 'podcast', verdict: 'dropped' });
-    expect(reviews.find((r) => r.news_item_id === 'n3')).toMatchObject({ eligibility: 'unvetted_publisher', verdict: 'dropped' });
+    // An unvetted site's story waits for a founder, with its site named.
+    expect(reviews.find((r) => r.news_item_id === 'n3')).toMatchObject({
+      eligibility: 'unvetted_publisher',
+      verdict: 'withheld',
+      site_host: 'example.com',
+    });
     expect(reviews.find((r) => r.news_item_id === 'n2')).toMatchObject({ verdict: 'withheld', compliance_class: 'valuation_adjacent' });
     // Titles reach the review cleaned of their source suffix.
     expect(reviews.find((r) => r.news_item_id === 'n1')!.title).toBe('A full headline about story n1');
@@ -94,14 +100,14 @@ describe('runBriefHeadlines', () => {
   });
 
   it('publishes straight away with review mode off, and stays quiet when nothing was withheld', async () => {
-    const { store } = fakeStore({ items });
+    const { store } = fakeStore({ items: [item('n1'), item('n2'), item('n4')] });
     const classify = vi.fn(async () => ({
       verdicts: [0, 1, 2].map((index) => ({ index, compliance_class: 'neutral', notes: '' })),
     }));
     const notify = vi.fn(async () => {});
 
     const result = await runBriefHeadlines(
-      input({ settings: { enabled: true, review_mode: false, min_items: 3, max_items: 6 } }),
+      input({ settings: { enabled: true, review_mode: false, min_items: 3, max_items: 6, vet_notify_ids: [] } }),
       { store, classify, notify },
     );
 
@@ -153,7 +159,7 @@ describe('runBriefHeadlines', () => {
   });
 
   it('publishes a quiet day as empty when nothing is eligible, review mode or not', async () => {
-    const { store } = fakeStore({ items: [item('n3', { publisher_status: null })] });
+    const { store } = fakeStore({ items: [item('n3', { title: 'ad9c4f8d' })] });
     const classify = vi.fn();
 
     const result = await runBriefHeadlines(
@@ -173,12 +179,112 @@ describe('runBriefHeadlines', () => {
     await runBriefHeadlines(
       input({
         curated: many.map((m, i) => ({ kind: 'news' as const, id: m.id, editor_position: i })),
-        settings: { enabled: true, review_mode: true, min_items: 3, max_items: 6 },
+        settings: { enabled: true, review_mode: true, min_items: 3, max_items: 6, vet_notify_ids: [] },
       }),
       { store, classify, notify: vi.fn() },
     );
 
     expect(reviews.filter((r) => r.compliance_notes === 'Over the edition limit')).toHaveLength(2);
+  });
+});
+
+describe('the sites-to-vet email', () => {
+  const founder = '2fcaea14-6d37-4def-b56d-467d61c92f36';
+
+  it('names each unvetted site once, with the stories it kept out', async () => {
+    const { store } = fakeStore({
+      items: [
+        item('n1'),
+        item('u1', { publisher_status: null, url: 'https://www.imf.org/a' }),
+        item('u2', { publisher_status: null, url: 'https://imf.org/b' }),
+        item('u3', { publisher_status: null, url: 'https://brookings.edu/c' }),
+      ],
+    });
+    const classify = vi.fn(async () => ({ verdicts: [{ index: 0, compliance_class: 'neutral', notes: '' }] }));
+    const notifyVet = vi.fn(async () => {});
+
+    await runBriefHeadlines(
+      input({
+        curated: ['n1', 'u1', 'u2', 'u3'].map((id, i) => ({ kind: 'news' as const, id, editor_position: i })),
+        settings: { enabled: true, review_mode: true, min_items: 1, max_items: 6, vet_notify_ids: [founder] },
+      }),
+      { store, classify, notify: vi.fn(), notifyVet },
+    );
+
+    expect(notifyVet).toHaveBeenCalledTimes(1);
+    expect(notifyVet).toHaveBeenCalledWith(
+      {
+        editionDate: '2026-12-24',
+        sites: [
+          { host: 'brookings.edu', platform: false, suggestion: null, titles: ['A full headline about story u3'] },
+          { host: 'imf.org', platform: false, suggestion: null, titles: ['A full headline about story u1', 'A full headline about story u2'] },
+        ],
+      },
+      [founder],
+    );
+  });
+
+  it("passes on Lex's view of a new site, and asks nothing about a platform", async () => {
+    const { store, reviews } = fakeStore({
+      items: [
+        item('n1'),
+        item('s1', { publisher_status: null, url: 'https://imf.org/a' }),
+        item('p1', { publisher_status: 'platform', publisher_name: 'LinkedIn', url: 'https://www.linkedin.com/posts/x' }),
+      ],
+    });
+    const classify = vi.fn(async (prompt: string) => {
+      expect(prompt).toContain('(imf.org) [new site]');
+      expect(prompt).toContain('(linkedin.com) [new site, a platform anyone can post on]');
+      return {
+        verdicts: [
+          { index: 0, compliance_class: 'neutral', notes: '' },
+          { index: 1, compliance_class: 'neutral', notes: '', site_suggestion: 'approve', site_name: 'IMF', site_reason: 'The IMF.' },
+          { index: 2, compliance_class: 'neutral', notes: '', site_suggestion: 'approve' },
+        ],
+      };
+    });
+    const notifyVet = vi.fn(async (_notice: VetNotice, _ids: string[]) => {});
+
+    await runBriefHeadlines(
+      input({
+        curated: ['n1', 's1', 'p1'].map((id, i) => ({ kind: 'news' as const, id, editor_position: i })),
+        settings: { enabled: true, review_mode: true, min_items: 1, max_items: 6, vet_notify_ids: [founder] },
+      }),
+      { store, classify, notify: vi.fn(), notifyVet },
+    );
+
+    expect(reviews.find((r) => r.news_item_id === 's1')).toMatchObject({
+      verdict: 'withheld',
+      site_host: 'imf.org',
+      site_suggestion: 'approve',
+      site_name: 'IMF',
+      site_reason: 'The IMF.',
+    });
+    expect(reviews.find((r) => r.news_item_id === 'p1')).toMatchObject({
+      verdict: 'withheld',
+      site_host: 'linkedin.com',
+      site_suggestion: null,
+      site_name: 'LinkedIn',
+    });
+    expect(notifyVet.mock.calls[0]![0].sites.map((s) => [s.host, s.platform])).toEqual([
+      ['imf.org', false],
+      ['linkedin.com', true],
+    ]);
+  });
+
+  it('sends nothing when every site is vetted, or nobody is named', async () => {
+    const notifyVet = vi.fn(async () => {});
+    const classify = vi.fn(async () => ({ verdicts: [] }));
+
+    await runBriefHeadlines(input({ settings: { ...input().settings, vet_notify_ids: [founder] } }), {
+      store: fakeStore({ items: [item('n1'), item('n2'), item('n4')] }).store,
+      classify,
+      notify: vi.fn(),
+      notifyVet,
+    });
+    await runBriefHeadlines(input(), { store: fakeStore({ items }).store, classify, notify: vi.fn(), notifyVet });
+
+    expect(notifyVet).not.toHaveBeenCalled();
   });
 });
 
@@ -191,6 +297,12 @@ describe('parseSettings', () => {
   it('keeps review mode on unless switched off explicitly', () => {
     expect(parseSettings({ enabled: true })?.review_mode).toBe(true);
     expect(parseSettings({ enabled: true, review_mode: false })?.review_mode).toBe(false);
+  });
+
+  it('keeps only well-formed team member ids for the vetting email', () => {
+    const id = '2fcaea14-6d37-4def-b56d-467d61c92f36';
+    expect(parseSettings({ enabled: true, vet_notify_ids: [id, 'chris', 7] })?.vet_notify_ids).toEqual([id]);
+    expect(parseSettings({ enabled: true })?.vet_notify_ids).toEqual([]);
   });
 
   it('caps the item counts at six', () => {

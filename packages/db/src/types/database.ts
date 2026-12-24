@@ -566,6 +566,12 @@ export type Database = {
           id: string
           news_item_id: string | null
           origin: string
+          site_host: string | null
+          site_name: string | null
+          site_reason: string | null
+          site_suggestion: string | null
+          story_vetted_at: string | null
+          story_vetted_by: string | null
           title: string | null
           verdict: string
         }
@@ -583,6 +589,12 @@ export type Database = {
           id?: string
           news_item_id?: string | null
           origin: string
+          site_host?: string | null
+          site_name?: string | null
+          site_reason?: string | null
+          site_suggestion?: string | null
+          story_vetted_at?: string | null
+          story_vetted_by?: string | null
           title?: string | null
           verdict?: string
         }
@@ -599,6 +611,12 @@ export type Database = {
           id?: string
           news_item_id?: string | null
           origin?: string
+          site_host?: string | null
+          site_name?: string | null
+          site_reason?: string | null
+          site_suggestion?: string | null
+          story_vetted_at?: string | null
+          story_vetted_by?: string | null
           title?: string | null
           verdict?: string
         }
@@ -11022,6 +11040,7 @@ export type Database = {
         }[]
       }
       backfill_host_publisher: { Args: { p_host: string }; Returns: number }
+      brief_headline_source_name: { Args: { p_item_id: string }; Returns: string }
       client_invite_details: {
         Args: { invite_token: string }
         Returns: {
@@ -11063,7 +11082,9 @@ export type Database = {
         Args: { p_host: string; p_name: string; p_reason: string }
         Returns: { attributed: number; publisher_id: string }[]
       }
+      insert_brief_headline: { Args: { p_review_id: string }; Returns: number }
       is_team_member: { Args: Record<PropertyKey, never>; Returns: boolean }
+      keep_brief_story: { Args: { p_review_id: string }; Returns: string }
       map_host_to_publisher: {
         Args: { p_host: string; p_publisher_id: string }
         Returns: { attributed: number; publisher_id: string }[]
