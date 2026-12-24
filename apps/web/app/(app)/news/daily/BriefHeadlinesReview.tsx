@@ -173,6 +173,7 @@ export function BriefHeadlinesReview({ edition: initial, today }: Props) {
                 </a>
                 <span className={styles.rowMeta}>
                   {h.sourceName} · {NEWS_CATEGORY_LABELS[h.category as NewsCategory] ?? h.category}
+                  {h.paywalled ? ' · Paywall' : ''}
                 </span>
               </div>
               <Button

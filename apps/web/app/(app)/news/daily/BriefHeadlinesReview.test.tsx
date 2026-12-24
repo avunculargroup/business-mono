@@ -89,6 +89,29 @@ describe('BriefHeadlinesReview', () => {
     expect(screen.getByRole('button', { name: 'Publish as a quiet day' })).toBeInTheDocument();
   });
 
+  it('marks a live headline that links to a paywalled page', () => {
+    render(
+      <BriefHeadlinesReview
+        edition={edition({
+          status: 'published',
+          headlines: [
+            {
+              id: 'h1',
+              title: 'A locked story',
+              sourceName: 'Example Wire',
+              sourceUrl: 'https://example.com/p',
+              category: 'macro',
+              paywalled: true,
+              withdrawn: false,
+            },
+          ],
+        })}
+        today="2026-12-24"
+      />,
+    );
+    expect(screen.getByText(/· Paywall/)).toBeInTheDocument();
+  });
+
   it('says when there is no edition yet', () => {
     render(<BriefHeadlinesReview edition={null} today="2026-12-24" />);
     expect(screen.getByText(/No edition yet/)).toBeInTheDocument();

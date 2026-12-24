@@ -8,7 +8,9 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ## 2026-12-24 — Publishing and vetting for headlines in the Brief
 
-`20261224070000_brief_headline_actions.sql` adds a `title` column to `brief_headline_reviews` and
+`20261224070000_brief_headline_actions.sql` adds a `title` column to `brief_headline_reviews`, a
+`paywalled` flag to `brief_headlines` (copied from `news_items.paywalled` at publish, so Minute can
+mark a paywalled link as the team digest does), and
 the functions HQ uses to run each day's edition: `publish_brief_headline_edition`,
 `reinstate_brief_headline`, and the publisher vetting trio `approve_publisher_host`,
 `map_host_to_publisher` and `ignore_publisher_host` (with `assert_host_unclaimed` and

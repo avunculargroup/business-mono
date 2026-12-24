@@ -640,6 +640,7 @@ export type Database = {
           edition_id: string
           id: string
           news_item_id: string | null
+          paywalled: boolean
           published_at: string | null
           source_name: string
           source_url: string
@@ -653,6 +654,7 @@ export type Database = {
           edition_id: string
           id?: string
           news_item_id?: string | null
+          paywalled?: boolean
           published_at?: string | null
           source_name: string
           source_url: string
@@ -665,6 +667,7 @@ export type Database = {
           edition_id?: string
           id?: string
           news_item_id?: string | null
+          paywalled?: boolean
           published_at?: string | null
           source_name?: string
           source_url?: string

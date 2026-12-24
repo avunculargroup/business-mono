@@ -22,6 +22,7 @@ export interface EditionHeadline {
   sourceName: string;
   sourceUrl: string;
   category: string;
+  paywalled: boolean;
   withdrawn: boolean;
 }
 
@@ -60,7 +61,7 @@ export async function loadBriefEdition(supabase: Supabase, today: string): Promi
       .order('created_at', { ascending: true }),
     supabase
       .from('brief_headlines')
-      .select('id, title, source_name, source_url, category, withdrawn_at, published_at')
+      .select('id, title, source_name, source_url, category, paywalled, withdrawn_at, published_at')
       .eq('edition_id', edition.id)
       .order('category', { ascending: true })
       .order('published_at', { ascending: false }),
@@ -104,6 +105,7 @@ export async function loadBriefEdition(supabase: Supabase, today: string): Promi
       sourceName: h.source_name,
       sourceUrl: h.source_url,
       category: h.category,
+      paywalled: h.paywalled,
       withdrawn: h.withdrawn_at !== null,
     })),
   };
