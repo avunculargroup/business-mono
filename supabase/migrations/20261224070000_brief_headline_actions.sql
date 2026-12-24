@@ -15,6 +15,12 @@
 -- reviewed words and not whatever the item says later.
 ALTER TABLE brief_headline_reviews ADD COLUMN IF NOT EXISTS title TEXT;
 
+-- Whether the linked page is behind a paywall, copied from news_items.paywalled
+-- at publish (set at ingest from the page or the paywalled sites list). Minute
+-- marks these "Paywall" beside the publisher, as the team digest does, so a
+-- subscriber knows before they tap.
+ALTER TABLE brief_headlines ADD COLUMN IF NOT EXISTS paywalled BOOLEAN NOT NULL DEFAULT false;
+
 -- ------------------------------------------------------------
 -- Publishing
 -- ------------------------------------------------------------
@@ -41,7 +47,7 @@ BEGIN
     RETURN;
   END IF;
 
-  INSERT INTO brief_headlines (edition_id, news_item_id, title, source_name, source_url, category, published_at)
+  INSERT INTO brief_headlines (edition_id, news_item_id, title, source_name, source_url, category, published_at, paywalled)
   SELECT
     r.edition_id,
     r.news_item_id,
@@ -49,7 +55,8 @@ BEGIN
     p.name,
     coalesce(ni.canonical_url, ni.url),
     ni.category::text,
-    ni.published_at
+    ni.published_at,
+    coalesce(ni.paywalled, false)
   FROM brief_headline_reviews r
   JOIN news_items ni ON ni.id = r.news_item_id
   JOIN publishers p ON p.id = ni.publisher_id
@@ -94,9 +101,9 @@ BEGIN
 
   SELECT status INTO v_status FROM brief_headline_editions WHERE id = r.edition_id FOR UPDATE;
   IF v_status IN ('published', 'empty') THEN
-    INSERT INTO brief_headlines (edition_id, news_item_id, title, source_name, source_url, category, published_at)
+    INSERT INTO brief_headlines (edition_id, news_item_id, title, source_name, source_url, category, published_at, paywalled)
     SELECT r.edition_id, ni.id, coalesce(nullif(btrim(r.title), ''), ni.title), p.name,
-           coalesce(ni.canonical_url, ni.url), ni.category::text, ni.published_at
+           coalesce(ni.canonical_url, ni.url), ni.category::text, ni.published_at, coalesce(ni.paywalled, false)
     FROM news_items ni JOIN publishers p ON p.id = ni.publisher_id
     WHERE ni.id = r.news_item_id
     ON CONFLICT (edition_id, news_item_id) DO NOTHING;

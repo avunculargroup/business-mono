@@ -1679,6 +1679,8 @@ CREATE TABLE paywalled_domains (
 -- BRIEF HEADLINE ACTIONS (migration: 20261224070000_brief_headline_actions;
 -- SECURITY INVOKER, revoked from anon)
 --   brief_headline_reviews.title: the cleaned title Lex judged
+--   brief_headlines.paywalled: copied from news_items.paywalled at publish;
+--     Minute marks these "Paywall" beside the publisher
 --   publish_brief_headline_edition(edition_id) → (status, headlines): copies a
 --     pending edition's neutral and reinstated reviews into brief_headlines;
 --     status becomes published, or empty when none passed
