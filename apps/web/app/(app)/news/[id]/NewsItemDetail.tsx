@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { isSubscriberScoped } from '@platform/shared';
 import { CategoryChip } from '@/components/news/CategoryChip';
-import { cleanNewsTitle } from '@/lib/news/cleanTitle';
+import { cleanNewsTitle } from '@platform/shared';
 import { newsOriginalUrl } from '@/lib/news/itemHref';
 import { formatDate } from '@/lib/utils';
 import { ReportPanel } from './ReportPanel';

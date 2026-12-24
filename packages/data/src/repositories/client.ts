@@ -170,12 +170,70 @@ export interface Brief {
   isQuietDay: boolean;
 }
 
+/** The four categories headlines are grouped under, in display order. */
+export const HEADLINE_CATEGORIES = ['regulatory', 'corporate', 'macro', 'international'] as const;
+export type HeadlineCategory = (typeof HEADLINE_CATEGORIES)[number];
+
+/**
+ * One third-party headline, as its publisher wrote it.
+ *
+ * Title and link only: no summary, no image, no BTS sentence about it. What a
+ * subscriber reads here is what was reported, attributed and unaltered.
+ */
+export interface BriefHeadline {
+  id: string;
+  title: string;
+  sourceName: string;
+  sourceUrl: string;
+  category: HeadlineCategory;
+  publishedAt: string | null;
+}
+
+/**
+ * The day's headlines, as one of three states.
+ *
+ * A union rather than null, for the same reason `latest()` keeps `null` apart
+ * from `isQuietDay`: "not yet" and "nothing today" are different statements.
+ * `empty` is a published edition in which no headline met the standard; it
+ * carries the window it covered so the page can say so with a time.
+ */
+export type BriefHeadlines =
+  | { state: 'populated'; editionDate: string; asAt: string; headlines: BriefHeadline[] }
+  | { state: 'empty'; editionDate: string; asAt: string }
+  | { state: 'not_yet' };
+
+/**
+ * How old the newest published edition may be and still be shown. Older than
+ * this, the section says today's headlines have not published yet.
+ */
+export const HEADLINES_STALE_AFTER_DAYS = 3;
+
+/**
+ * Display order for headlines: category in `HEADLINE_CATEGORIES` order, then
+ * newest first, then title so equal times sort the same way every render.
+ * Shared by both adapters so the order is a property of the contract.
+ */
+export function compareHeadlines(a: BriefHeadline, b: BriefHeadline): number {
+  const byCategory = HEADLINE_CATEGORIES.indexOf(a.category) - HEADLINE_CATEGORIES.indexOf(b.category);
+  if (byCategory !== 0) return byCategory;
+  const byTime = (b.publishedAt ?? '').localeCompare(a.publishedAt ?? '');
+  if (byTime !== 0) return byTime;
+  return a.title.localeCompare(b.title);
+}
+
 export interface ClientBriefRepository {
   /**
    * `null` means no brief has ever published. `isQuietDay` means one published
    * and said nothing happened. Different states, and the caller handles both.
    */
   latest(ctx: ReadContext): Promise<Brief | null>;
+  /**
+   * The newest published headlines edition on or before `ctx.asOf`, within
+   * `HEADLINES_STALE_AFTER_DAYS`. Sorted by category in `HEADLINE_CATEGORIES`
+   * order, then newest first. Never by the editor's order: Minute shows no
+   * rankings, and the first row of a list reads as the lead story.
+   */
+  headlines(ctx: ReadContext): Promise<BriefHeadlines>;
   recent(ctx: ReadContext, days: number): Promise<Brief[]>;
   /**
    * The published brief for one date (`YYYY-MM-DD`, the report's `as_of`), or

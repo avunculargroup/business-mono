@@ -19,3 +19,4 @@ export * from './newsUrl.js';
 export * from './brandVisual.js';
 export * from './headline.js';
 export * from './minuteEmail/index.js';
+export * from './cleanNewsTitle.js';

@@ -6,7 +6,7 @@ import { ExternalLink } from 'lucide-react';
 import { useRepositories } from '@platform/data/provider';
 import { useToast } from '@platform/ui/ToastProvider';
 import { CategoryChip } from './CategoryChip';
-import { cleanNewsTitle } from '@/lib/news/cleanTitle';
+import { cleanNewsTitle } from '@platform/shared';
 import { newsItemHref } from '@/lib/news/itemHref';
 import { formatDate } from '@/lib/utils';
 import styles from './NewsCard.module.css';

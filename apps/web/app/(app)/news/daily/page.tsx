@@ -3,7 +3,7 @@ import { getRepositories } from '@/lib/repositories';
 import { resolveReadContext } from '@platform/data-supabase';
 import { PageHeader } from '@/components/app-shell/PageHeader';
 import { CategoryChip } from '@/components/news/CategoryChip';
-import { cleanNewsTitle } from '@/lib/news/cleanTitle';
+import { cleanNewsTitle } from '@platform/shared';
 import { newsItemHref } from '@/lib/news/itemHref';
 import type { NewsCategory } from '@platform/shared';
 import type { NewsDigestItem } from '@platform/data';

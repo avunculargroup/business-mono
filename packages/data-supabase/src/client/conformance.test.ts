@@ -226,6 +226,24 @@ const REPORT_ROWS: Record<string, unknown>[] = [
 
 
 /**
+ * A pending edition newer than the published one, so the adapter's status
+ * filter is what keeps it off the page. Headlines are stored out of display
+ * order, one is withdrawn, and one belongs to another edition.
+ */
+const EDITION_ROWS: Record<string, unknown>[] = [
+  { id: 'edition-pending', edition_date: '2025-12-31', status: 'pending', window_end: '2025-12-30T19:20:00Z' },
+  { id: 'edition-published', edition_date: '2025-12-30', status: 'published', window_end: '2025-12-29T19:20:00Z' },
+];
+
+const HEADLINE_ROWS: Record<string, unknown>[] = [
+  { id: 'h-macro-old', edition_id: 'edition-published', title: 'Older macro', source_name: 'FT Markets', source_url: 'https://ft.com/a', category: 'macro', published_at: '2025-12-28T22:00:00Z', withdrawn_at: null },
+  { id: 'h-corporate', edition_id: 'edition-published', title: 'Corporate story', source_name: 'The Block', source_url: 'https://theblock.co/b', category: 'corporate', published_at: '2025-12-29T01:00:00Z', withdrawn_at: null },
+  { id: 'h-macro-new', edition_id: 'edition-published', title: 'Newer macro', source_name: 'Bloomberg Markets', source_url: 'https://bloomberg.com/c', category: 'macro', published_at: '2025-12-29T10:00:00Z', withdrawn_at: null },
+  { id: 'h-withdrawn', edition_id: 'edition-published', title: 'Withdrawn story', source_name: 'Coindesk', source_url: 'https://coindesk.com/d', category: 'regulatory', published_at: '2025-12-29T11:00:00Z', withdrawn_at: '2025-12-29T21:00:00Z' },
+  { id: 'h-pending', edition_id: 'edition-pending', title: 'Not yet reviewed', source_name: 'Coindesk', source_url: 'https://coindesk.com/e', category: 'regulatory', published_at: '2025-12-30T11:00:00Z', withdrawn_at: null },
+];
+
+/**
  * `clientType` shapes what the templates table returns, because the canned-
  * response fake cannot honour the adapter's own `.in('client_type', …)`.
  *
@@ -252,6 +270,8 @@ function seed(
   client.__setResponse('v_btc_trend', { data: TREND_ROWS, error: null });
   client.__setResponse('v_client_indicator_latest', { data: MACRO_LATEST_ROWS, error: null });
   client.__setDataset('market_reports', REPORT_ROWS);
+  client.__setDataset('brief_headline_editions', EDITION_ROWS);
+  client.__setDataset('brief_headlines', HEADLINE_ROWS);
   client.__setResponse('ecosystem_changes', {
     // The adapter's own `.eq('client_relevant', true)` is not honoured by the
     // canned-response fake, so the unpromoted row is handed back here
@@ -603,6 +623,59 @@ describe('the client adapter beyond the conformance suite', () => {
 
     const builder = client.__buildersFor('field_source_minimums').at(0)!;
     expect(builder.eq).toHaveBeenCalledWith('client_fact_class', 'implementation');
+  });
+
+  it('serves the published edition, skipping a newer pending one and withdrawn rows', async () => {
+    const { ctx: repos } = context(true);
+    const result = await repos.brief.headlines(ctx);
+
+    expect(result.state).toBe('populated');
+    if (result.state !== 'populated') return;
+    expect(result.editionDate).toBe('2025-12-30');
+    expect(result.asAt).toBe('2025-12-29T19:20:00Z');
+    expect(result.headlines.map((h) => h.id)).toEqual(['h-corporate', 'h-macro-new', 'h-macro-old']);
+  });
+
+  it('reads an empty edition as the empty state, not as not yet', async () => {
+    const client = createFakeSupabase();
+    seed(client, true);
+    client.__setDataset('brief_headline_editions', [
+      { id: 'edition-empty', edition_date: '2025-12-30', status: 'empty', window_end: '2025-12-29T19:20:00Z' },
+    ]);
+    const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
+
+    expect(await repos.brief.headlines(ctx)).toEqual({
+      state: 'empty',
+      editionDate: '2025-12-30',
+      asAt: '2025-12-29T19:20:00Z',
+    });
+  });
+
+  it('reads an edition whose headlines were all withdrawn as empty', async () => {
+    const client = createFakeSupabase();
+    seed(client, true);
+    client.__setDataset('brief_headlines', [HEADLINE_ROWS[3]!]);
+    const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
+
+    expect((await repos.brief.headlines(ctx)).state).toBe('empty');
+  });
+
+  it('says not yet when no edition is within the stale window', async () => {
+    const client = createFakeSupabase();
+    seed(client, true);
+    client.__setDataset('brief_headline_editions', []);
+    const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
+
+    expect(await repos.brief.headlines(ctx)).toEqual({ state: 'not_yet' });
+  });
+
+  it('bounds the edition read by asOf and the stale window', async () => {
+    const { client, ctx: repos } = context(true);
+    await repos.brief.headlines(ctx);
+
+    const builder = client.__buildersFor('brief_headline_editions').at(0)!;
+    expect(builder.lte).toHaveBeenCalledWith('window_end', ctx.asOf.toISOString());
+    expect(builder.gte).toHaveBeenCalledWith('window_end', '2025-12-29T00:00:00.000Z');
   });
 
   it('asks the disclosure question once per bundle however many surfaces read', async () => {
