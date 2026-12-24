@@ -211,6 +211,7 @@ export function headlineEdition(anchor: Date): {
         sourceUrl: 'https://example.invalid/markets/private-credit',
         category: 'macro',
         publishedAt: at(anchor, -1.5),
+        paywalled: true,
       },
       {
         id: 'headline-corporate',
@@ -219,6 +220,7 @@ export function headlineEdition(anchor: Date): {
         sourceUrl: 'https://example.invalid/wire/treasury-policy',
         category: 'corporate',
         publishedAt: at(anchor, -1),
+        paywalled: false,
       },
       {
         id: 'headline-macro-newer',
@@ -227,6 +229,7 @@ export function headlineEdition(anchor: Date): {
         sourceUrl: 'https://example.invalid/markets/cash-rate',
         category: 'macro',
         publishedAt: at(anchor, -0.8),
+        paywalled: false,
       },
       {
         id: 'headline-regulatory',
@@ -235,6 +238,7 @@ export function headlineEdition(anchor: Date): {
         sourceUrl: 'https://example.invalid/regulator/guidance',
         category: 'regulatory',
         publishedAt: at(anchor, -1.2),
+        paywalled: false,
       },
     ],
   };

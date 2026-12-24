@@ -263,7 +263,7 @@ export function createClientBriefRepository(
 
       const { data } = await adapter.client
         .from('brief_headlines')
-        .select('id, title, source_name, source_url, category, published_at')
+        .select('id, title, source_name, source_url, category, published_at, paywalled')
         .eq('edition_id', row.id)
         .is('withdrawn_at', null);
 
@@ -318,6 +318,7 @@ type HeadlineRow = {
   source_url: string;
   category: string;
   published_at: string | null;
+  paywalled: boolean | null;
 };
 
 function toHeadline(row: HeadlineRow): BriefHeadline {
@@ -328,6 +329,7 @@ function toHeadline(row: HeadlineRow): BriefHeadline {
     sourceUrl: row.source_url,
     category: row.category as HeadlineCategory,
     publishedAt: row.published_at,
+    paywalled: row.paywalled === true,
   };
 }
 

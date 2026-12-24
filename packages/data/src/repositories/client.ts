@@ -187,6 +187,8 @@ export interface BriefHeadline {
   sourceUrl: string;
   category: HeadlineCategory;
   publishedAt: string | null;
+  /** The linked page is behind a paywall; Minute says so beside the publisher. */
+  paywalled: boolean;
 }
 
 /**
