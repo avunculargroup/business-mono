@@ -102,6 +102,8 @@ All tokens in `colors_and_type.css`. **Never hard-code hex values in component c
 | Body / UI / H3–H4 | **DM Sans** 400–600 | 11 / 13 / 14 / 15 / 16 px |
 | Data / numerics | **JetBrains Mono** 400 | 12–14 px |
 
+In Minute (`apps/client`), JetBrains Mono is for figures only: values, changes, evidence and register facts. Labels, tags, dates, freshness lines and source rails are DM Sans; uppercase captions are 600 weight with 0.08em tracking, the same as the masthead eyebrow.
+
 Display-size text (48px+) is explicitly off-brand — Playfair appears at H1–H2, never hero scale. Body stays in the sans for density at small sizes. Never mix two serifs or two sans-serifs.
 
 ### Spacing & layout
