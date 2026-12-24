@@ -88,3 +88,10 @@
   font-family: var(--font-mono);
   font-size: 12px;
 }
+
+/* Plain text, like the team digest's label: no colour, no lock. */
+.paywall {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-tertiary);
+}

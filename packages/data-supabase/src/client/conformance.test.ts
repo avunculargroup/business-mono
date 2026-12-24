@@ -236,7 +236,7 @@ const EDITION_ROWS: Record<string, unknown>[] = [
 ];
 
 const HEADLINE_ROWS: Record<string, unknown>[] = [
-  { id: 'h-macro-old', edition_id: 'edition-published', title: 'Older macro', source_name: 'FT Markets', source_url: 'https://ft.com/a', category: 'macro', published_at: '2025-12-28T22:00:00Z', withdrawn_at: null },
+  { id: 'h-macro-old', edition_id: 'edition-published', title: 'Older macro', source_name: 'FT Markets', source_url: 'https://ft.com/a', category: 'macro', published_at: '2025-12-28T22:00:00Z', paywalled: true, withdrawn_at: null },
   { id: 'h-corporate', edition_id: 'edition-published', title: 'Corporate story', source_name: 'The Block', source_url: 'https://theblock.co/b', category: 'corporate', published_at: '2025-12-29T01:00:00Z', withdrawn_at: null },
   { id: 'h-macro-new', edition_id: 'edition-published', title: 'Newer macro', source_name: 'Bloomberg Markets', source_url: 'https://bloomberg.com/c', category: 'macro', published_at: '2025-12-29T10:00:00Z', withdrawn_at: null },
   { id: 'h-withdrawn', edition_id: 'edition-published', title: 'Withdrawn story', source_name: 'Coindesk', source_url: 'https://coindesk.com/d', category: 'regulatory', published_at: '2025-12-29T11:00:00Z', withdrawn_at: '2025-12-29T21:00:00Z' },
@@ -634,6 +634,8 @@ describe('the client adapter beyond the conformance suite', () => {
     expect(result.editionDate).toBe('2025-12-30');
     expect(result.asAt).toBe('2025-12-29T19:20:00Z');
     expect(result.headlines.map((h) => h.id)).toEqual(['h-corporate', 'h-macro-new', 'h-macro-old']);
+    // The paywall flag comes through; a row without it reads as open.
+    expect(result.headlines.map((h) => h.paywalled)).toEqual([false, false, true]);
   });
 
   it('reads an empty edition as the empty state, not as not yet', async () => {

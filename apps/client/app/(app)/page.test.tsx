@@ -330,10 +330,10 @@ describe('BriefPage, In the news', () => {
     editionDate: '2026-12-24',
     asAt: new Date().toISOString(),
     headlines: [
-      { id: 'r1', title: 'Regulator publishes custody guidance', sourceName: 'ASIC', sourceUrl: 'https://asic.gov.au/a', category: 'regulatory', publishedAt: '2026-12-23T22:00:00Z' },
-      { id: 'c1', title: 'Listed miner adds to its holding', sourceName: 'CoinDesk', sourceUrl: 'https://coindesk.com/b', category: 'corporate', publishedAt: '2026-12-23T21:00:00Z' },
-      { id: 'm2', title: 'Later macro story', sourceName: 'Reuters', sourceUrl: 'https://reuters.com/c', category: 'macro', publishedAt: '2026-12-23T23:00:00Z' },
-      { id: 'm1', title: 'Earlier macro story', sourceName: 'Bloomberg', sourceUrl: 'https://bloomberg.com/d', category: 'macro', publishedAt: '2026-12-23T10:00:00Z' },
+      { id: 'r1', title: 'Regulator publishes custody guidance', sourceName: 'ASIC', sourceUrl: 'https://asic.gov.au/a', category: 'regulatory', publishedAt: '2026-12-23T22:00:00Z', paywalled: false },
+      { id: 'c1', title: 'Listed miner adds to its holding', sourceName: 'CoinDesk', sourceUrl: 'https://coindesk.com/b', category: 'corporate', publishedAt: '2026-12-23T21:00:00Z', paywalled: true },
+      { id: 'm2', title: 'Later macro story', sourceName: 'Reuters', sourceUrl: 'https://reuters.com/c', category: 'macro', publishedAt: '2026-12-23T23:00:00Z', paywalled: false },
+      { id: 'm1', title: 'Earlier macro story', sourceName: 'Bloomberg', sourceUrl: 'https://bloomberg.com/d', category: 'macro', publishedAt: '2026-12-23T10:00:00Z', paywalled: false },
     ],
   };
 
@@ -371,6 +371,15 @@ describe('BriefPage, In the news', () => {
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noreferrer noopener');
     expect(link).toHaveAccessibleName(/Opens CoinDesk in a new tab/);
+  });
+
+  it('says which headlines link to a paywalled page', async () => {
+    withHeadlines(populated);
+    render(await BriefPage());
+
+    const news = document.getElementById('news')!;
+    expect(within(news).getAllByText('Paywall')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: /Listed miner adds to its holding, CoinDesk, behind a paywall/ })).toBeInTheDocument();
   });
 
   it.each(reportStates)('says when no headline met the standard, beside %s', async (_label, brief) => {

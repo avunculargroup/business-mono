@@ -89,7 +89,7 @@ function Row({ headline }: { headline: BriefHeadline }) {
         target="_blank"
         rel="noreferrer noopener"
         className={styles.row}
-        aria-label={`${headline.title}, ${headline.sourceName}. Opens ${headline.sourceName} in a new tab`}
+        aria-label={`${headline.title}, ${headline.sourceName}${headline.paywalled ? ', behind a paywall' : ''}. Opens ${headline.sourceName} in a new tab`}
       >
         <span className={styles.title}>
           {headline.title}
@@ -97,6 +97,7 @@ function Row({ headline }: { headline: BriefHeadline }) {
         </span>
         <span className={styles.byline}>
           <span>{headline.sourceName}</span>
+          {headline.paywalled ? <span className={styles.paywall}>Paywall</span> : null}
           {date ? <span className={styles.date}>{date}</span> : null}
         </span>
       </a>
