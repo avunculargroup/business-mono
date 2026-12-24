@@ -21,7 +21,7 @@
 }
 
 .value {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-sm);
 }
 
@@ -47,16 +47,17 @@
 }
 
 .seatEmail {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-xs);
   color: var(--color-text-secondary);
 }
 
 .chip {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
+  font-weight: 600;
   font-size: var(--text-xs);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
   background: var(--color-surface-subtle);
   color: var(--color-text-secondary);
   border-radius: var(--radius-sm);
