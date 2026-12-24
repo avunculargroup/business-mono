@@ -1363,6 +1363,24 @@ on a hit and names the file, the line and the phrase.
 - **Not covered:** copy held in the database (the Brief's narration, the Service Statement,
   Prepare templates, Library entries).
 
+### 2026-12-24 — In the news, at the top of the Brief
+
+The launch plan's "Headlines in the Brief", brought forward from 20 Feb (spec: the Claude Doc
+"Feature Spec — Headlines in The Brief (Minute)"), in three stacked PRs: #498 the publishers,
+dated editions and gate; #499 the daily run, HQ review and publisher vetting; #500 this
+section. Audience tagging was deferred, so both editions get the same headlines.
+
+- **Section 01, always shown.** Grouped by category in a fixed order with a grey Lucide icon
+  each, newest first within a group, no numbers on rows. The whole title links out in a new
+  tab; a paywalled link says "Paywall" beside its publisher.
+- **States.** Populated; stale (Freshness in the warning tone from the second day, through
+  its new `allowanceDays` prop, since headlines have no release lag); a quiet news day with
+  the window's end time; and not yet, which also covers a pending or withdrawn edition.
+- **Spec copy not taken.** The spec's revised lede and quiet-day lines predate the 12-14
+  rewrite and use words the copy lint bans. The current quiet-day line already speaks only of
+  the figures Minute tracks, so it sits under headlines without contradicting them. The
+  report keeps its "Report" label.
+
 ## Open, and deliberately so
 
 - **A1, now "was the not-advice position assessed against Minute specifically".** Outstanding,
