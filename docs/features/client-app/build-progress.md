@@ -1363,6 +1363,25 @@ on a hit and names the file, the line and the phrase.
 - **Not covered:** copy held in the database (the Brief's narration, the Service Statement,
   Prepare templates, Library entries).
 
+### 2026-12-24 — figures stay in mono, the words around them move to DM Sans
+
+JetBrains Mono read as cold to Minute's readers. It was not mostly the figures: of the 40
+rules that set it, 31 were labels, tags, dates, freshness lines and source rails. Five
+options were mocked up side by side, heading and body fonts unchanged, and option C was
+picked: figures keep the mono, everything else around them is DM Sans.
+
+- **Still mono:** `.value`/`.mono`, `ChangeFigure`, evidence values, indicator values, signal
+  transitions, register and pack fact values, the Library's entry counts.
+- **Now DM Sans:** section labels, type and change-type chips, tier and month labels, freshness
+  and as-at lines, dates in lists and the register, tickers, source rails, Prepare meta and
+  progress, account values. Uppercase captions take the masthead eyebrow's 600 weight and
+  0.08em tracking, because DM Sans at the mono's 500/0.04em reads cramped.
+- **Why not DM Sans for the figures too:** the Google build Minute loads has proportional
+  digits only and no `tnum`, so columns of figures would not line up. That rules out a
+  one-font Minute without a second numeric face.
+- **Not changed:** the tokens. HQ (`apps/web`) still uses the mono as before; this is Minute's
+  CSS only.
+
 ### 2026-12-24 — In the news, at the top of the Brief
 
 The launch plan's "Headlines in the Brief", brought forward from 20 Feb (spec: the Claude Doc
