@@ -669,6 +669,13 @@ export type Database = {
             referencedRelation: "news_items"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "brief_headline_reviews_story_vetted_by_fkey"
+            columns: ["story_vetted_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
         ]
       }
       brief_headlines: {
@@ -4727,13 +4734,6 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "news_items_publisher_id_fkey"
-            columns: ["publisher_id"]
-            isOneToOne: false
-            referencedRelation: "publishers"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "news_items_knowledge_item_id_fkey"
             columns: ["knowledge_item_id"]
             isOneToOne: false
@@ -4950,13 +4950,6 @@ export type Database = {
           youtube_channel_url?: string | null
         }
         Relationships: [
-          {
-            foreignKeyName: "news_sources_publisher_id_fkey"
-            columns: ["publisher_id"]
-            isOneToOne: false
-            referencedRelation: "publishers"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "news_sources_created_by_fkey"
             columns: ["created_by"]
@@ -11058,7 +11051,10 @@ export type Database = {
       }
       approve_publisher_host: {
         Args: { p_host: string; p_name: string; p_redistribution?: string }
-        Returns: { attributed: number; publisher_id: string }[]
+        Returns: {
+          attributed: number
+          publisher_id: string
+        }[]
       }
       assert_host_unclaimed: { Args: { p_host: string }; Returns: undefined }
       assert_source_accepted: {
@@ -11075,7 +11071,10 @@ export type Database = {
         }[]
       }
       backfill_host_publisher: { Args: { p_host: string }; Returns: number }
-      brief_headline_source_name: { Args: { p_item_id: string }; Returns: string }
+      brief_headline_source_name: {
+        Args: { p_item_id: string }
+        Returns: string
+      }
       client_invite_details: {
         Args: { invite_token: string }
         Returns: {
@@ -11115,14 +11114,20 @@ export type Database = {
       }
       ignore_publisher_host: {
         Args: { p_host: string; p_name: string; p_reason: string }
-        Returns: { attributed: number; publisher_id: string }[]
+        Returns: {
+          attributed: number
+          publisher_id: string
+        }[]
       }
       insert_brief_headline: { Args: { p_review_id: string }; Returns: number }
       is_team_member: { Args: Record<PropertyKey, never>; Returns: boolean }
       keep_brief_story: { Args: { p_review_id: string }; Returns: string }
       map_host_to_publisher: {
         Args: { p_host: string; p_publisher_id: string }
-        Returns: { attributed: number; publisher_id: string }[]
+        Returns: {
+          attributed: number
+          publisher_id: string
+        }[]
       }
       match_voice_snippets: {
         Args: {
@@ -11167,7 +11172,10 @@ export type Database = {
       }
       publish_brief_headline_edition: {
         Args: { p_edition_id: string }
-        Returns: { headlines: number; status: string }[]
+        Returns: {
+          headlines: number
+          status: string
+        }[]
       }
       publisher_for_host: { Args: { p_host: string }; Returns: string }
       redeem_client_invite: { Args: { invite_token: string }; Returns: string }
@@ -11175,7 +11183,10 @@ export type Database = {
         Args: { p_paper_id: string; p_source?: string }
         Returns: string
       }
-      reinstate_brief_headline: { Args: { p_review_id: string }; Returns: string }
+      reinstate_brief_headline: {
+        Args: { p_review_id: string }
+        Returns: string
+      }
       search_segments: {
         Args: {
           match_count?: number
