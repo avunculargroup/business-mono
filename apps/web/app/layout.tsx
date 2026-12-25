@@ -2,31 +2,42 @@
 import '@platform/ui/tokens.css';
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
-import { DM_Sans, JetBrains_Mono, Playfair_Display } from 'next/font/google';
+import localFont from 'next/font/local';
 
 // Fonts are self-hosted by next/font rather than linked from Google. A Google
 // stylesheet in <head> blocked the first paint until Google answered; these are
 // served from HQ's own origin and preloaded. The tokens pick them up through
 // the --font-*-loaded names (packages/ui/src/tokens.css).
-const display = Playfair_Display({
-  subsets: ['latin'],
-  weight: ['400', '600', '700'],
-  style: ['normal', 'italic'],
+//
+// The faces are committed in ./fonts (the same latin subsets and OFL files as
+// apps/demo) and read by next/font/local, so the build never fetches them.
+// next/font/google fetched at build time, and now and then Google's reply made
+// it fail with "TypeError: Cannot read properties of null (reading '1')",
+// which took a production deploy down with it (25 Dec, after PR 516).
+const display = localFont({
+  src: [
+    { path: './fonts/PlayfairDisplay-latin.woff2', weight: '400 700', style: 'normal' },
+    { path: './fonts/PlayfairDisplay-Italic-latin.woff2', weight: '400 700', style: 'italic' },
+  ],
   display: 'swap',
+  adjustFontFallback: 'Times New Roman',
   variable: '--font-display-loaded',
 });
 
-const body = DM_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
+const body = localFont({
+  src: './fonts/DMSans-latin.woff2',
+  weight: '400 600',
+  style: 'normal',
   display: 'swap',
   variable: '--font-body-loaded',
 });
 
-const mono = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500'],
+const mono = localFont({
+  src: './fonts/JetBrainsMono-latin.woff2',
+  weight: '400 500',
+  style: 'normal',
   display: 'swap',
+  adjustFontFallback: false,
   variable: '--font-mono-loaded',
 });
 

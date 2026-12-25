@@ -4,7 +4,7 @@
 import '@platform/ui/tokens.css';
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
-import { DM_Sans, JetBrains_Mono, Playfair_Display } from 'next/font/google';
+import localFont from 'next/font/local';
 
 /**
  * Fonts are self-hosted rather than linked from Google, matching `apps/demo`.
@@ -15,26 +15,37 @@ import { DM_Sans, JetBrains_Mono, Playfair_Display } from 'next/font/google';
  * the exact moment a blocking stylesheet in `<head>` is worst. `next/font`
  * serves the faces from this app's own origin, so there is no third-party
  * request in the critical path.
+ *
+ * The faces are committed in `./fonts` (the demo's latin subsets and OFL
+ * files) and read by `next/font/local`, so the build never fetches them either.
+ * `next/font/google` fetched at build time, and now and then Google's reply
+ * made it fail with "TypeError: Cannot read properties of null (reading '1')".
+ * Each file is a variable font, so one file per style covers every weight.
  */
-const display = Playfair_Display({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  style: ['normal', 'italic'],
+const display = localFont({
+  src: [
+    { path: './fonts/PlayfairDisplay-latin.woff2', weight: '400 700', style: 'normal' },
+    { path: './fonts/PlayfairDisplay-Italic-latin.woff2', weight: '400 700', style: 'italic' },
+  ],
   display: 'swap',
+  adjustFontFallback: 'Times New Roman',
   variable: '--font-display-loaded',
 });
 
-const body = DM_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
+const body = localFont({
+  src: './fonts/DMSans-latin.woff2',
+  weight: '400 600',
+  style: 'normal',
   display: 'swap',
   variable: '--font-body-loaded',
 });
 
-const mono = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500'],
+const mono = localFont({
+  src: './fonts/JetBrainsMono-latin.woff2',
+  weight: '400 500',
+  style: 'normal',
   display: 'swap',
+  adjustFontFallback: false,
   variable: '--font-mono-loaded',
 });
 
