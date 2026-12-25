@@ -223,7 +223,7 @@ export const MODEL_SCOPES: readonly ModelScope[] = [
     key: 'newsletter.research_enrich',
     type: 'workflow_step',
     label: 'Research enrichment',
-    description: 'Rex supplements thin stories with external research before drafting',
+    description: 'Rex finds outside sources for stories short on evidence before drafting',
     workflow: 'newsletter',
     fallbackAgent: 'rex',
   },

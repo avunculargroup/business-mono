@@ -80,6 +80,12 @@ export function buildGate1Message(args: {
   return lines.join('\n');
 }
 
+/** What HQ shows while Rex looks for outside sources to back up the stories
+ *  that came in short on evidence. */
+export function researchProgressLabel(storyCount: number): string {
+  return `Rex is finding more sources for ${storyCount} ${storyCount === 1 ? 'story' : 'stories'}…`;
+}
+
 /** The gate-1 shortlist in the fields HQ's review pane reads, without Rex's
  *  working notes (key points, sources, rationale). */
 export function gateShortlist(shortlist: StoryShortlist): GateShortlist {

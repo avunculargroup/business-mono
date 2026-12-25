@@ -21,7 +21,14 @@ import {
 } from './retrieval.js';
 import { coerceToSchema } from './coerce.js';
 import { assembleNewsletter, countWords, overLengthStoryIds, type CompanyVars } from './assembly.js';
-import { buildGate1Message, buildGate2Message, buildNoStoriesMessage, editionLabel, gateShortlist } from './messages.js';
+import {
+  buildGate1Message,
+  buildGate2Message,
+  buildNoStoriesMessage,
+  editionLabel,
+  gateShortlist,
+  researchProgressLabel,
+} from './messages.js';
 import { loadCompanyIdentity } from '../../lib/companyProfile.js';
 import { setWorkflowProgress, clearWorkflowProgress } from '../../lib/workflowProgress.js';
 import {
@@ -348,7 +355,7 @@ const researchStep = createStep({
       (s) => s.needs_research && s.data_completeness < 8,
     );
     if (needsResearch.length > 0) {
-      await setWorkflowProgress(runId, 'research_enrich', 'Rex is researching thin stories…');
+      await setWorkflowProgress(runId, 'research_enrich', researchProgressLabel(needsResearch.length));
     }
 
     const researchNotes: ResearchNote[] = [];
