@@ -3325,8 +3325,8 @@ CREATE TABLE report_segments (
 --   From 20261006000000: research_summary_drafts(company_id PK, body,
 --   drafted_at, ingest_run_id, facts_as_of), team-only. The draft researchIngest
 --   writes for a person to edit; never a column here, because a subscriber can
---   read a cleared row and RLS is per row. Trigger
---   refuse_unedited_summary_draft refuses clearance on an unedited draft.
+--   read a cleared row and RLS is per row. Its trigger refusing clearance on an
+--   unedited draft was dropped in 20261225100000.
 -- company_identifiers(company_id, scheme, value, valid_from, valid_to, note)
 --   UNIQUE (scheme, value) — entity resolution runs here, and a registration
 --   number names one company. Open scheme vocabulary: a company can hold two CIKs.

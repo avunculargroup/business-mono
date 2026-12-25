@@ -62,8 +62,8 @@ export function RegisterClearance({
           </p>
           <p className={styles.draftBody}>{draft.body}</p>
           <p className={styles.draftHint}>
-            Composed from this record&apos;s implementation facts. Edit it before clearing the
-            entry: an unedited draft cannot be cleared.
+            Composed from this record&apos;s implementation facts. Read it against the record
+            before clearing the entry, and edit it if anything is off.
           </p>
         </section>
       ) : null}
