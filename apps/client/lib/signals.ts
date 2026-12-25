@@ -1,3 +1,4 @@
+import type { SignalRelease } from '@platform/data';
 import type { EcosystemChangeType } from '@platform/shared';
 
 /**
@@ -48,4 +49,27 @@ export function signalLabel(changeType: string): string {
 export function signalWeight(changeType: string, order: ReadonlyArray<string>): number {
   const index = order.indexOf(changeType);
   return index === -1 ? order.length : index;
+}
+
+/**
+ * The release facts a subscriber reads under a new version, in plain words.
+ *
+ * Each line says what the vendor published and is checkable on the linked
+ * page. "The notes mention security" is a fact about the notes; "a security
+ * fix" or "update now" would be our reading, which is advice. So the words
+ * attribute everything to the release notes and never describe the software.
+ */
+export function releaseFacts(release: SignalRelease | null): string[] {
+  if (!release) return [];
+
+  const facts: string[] = [];
+  if (release.prerelease) facts.push('Pre-release');
+
+  const notes = release.notes;
+  if (notes?.mentionsSecurity) facts.push('Release notes mention security');
+  if (notes?.mentionsBreakingChange) facts.push('Release notes mention a breaking change');
+  if (notes && notes.advisoryIds.length > 0) {
+    facts.push(`Release notes name ${notes.advisoryIds.join(', ')}`);
+  }
+  return facts;
 }

@@ -273,6 +273,28 @@ export interface Signal {
    * item on the page.
    */
   isAbsenceSignal: boolean;
+  /** Set on a `release` only: what the vendor published, read from the release itself. */
+  release: SignalRelease | null;
+}
+
+/**
+ * Facts about a software release. Each one is something the vendor published
+ * (a pre-release flag, words in its own notes), never a view on the software:
+ * "the notes mention security" is checkable on the linked page, "a security
+ * fix" would be our reading of it.
+ */
+export interface SignalRelease {
+  /** The vendor marked it a pre-release, such as a beta or release candidate. */
+  prerelease: boolean;
+  /** What the release notes mention. `null` when there were no notes, or they were not read. */
+  notes: SignalReleaseNotes | null;
+}
+
+export interface SignalReleaseNotes {
+  mentionsSecurity: boolean;
+  mentionsBreakingChange: boolean;
+  /** CVE and GHSA identifiers the notes name, in canonical form. */
+  advisoryIds: string[];
 }
 
 export interface SignalQuery {

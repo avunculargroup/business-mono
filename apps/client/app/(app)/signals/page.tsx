@@ -3,7 +3,7 @@ import type { Signal } from '@platform/data';
 import { EmptyDay } from '@/components/EmptyDay';
 import { Freshness } from '@/components/Freshness';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
-import { signalLabel, signalWeight } from '@/lib/signals';
+import { releaseFacts, signalLabel, signalWeight } from '@/lib/signals';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
 import page from '@/components/Page.module.css';
 import styles from './signals.module.css';
@@ -73,6 +73,8 @@ function SignalRow({ signal }: { signal: Signal }) {
         <span className={styles.state}>{signal.currentState}</span>
       </div>
 
+      <ReleaseFacts signal={signal} />
+
       {signal.clientNote ? (
         /* client_note, never curator_note. The internal note is written for a
            director and is allowed to have a view; it is not even in the query. */
@@ -93,5 +95,21 @@ function SignalRow({ signal }: { signal: Signal }) {
         <span>{signal.provenance.basis}</span>
       </div>
     </li>
+  );
+}
+
+/** What the vendor published about a release, as neutral facts. Nothing for other change types. */
+function ReleaseFacts({ signal }: { signal: Signal }) {
+  const facts = releaseFacts(signal.release);
+  if (facts.length === 0) return null;
+
+  return (
+    <ul className={styles.facts} aria-label="From the release">
+      {facts.map((fact) => (
+        <li key={fact} className={styles.fact}>
+          {fact}
+        </li>
+      ))}
+    </ul>
   );
 }

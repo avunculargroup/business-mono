@@ -196,6 +196,20 @@ export interface ReleasePayload {
   tag?: string;
   published_at?: string;
   url?: string;
+  prerelease?: boolean;
+  /**
+   * What the release notes mention, read by the GitHub release adapter. Facts
+   * about the notes, never their text: `null` when the release had no notes,
+   * absent on changes recorded before the notes were read.
+   */
+  notes?: ReleaseNoteFacts | null;
+}
+
+export interface ReleaseNoteFacts {
+  mentions_security: boolean;
+  mentions_breaking_change: boolean;
+  /** CVE and GHSA ids named in the notes, in canonical form. */
+  advisory_ids: string[];
 }
 
 export interface AdvisoryPayload {

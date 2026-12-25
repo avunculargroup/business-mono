@@ -12,6 +12,7 @@ import type {
 } from '../types.js';
 import { configBoolean, configError, configString } from '../types.js';
 import { fetchJson, githubHeaders } from '../http.js';
+import { readReleaseNotes } from '../releaseNotes.js';
 
 // One page is plenty: a watch that falls more than 30 releases behind has been
 // broken for months, and the anchor reset is the right behaviour anyway.
@@ -25,6 +26,8 @@ interface GithubRelease {
   prerelease: boolean;
   published_at: string | null;
   html_url: string;
+  /** The release notes, Markdown. Read for facts, never stored. */
+  body?: string | null;
 }
 
 interface GithubTag {
@@ -100,6 +103,7 @@ async function detectReleases(
       prerelease: release.prerelease,
       published_at: release.published_at,
       url: release.html_url,
+      notes: readReleaseNotes(release.body),
     },
     dedupKey: `release:${release.id}`,
     occurredAt: release.published_at,

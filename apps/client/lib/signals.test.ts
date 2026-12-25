@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EcosystemChangeType } from '@platform/shared';
 import { CLIENT_EDITIONS } from './client-editions';
-import { SIGNAL_LABELS, signalLabel, signalWeight } from './signals';
+import { SIGNAL_LABELS, releaseFacts, signalLabel, signalWeight } from './signals';
 
 const CHANGE_TYPES = Object.values(EcosystemChangeType);
 
@@ -61,4 +61,43 @@ describe.each(Object.values(CLIENT_EDITIONS))('$key signal weights', (edition) =
 
 it('puts register changes and overdue attestations first for trustees', () => {
   expect(CLIENT_EDITIONS.smsf.signalWeights.slice(0, 2)).toEqual(['regulatory_change', 'staleness']);
+});
+
+describe('releaseFacts', () => {
+  it('says nothing for a change that is not a release', () => {
+    expect(releaseFacts(null)).toEqual([]);
+  });
+
+  it('says nothing when a release had no notes and is not a pre-release', () => {
+    expect(releaseFacts({ prerelease: false, notes: null })).toEqual([]);
+  });
+
+  it('attributes every fact to the release notes', () => {
+    expect(
+      releaseFacts({
+        prerelease: true,
+        notes: {
+          mentionsSecurity: true,
+          mentionsBreakingChange: true,
+          advisoryIds: ['CVE-2026-31337', 'GHSA-cfgh-23f4-mpqr'],
+        },
+      }),
+    ).toEqual([
+      'Pre-release',
+      'Release notes mention security',
+      'Release notes mention a breaking change',
+      'Release notes name CVE-2026-31337, GHSA-cfgh-23f4-mpqr',
+    ]);
+  });
+
+  it('never turns a fact into advice or a judgment', () => {
+    // The narrator's forbidden list, plus the words a vendor uses to sell an upgrade.
+    const forbidden = /\b(should|must|need to|recommend|advise|urgent|immediate|critical|important|safe|unsafe|risky|fix(es|ed)?|patch(ed)?|update now|upgrade)\b/i;
+    const all = releaseFacts({
+      prerelease: true,
+      notes: { mentionsSecurity: true, mentionsBreakingChange: true, advisoryIds: ['CVE-2026-1234'] },
+    });
+
+    for (const line of all) expect(line).not.toMatch(forbidden);
+  });
 });

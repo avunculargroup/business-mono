@@ -6,7 +6,8 @@
     "draft": false,
     "prerelease": false,
     "published_at": "2026-07-12T02:00:00Z",
-    "html_url": "https://github.com/Coldcard/firmware/releases/tag/v6.3.4"
+    "html_url": "https://github.com/Coldcard/firmware/releases/tag/v6.3.4",
+    "body": "## Changes\n\n- Fixes a vulnerability in PSBT parsing (CVE-2026-31337).\n- Updated translations.\n"
   },
   {
     "id": 184100002,

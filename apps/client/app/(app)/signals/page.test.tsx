@@ -84,6 +84,39 @@ describe('SignalsPage', () => {
     expect(screen.queryByText(/regulatory change/i)).not.toBeInTheDocument();
   });
 
+  it('shows what a release published, and nothing extra for other changes', async () => {
+    const base = fakeClientRepositories('smsf');
+    const [template] = await base.signals.list({ asOf: new Date() }, { limit: 1 });
+    repositories = withEmptyReads(base, {
+      signals: {
+        list: async () => [
+          {
+            ...template!,
+            id: 'r1',
+            entityName: 'Sparrow Wallet',
+            changeType: 'release',
+            previousState: '2.5.6',
+            currentState: '2.5.7',
+            release: {
+              prerelease: true,
+              notes: { mentionsSecurity: true, mentionsBreakingChange: false, advisoryIds: ['CVE-2026-31337'] },
+            },
+          },
+          { ...template!, id: 'r2', entityName: 'An exchange', changeType: 'regulatory_change', release: null },
+        ],
+      },
+    });
+    render(await SignalsPage());
+
+    const facts = screen.getByRole('list', { name: 'From the release' });
+    expect(facts).toHaveTextContent('Pre-release');
+    expect(facts).toHaveTextContent('Release notes mention security');
+    expect(facts).toHaveTextContent('Release notes name CVE-2026-31337');
+    expect(screen.getByText('2.5.6')).toBeInTheDocument();
+    expect(screen.getByText('2.5.7')).toBeInTheDocument();
+    expect(screen.getAllByRole('list', { name: 'From the release' })).toHaveLength(1);
+  });
+
   it('tells trustees what comes first', async () => {
     repositories = fakeClientRepositories('smsf');
     render(await SignalsPage());

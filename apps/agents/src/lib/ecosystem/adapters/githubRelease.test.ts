@@ -64,6 +64,36 @@ describe('githubReleaseAdapter', () => {
     });
   });
 
+  it('carries facts from the release notes, never the notes themselves', async () => {
+    const result = await githubReleaseAdapter.detect({
+      config,
+      lastState: { seen_ids: [183990003], latest_tag: 'v6.3.3' },
+      now: NOW,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const { payload } = result.changes[0];
+    expect(payload.notes).toEqual({
+      mentions_security: true,
+      mentions_breaking_change: false,
+      advisory_ids: ['CVE-2026-31337'],
+    });
+    expect(JSON.stringify(payload)).not.toContain('PSBT parsing');
+  });
+
+  it('records no notes for a release published without any', async () => {
+    const result = await githubReleaseAdapter.detect({
+      config,
+      lastState: { seen_ids: [184238001], latest_tag: 'v6.3.2' },
+      now: NOW,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.changes.map((c) => c.payload.notes)).toEqual([null]);
+  });
+
   it('skips drafts and pre-releases unless pre-releases are opted in', async () => {
     const withoutPre = await githubReleaseAdapter.detect({
       config,

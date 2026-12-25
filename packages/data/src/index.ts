@@ -101,6 +101,8 @@ export type {
   ResolvedFacts,
   Signal,
   SignalQuery,
+  SignalRelease,
+  SignalReleaseNotes,
   TemplateSection,
 } from './repositories/client';
 export type {
