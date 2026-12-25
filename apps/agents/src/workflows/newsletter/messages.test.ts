@@ -5,6 +5,7 @@ import {
   buildConfirmationMessage,
   buildNoStoriesMessage,
   editionLabel,
+  gateShortlist,
   toEmailText,
 } from './messages.js';
 import type { StoryCandidate, ReviewedStory } from './schemas.js';
@@ -46,6 +47,19 @@ function reviewed(id: string, title: string, score: number, passes = true): Revi
     },
   };
 }
+
+describe('gateShortlist', () => {
+  it('keeps what the review pane shows and drops the working notes', () => {
+    const c = candidate('s1', 'Licensing bill', 8, true);
+    const out = gateShortlist({ candidates: [c], recommended: ['s1'], rex_editorial_note: 'note' });
+    expect(out).toEqual({
+      recommended: ['s1'],
+      candidates: [
+        { story_id: 's1', working_title: 'Licensing bill', angle: c.angle, data_completeness: 8, needs_research: true },
+      ],
+    });
+  });
+});
 
 describe('buildGate1Message', () => {
   it('numbers recommended stories and letters the alternates', () => {

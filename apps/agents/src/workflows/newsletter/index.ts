@@ -21,7 +21,7 @@ import {
 } from './retrieval.js';
 import { coerceToSchema } from './coerce.js';
 import { assembleNewsletter, countWords, overLengthStoryIds, type CompanyVars } from './assembly.js';
-import { buildGate1Message, buildGate2Message, buildNoStoriesMessage, editionLabel } from './messages.js';
+import { buildGate1Message, buildGate2Message, buildNoStoriesMessage, editionLabel, gateShortlist } from './messages.js';
 import { loadCompanyIdentity } from '../../lib/companyProfile.js';
 import { setWorkflowProgress, clearWorkflowProgress } from '../../lib/workflowProgress.js';
 import {
@@ -38,6 +38,7 @@ import {
   newsletterCompletedSchema,
   newsletterOutputSchema,
   gate1ResumeSchema,
+  gate1SuspendSchema,
   gate2ResumeSchema,
   type StoryCandidate,
   type SourceLink,
@@ -249,7 +250,7 @@ const gate1Step = createStep({
     shortlist: storyShortlistSchema,
   }),
   resumeSchema: gate1ResumeSchema,
-  suspendSchema: z.object({ gate: z.literal('gate1'), message: z.string() }),
+  suspendSchema: gate1SuspendSchema,
   outputSchema: z.object({
     input: newsletterInputSchema,
     approvedStories: z.array(storyCandidateSchema),
@@ -278,7 +279,7 @@ const gate1Step = createStep({
         timeRange: input.timeRange,
       });
       await clearWorkflowProgress(runId);
-      await suspend({ gate: 'gate1' as const, message });
+      await suspend({ gate: 'gate1' as const, message, shortlist: gateShortlist(shortlist) });
       // Unreachable after suspend resolves the run; the resumed pass re-enters
       // execute with resumeData populated.
       return { input, approvedStories: [] };

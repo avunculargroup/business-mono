@@ -5,7 +5,7 @@ import { clearWorkflowProgress } from '../lib/workflowProgress.js';
 import { buildConfirmationMessage } from './newsletter/messages.js';
 import { sendGateEmail } from './newsletter/gateEmail.js';
 import { handOffToMailjet } from './newsletter/mailjetHandoff.js';
-import { newsletterInputSchema, type NewsletterInput } from './newsletter/schemas.js';
+import { newsletterInputSchema, type GateShortlist, type NewsletterInput } from './newsletter/schemas.js';
 import { createLogger } from '../lib/logger.js';
 
 const log = createLogger('newsletter');
@@ -83,6 +83,7 @@ interface GatePayload {
   message: string;
   newsletterMarkdown?: string;
   held?: boolean;
+  shortlist?: GateShortlist;
 }
 
 type SuspendedStatus = 'suspended_gate1' | 'suspended_gate2' | 'suspended_hold';
@@ -129,6 +130,7 @@ export function extractSuspendPayload(result: RunResult): GatePayload | null {
     message: merged.message ?? '',
     newsletterMarkdown: merged.newsletterMarkdown,
     held: merged.held,
+    shortlist: merged.shortlist,
   };
 }
 
@@ -187,6 +189,8 @@ export async function handleRunResult(args: {
         gate_message: payload.message,
         gate_draft_markdown: payload.newsletterMarkdown ?? null,
         pending_decision: null,
+        // Gate 1's stories in their own fields, for HQ's review pane.
+        ...(payload.shortlist ? { shortlist: payload.shortlist } : {}),
       })
       .eq('workflow_run_id', runId);
 

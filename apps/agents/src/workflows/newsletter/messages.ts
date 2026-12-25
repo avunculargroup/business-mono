@@ -1,4 +1,4 @@
-import type { StoryCandidate, ReviewedStory, TimeRange } from './schemas.js';
+import type { GateShortlist, StoryShortlist, ReviewedStory, StoryCandidate, TimeRange } from './schemas.js';
 import { hasOverallScore } from './storySelection.js';
 
 // Pure builders for the Signal messages Simon sends at each newsletter gate.
@@ -78,6 +78,21 @@ export function buildGate1Message(args: {
 
   lines.push(...GATE1_REPLY_SIGNAL);
   return lines.join('\n');
+}
+
+/** The gate-1 shortlist in the fields HQ's review pane reads, without Rex's
+ *  working notes (key points, sources, rationale). */
+export function gateShortlist(shortlist: StoryShortlist): GateShortlist {
+  return {
+    recommended: shortlist.recommended,
+    candidates: shortlist.candidates.map((c) => ({
+      story_id: c.story_id,
+      working_title: c.working_title,
+      angle: c.angle,
+      data_completeness: c.data_completeness,
+      needs_research: c.needs_research,
+    })),
+  };
 }
 
 /**

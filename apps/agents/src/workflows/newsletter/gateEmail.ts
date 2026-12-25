@@ -141,7 +141,7 @@ export function renderGateEmail(input: GateEmailInput): RenderedEmail {
   const href = input.buttonHref
     ? safeHref(input.buttonHref)
     : input.webAppUrl
-      ? `${input.webAppUrl.replace(/\/$/, '')}/content`
+      ? `${input.webAppUrl.replace(/\/$/, '')}/content?item=newsletter-review`
       : null;
   const showDraft = (kind === 'draft' || kind === 'held') && Boolean(input.draftMarkdown?.trim());
 

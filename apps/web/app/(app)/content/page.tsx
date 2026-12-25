@@ -3,9 +3,11 @@ import { getRepositories } from '@/lib/repositories';
 import { resolveReadContext } from '@platform/data-supabase';
 import { ContentInbox } from '@/components/content/ContentInbox';
 import { DraftPane } from '@/components/content/DraftPane';
+import { NewsletterReview } from '@/components/content/NewsletterReview';
 import { accountOwner, UNASSIGNED } from '@/lib/content/accountOwner';
 import { inboxHref, parseStage, stageOf } from '@/lib/content/inbox';
 import { groupIntoStories } from '@/lib/content/stories';
+import { NEWSLETTER_ITEM } from '@/lib/content/newsletterReview';
 import styles from './page.module.css';
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -47,10 +49,15 @@ export default async function ContentPage({ searchParams }: { searchParams: Sear
 
   // With no item chosen, the first story opens beside the list (desktop only:
   // below 1024px the list shows until a row is tapped).
-  const selectedSlug = itemParam ?? stories[0]?.cards[0].slug ?? null;
+  // The newsletter run opens in the same pane, read in the browser where it
+  // follows the run live.
+  const newsletter = itemParam === NEWSLETTER_ITEM;
+  const selectedSlug = newsletter ? null : (itemParam ?? stories[0]?.cards[0].slug ?? null);
   const item = selectedSlug ? await repositories.content.getDetail(ctx, selectedSlug) : null;
 
-  const draft = item ? (
+  const draft = newsletter ? (
+    <NewsletterReview />
+  ) : item ? (
     <DraftPane
       item={item}
       hrefFor={(slug) => inboxHref({ stage, account, item: slug })}
@@ -67,7 +74,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Sear
       owners={owners}
       account={account}
       stories={stories}
-      selectedSlug={item?.slug ?? null}
+      selectedSlug={newsletter ? NEWSLETTER_ITEM : (item?.slug ?? null)}
       showDraft={itemParam !== null}
       now={ctx.asOf.toISOString()}
       teamMembers={teamMembers || []}

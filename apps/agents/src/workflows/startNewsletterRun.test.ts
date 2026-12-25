@@ -397,6 +397,29 @@ describe('handleRunResult — gate emails', () => {
     });
   });
 
+  it('saves the gate-1 shortlist on the run for the review pane', async () => {
+    const shortlist = {
+      recommended: ['s1'],
+      candidates: [
+        { story_id: 's1', working_title: 'One', angle: 'a', data_completeness: 7, needs_research: false },
+      ],
+    };
+    await handleRunResult({
+      runId: 'run-5',
+      result: {
+        status: 'suspended',
+        suspended: [['gate1']],
+        steps: { gate1: { suspendPayload: { message: 'pick stories', shortlist } } },
+      },
+      signalNumber: null,
+    });
+    const update = fakeSupabase
+      .__buildersFor('newsletter_runs')
+      .flatMap((b) => b.update.mock.calls.map((c) => c[0]))
+      .at(-1);
+    expect(update).toEqual(expect.objectContaining({ status: 'suspended_gate1', shortlist }));
+  });
+
   it('emails the draft at gate 2, and marks a hold as one', async () => {
     await handleRunResult({
       runId: 'run-6',

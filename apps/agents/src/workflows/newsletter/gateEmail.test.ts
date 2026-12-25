@@ -53,8 +53,8 @@ describe('renderGateEmail', () => {
     expect(subject).toBe("Newsletter: pick this week's stories");
     expect(text).toContain('Approve them, or ask for a swap, in HQ.');
     expect(text).not.toContain('Reply "go"');
-    expect(text).toContain('Review the stories in HQ: https://hq.example/content');
-    expect(html).toContain('href="https://hq.example/content"');
+    expect(text).toContain('Review the stories in HQ: https://hq.example/content?item=newsletter-review');
+    expect(html).toContain('href="https://hq.example/content?item=newsletter-review"');
     expect(html).toContain('Newsletter draft — story selection');
   });
 
