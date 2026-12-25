@@ -11,7 +11,9 @@ vi.mock('@platform/db', () => ({
 vi.mock('../agents/contentCreator/index.js', () => ({ charlie: {} }));
 vi.mock('./lib/realtimeChannel.js', () => ({ subscribeWithReconnect: () => {} }));
 
-const { inferContentType, parseContentOutput } = await import('./contentCreatorListener.js');
+const { inferContentType, parseContentOutput, findPersistedDraftIds } = await import(
+  './contentCreatorListener.js'
+);
 
 describe('inferContentType', () => {
   it.each([
@@ -66,5 +68,35 @@ line two</body></content_output>`;
 
   it('returns title=null and body=raw text when tags are absent', () => {
     expect(parseContentOutput('no tags here')).toEqual({ title: null, body: 'no tags here' });
+  });
+});
+
+describe('findPersistedDraftIds', () => {
+  it('reads the draft id Charlie saved, from Mastra tool-result chunks', () => {
+    const result = {
+      toolResults: [
+        { payload: { toolName: 'brand_lookup', result: { assets: [] } } },
+        {
+          payload: {
+            toolName: 'persist_content_draft',
+            result: { contentItemId: 'c1', title: 'Hash rate drops', excerpt: '…' },
+          },
+        },
+      ],
+    };
+    expect(findPersistedDraftIds(result)).toEqual(['c1']);
+  });
+
+  it('accepts the flat tool-result shape', () => {
+    const result = { toolResults: [{ toolName: 'persist_content_draft', result: { contentItemId: 'c2' } }] };
+    expect(findPersistedDraftIds(result)).toEqual(['c2']);
+  });
+
+  it('returns nothing when Charlie did not save a draft', () => {
+    expect(findPersistedDraftIds({ toolResults: [] })).toEqual([]);
+    expect(findPersistedDraftIds({})).toEqual([]);
+    expect(
+      findPersistedDraftIds({ toolResults: [{ payload: { toolName: 'persist_content_draft', result: { error: 'x' } } }] }),
+    ).toEqual([]);
   });
 });
