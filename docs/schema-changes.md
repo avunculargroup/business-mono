@@ -6,6 +6,17 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-25 — News vector search judges undated items by when they were saved
+
+`20261225050000_vector_search_news_undated_window.sql` changes the date window in
+`vector_search_news`: an item with no `published_at` now counts only if its `fetched_at` falls
+inside the window. Before, every undated item passed (about 1,700 rows), so the 25 Dec Treasury Note
+draft cited pages saved months earlier, one from October 2025, as this week's news. Dated items and
+calls with no window are unchanged. The ingest dedup checks use the same function, so they now
+compare only against undated items saved in their own lookback.
+
+---
+
 ## 2026-12-24 — Faster news vector search
 
 `20261224090000_vector_search_news_fast.sql` rewrites `vector_search_news` in plpgsql with the same
