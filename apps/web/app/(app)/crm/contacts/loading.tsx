@@ -1,5 +1,5 @@
-import { PageSkeleton } from '@platform/ui/PageSkeleton';
+import { PageLoading } from '@/components/app-shell/PageLoading';
 
 export default function Loading() {
-  return <PageSkeleton />;
+  return <PageLoading title="Contacts" variant="table" />;
 }

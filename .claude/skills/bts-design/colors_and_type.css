@@ -62,9 +62,13 @@
   --press-scale: 0.96;
 
   /* ── Typography stack ── */
-  --font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
-  --font-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
+  /* An app that self-hosts the faces with next/font sets the *-loaded names on
+     <html>; next/font gives each face a generated family name, so without the
+     indirection the self-hosted files would never be used. Anywhere else the
+     Google names apply. */
+  --font-display: var(--font-display-loaded, 'Playfair Display'), Georgia, 'Times New Roman', serif;
+  --font-body: var(--font-body-loaded, 'DM Sans'), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: var(--font-mono-loaded, 'JetBrains Mono'), 'SF Mono', Menlo, Consolas, monospace;
 
   /* ── Type scale (base 16px) ── */
   --text-xs: 11px;    /* caption, uppercase labels */

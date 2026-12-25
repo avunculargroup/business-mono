@@ -4,24 +4,46 @@
   gap: var(--space-4);
   padding: var(--space-6);
   height: 100%;
+  /* Hold the shape back for a moment, then fade it in: a page that arrives
+     within 120 ms should not flash a skeleton on its way. */
+  animation: appear 150ms ease 120ms both;
 }
 
-/* ── Shared placeholder block + gradient-sweep shimmer ── */
+@keyframes appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ── Shared placeholder block + a calm pulse ──
+   Solid grey, one step off the surface it sits on, breathing in step with
+   every other block on the page. A sweep from grey to white blinked on the
+   white cards, because its bright edge was the card's own colour. */
 .block {
-  background: linear-gradient(
-    90deg,
-    var(--color-surface-subtle) 0%,
-    var(--color-surface) 50%,
-    var(--color-surface-subtle) 100%
-  );
-  background-size: 200% 100%;
+  background: var(--color-surface-subtle);
   border-radius: var(--radius-sm);
-  animation: shimmer 1.5s ease-in-out infinite;
+  animation: pulse 1.6s ease-in-out infinite;
 }
 
-@keyframes shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+/* Blocks that sit straight on the cream page need the darker grey to show. */
+.blockOnPage {
+  composes: block;
+  background: var(--color-border);
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.line {
+  composes: block;
+  height: 12px;
 }
 
 /* ── Toolbar (table + cards) ── */
@@ -32,13 +54,13 @@
 }
 
 .titleBlock {
-  composes: block;
+  composes: blockOnPage;
   width: 180px;
   height: 24px;
 }
 
 .buttonBlock {
-  composes: block;
+  composes: blockOnPage;
   width: 100px;
   height: 32px;
   border-radius: var(--radius-md);
@@ -77,10 +99,9 @@
 .cellMeta { width: 14%; margin-left: auto; }
 .cellMeta + .cellMeta { margin-left: 0; }
 
-/* Gentle width variety + staggered sweep so rows don't pulse in lockstep */
+/* Gentle width variety, so the rows read as rows of different things */
 .row:nth-child(3n) .cellPrimary { width: 30%; }
 .row:nth-child(3n + 1) .cellPrimary { width: 45%; }
-.row:nth-child(odd) .cell { animation-delay: 0.15s; }
 
 /* ── Detail variant ── */
 .header {
@@ -91,13 +112,13 @@
 }
 
 .headerBack {
-  composes: block;
+  composes: blockOnPage;
   width: 56px;
   height: 16px;
 }
 
 .headerTitle {
-  composes: block;
+  composes: blockOnPage;
   width: 240px;
   height: 28px;
 }
@@ -146,16 +167,18 @@
 }
 
 .sectionTitle {
-  composes: block;
+  composes: blockOnPage;
   width: 160px;
   height: 20px;
 }
 
 .card {
-  composes: block;
-  height: 88px;
+  min-height: 88px;
+  padding: var(--space-5);
+  background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
 }
 
 /* ── Cards variant ── */
@@ -194,6 +217,89 @@
   height: 12px;
 }
 
+/* ── Feed variant: stacked full-width items (news, campaigns, queues) ── */
+.feed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: var(--content-max-width);
+}
+
+.feedItem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
+}
+
+.feedTitle {
+  composes: block;
+  height: 18px;
+}
+
+.feedMeta {
+  composes: block;
+  width: 28%;
+  height: 11px;
+}
+
+/* ── Article variant: one reading column (an item, a report, a doc) ── */
+.article {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  max-width: 760px;
+  padding: var(--space-8);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
+}
+
+.articleEyebrow {
+  composes: block;
+  width: 22%;
+  height: 11px;
+}
+
+.articleTitle {
+  composes: block;
+  width: 70%;
+  height: 28px;
+}
+
+/* ── Form variant: labelled fields in one card ── */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: 640px;
+  padding: var(--space-6);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
+}
+
+.input {
+  composes: block;
+  height: 40px;
+  border-radius: var(--radius-md);
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.formActions .buttonBlock {
+  background: var(--color-surface-subtle);
+}
+
 /* ── Mobile (matches AppShell / dashboard breakpoint) ── */
 @media (max-width: 767px) {
   .page {
@@ -228,12 +334,24 @@
     grid-template-columns: 1fr;
     gap: var(--space-4);
   }
+
+  .feed {
+    gap: var(--space-3);
+  }
+
+  .article {
+    padding: var(--space-5);
+    gap: var(--space-5);
+  }
+
+  .form {
+    padding: var(--space-4);
+  }
 }
 
-/* ── Reduced motion: flat fill, no sweep ── */
+/* ── Reduced motion: still grey, no pulse ── */
 @media (prefers-reduced-motion: reduce) {
   .block {
     animation: none;
-    background: var(--color-surface-subtle);
   }
 }

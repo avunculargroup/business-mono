@@ -1361,3 +1361,10 @@ Those sites answer this fetcher with 403 every time, so each run requested them 
 
 **Not done.** A document whose curated `pdf_url` is later corrected stays `unfetchable` until
 its status is cleared by hand.
+
+## December 2026 — loading screens
+
+The register, a record and the jurisdiction notes each have a `loading.tsx` now, as part of
+giving every HQ page a loading screen of its own shape (`apps/web/app/(app)/loading.test.ts`
+asserts it). The register loads as a table, a record as a detail page with its back link to
+the Register, and the notes as an article. No name moved.

@@ -40,6 +40,7 @@ client component. They live under the authenticated `app/(app)/` shell, in the
 | `search/AskLibrary.test.tsx` | Component tests for the Ask panel. |
 | `search/TranscriptSearch.tsx` | Client component. Query box + ranked segment results with timestamped deep-links. |
 | `search/search.module.css` | Ask + search page styles. |
+| `loading.tsx`, `*/loading.tsx` | Each route's loading screen: the real `PageHeader` (title and back link) over a `PageLoading` shape that matches the page — feed for the dashboard, decisions and collections, cards for the podcasts list and library, article for an episode, detail for a collection, form for search. |
 | `search/TranscriptSearch.test.tsx` | Component tests for the search UI. |
 | `../../../app/actions/library.ts` | Server actions: `askLibraryQuestion` (INSERT), `getLibraryQuestion` (poll). |
 | `apps/agents/src/workflows/libraryAnswer/` | Agent-side RAG: retrieve → Rex synthesises cited answer → Lex reviews → persist. |

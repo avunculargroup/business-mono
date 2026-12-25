@@ -1,5 +1,5 @@
-import { PageSkeleton } from '@platform/ui/PageSkeleton';
+import { PageLoading } from '@/components/app-shell/PageLoading';
 
 export default function Loading() {
-  return <PageSkeleton variant="table" hasToolbar />;
+  return <PageLoading title="Signals" variant="table" />;
 }

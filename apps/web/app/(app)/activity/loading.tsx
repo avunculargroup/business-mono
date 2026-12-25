@@ -1,5 +1,5 @@
-import { PageSkeleton } from '@platform/ui/PageSkeleton';
+import { PageLoading } from '@/components/app-shell/PageLoading';
 
 export default function Loading() {
-  return <PageSkeleton hasToolbar={false} rows={8} />;
+  return <PageLoading title="Agent Activity" variant="table" rows={8} />;
 }
