@@ -61,12 +61,20 @@ export function buildWatchConfig(
         repo:                text(fields.repo),
         include_prereleases: fields.include_prereleases === 'on',
         track:               text(fields.track) ?? 'releases',
+        tag_pattern:         text(fields.tag_pattern),
       });
 
     case 'github_advisory':
       return compact({
         owner: text(fields.owner),
         repo:  text(fields.repo),
+      });
+
+    case 'github_repo':
+      return compact({
+        owner:        text(fields.owner),
+        repo:         text(fields.repo),
+        silence_days: number(fields.silence_days) ?? 365,
       });
 
     case 'rss':

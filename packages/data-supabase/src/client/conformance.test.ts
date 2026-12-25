@@ -385,6 +385,102 @@ describe('the client adapter beyond the conformance suite', () => {
     expect(byKey.get('btc_spot_usd')).toBe('source_unavailable');
   });
 
+  async function signalFrom(row: Record<string, unknown>) {
+    const client = createFakeSupabase();
+    seed(client, true);
+    client.__setResponse('ecosystem_changes', { data: [{ ...SIGNAL_ROWS[0], ...row }], error: null });
+    const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
+    const [signal] = await repos.signals.list(ctx);
+    return signal!;
+  }
+
+  it('shows a release as old version to new version, not its internal title', async () => {
+    const signal = await signalFrom({
+      change_type: 'release',
+      title: 'sparrow 2.5.7',
+      payload: { old_version: '2.5.6', new_version: '2.5.7', prerelease: false },
+    });
+
+    expect(signal.previousState).toBe('2.5.6');
+    expect(signal.currentState).toBe('2.5.7');
+    expect(signal.release).toEqual({ prerelease: false, notes: null });
+  });
+
+  it('carries the release-note facts and the pre-release flag', async () => {
+    const signal = await signalFrom({
+      change_type: 'release',
+      payload: {
+        old_version: 'v6.3.3',
+        new_version: 'v6.3.4-rc1',
+        prerelease: true,
+        notes: { mentions_security: true, mentions_breaking_change: false, advisory_ids: ['CVE-2026-31337'] },
+      },
+    });
+
+    expect(signal.release).toEqual({
+      prerelease: true,
+      notes: { mentionsSecurity: true, mentionsBreakingChange: false, advisoryIds: ['CVE-2026-31337'] },
+    });
+  });
+
+  it('treats a malformed notes field as saying nothing', async () => {
+    const signal = await signalFrom({
+      change_type: 'release',
+      payload: {
+        new_version: '1.0',
+        notes: { mentions_security: 'yes', advisory_ids: ['CVE-2026-1', 'see <a href>', 42] },
+      },
+    });
+
+    expect(signal.release!.notes).toEqual({
+      mentionsSecurity: false,
+      mentionsBreakingChange: false,
+      advisoryIds: [],
+    });
+  });
+
+  it('names an advisory by its CVE and carries the fields it publishes', async () => {
+    const signal = await signalFrom({
+      change_type: 'advisory',
+      title: 'firmware advisory GHSA-cfgh-23f4-mpqr',
+      payload: {
+        ghsa_id: 'GHSA-cfgh-23f4-mpqr',
+        cve_id: 'CVE-2026-31337',
+        severity: 'high',
+        affected_range: '< 5.6.0',
+        patched_versions: '5.6.0',
+      },
+    });
+
+    expect(signal.currentState).toBe('CVE-2026-31337');
+    expect(signal.advisory).toEqual({ severity: 'high', affectedRange: '< 5.6.0', patchedVersions: '5.6.0' });
+    expect(signal.release).toBeNull();
+  });
+
+  it('falls back to the GHSA id for an advisory with no CVE', async () => {
+    const signal = await signalFrom({
+      change_type: 'advisory',
+      payload: { ghsa_id: 'GHSA-wxvr-2345-6789', cve_id: null, severity: 'low' },
+    });
+
+    expect(signal.currentState).toBe('GHSA-wxvr-2345-6789');
+    expect(signal.advisory).toEqual({ severity: 'low', affectedRange: null, patchedVersions: null });
+  });
+
+  it('shows a licence change as old licence to new', async () => {
+    const signal = await signalFrom({
+      change_type: 'policy_change',
+      payload: { content_kind: 'licence', previous_state: 'MIT', current_state: 'GPL-3.0' },
+    });
+
+    expect([signal.previousState, signal.currentState]).toEqual(['MIT', 'GPL-3.0']);
+    expect(signal.advisory).toBeNull();
+  });
+
+  it('gives every other change type no release facts', async () => {
+    expect((await signalFrom({ change_type: 'regulatory_change' })).release).toBeNull();
+  });
+
   it('treats an unrecognised compliance class as the most gated one', async () => {
     const client = createFakeSupabase();
     seed(client, true);

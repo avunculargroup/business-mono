@@ -263,6 +263,8 @@ export function signalRows(anchor: Date): Array<Signal & { promoted: boolean }> 
         basis: 'observed',
       },
       isAbsenceSignal: false,
+      release: null,
+      advisory: null,
       promoted: true,
     },
     {
@@ -283,6 +285,8 @@ export function signalRows(anchor: Date): Array<Signal & { promoted: boolean }> 
       },
       // Frequently the most useful item on the page.
       isAbsenceSignal: true,
+      release: null,
+      advisory: null,
       promoted: true,
     },
     {
@@ -301,6 +305,8 @@ export function signalRows(anchor: Date): Array<Signal & { promoted: boolean }> 
         basis: 'observed',
       },
       isAbsenceSignal: false,
+      release: null,
+      advisory: null,
       promoted: false,
     },
   ];

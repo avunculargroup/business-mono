@@ -3023,7 +3023,8 @@ CREATE TABLE ecosystem_watches (
   advisor_partner_id   UUID        REFERENCES advisors_partners(id) ON DELETE CASCADE,
   watch_type           TEXT        NOT NULL CHECK (watch_type IN (
                          'regulatory_register', 'github_release', 'github_advisory',
-                         'rss', 'newsletter', 'status_page', 'attestation', 'policy_diff'
+                         'github_repo', 'rss', 'newsletter', 'status_page', 'attestation',
+                         'policy_diff'
                        )),
   label                TEXT        NOT NULL,
   config               JSONB       NOT NULL DEFAULT '{}'::jsonb,  -- shapes typed in @platform/shared

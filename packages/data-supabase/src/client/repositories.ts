@@ -33,6 +33,9 @@ import type {
   QueryOptions,
   ReadContext,
   Signal,
+  SignalAdvisory,
+  SignalRelease,
+  SignalReleaseNotes,
 } from '@platform/data';
 import { macroMetricKey, parseTemplate } from '@platform/shared';
 import {
@@ -379,8 +382,14 @@ const SIGNAL_COLUMNS =
 
 function toSignal(row: SignalRow): Signal {
   const payload = (row.payload ?? {}) as Record<string, unknown>;
-  const previous = payload['previous_state'] ?? payload['previous'] ?? payload['from'];
-  const current = payload['current_state'] ?? payload['current'] ?? payload['to'];
+  // A release payload names its versions old_version/new_version; the other
+  // change types use the state names.
+  const previous =
+    payload['previous_state'] ?? payload['previous'] ?? payload['from'] ?? payload['old_version'];
+  // An advisory is named by its CVE where it has one, else its GHSA id.
+  const current =
+    payload['current_state'] ?? payload['current'] ?? payload['to'] ?? payload['new_version']
+    ?? (row.change_type === 'advisory' ? (payload['cve_id'] ?? payload['ghsa_id']) : undefined);
   const observedAt = row.occurred_at ?? row.detected_at ?? '';
 
   return {
@@ -402,7 +411,48 @@ function toSignal(row: SignalRow): Signal {
       basis: 'observed',
     },
     isAbsenceSignal: isAbsence(row.change_type),
+    release: row.change_type === 'release' ? toRelease(payload) : null,
+    advisory: row.change_type === 'advisory' ? toAdvisory(payload) : null,
   };
+}
+
+function shortText(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() !== '' && value.length <= 80 ? value.trim() : null;
+}
+
+/** The published fields of an advisory payload; anything not a short string reads as absent. */
+function toAdvisory(payload: Record<string, unknown>): SignalAdvisory {
+  return {
+    severity: shortText(payload['severity']),
+    affectedRange: shortText(payload['affected_range']),
+    patchedVersions: shortText(payload['patched_versions']),
+  };
+}
+
+/**
+ * The release facts in a release payload. Strict about shape: a field that is
+ * not exactly what the adapter writes is treated as absent, because a
+ * subscriber should never be told the notes mention security on a guess.
+ */
+function toRelease(payload: Record<string, unknown>): SignalRelease {
+  const notes = payload['notes'];
+  let read: SignalReleaseNotes | null = null;
+
+  if (notes && typeof notes === 'object' && !Array.isArray(notes)) {
+    const facts = notes as Record<string, unknown>;
+    const ids = Array.isArray(facts['advisory_ids'])
+      ? facts['advisory_ids'].filter(
+          (id): id is string => typeof id === 'string' && /^(CVE-\d{4}-\d{4,7}|GHSA(-[a-z0-9]{4}){3})$/.test(id),
+        )
+      : [];
+    read = {
+      mentionsSecurity: facts['mentions_security'] === true,
+      mentionsBreakingChange: facts['mentions_breaking_change'] === true,
+      advisoryIds: ids,
+    };
+  }
+
+  return { prerelease: payload['prerelease'] === true, notes: read };
 }
 
 export function createClientSignalRepository(

@@ -102,7 +102,10 @@ export type {
   PrepareTemplate,
   ResolvedFacts,
   Signal,
+  SignalAdvisory,
   SignalQuery,
+  SignalRelease,
+  SignalReleaseNotes,
   TemplateSection,
 } from './repositories/client';
 export type {
