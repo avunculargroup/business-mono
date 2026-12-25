@@ -1171,6 +1171,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "client_disclosures_client_user_id_fkey"
+            columns: ["client_user_id"]
+            isOneToOne: false
+            referencedRelation: "v_client_usage"
+            referencedColumns: ["client_user_id"]
+          },
+          {
             foreignKeyName: "client_disclosures_document_id_fkey"
             columns: ["document_id"]
             isOneToOne: false
@@ -1237,6 +1244,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_client_subscriptions"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_invites_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "v_client_usage"
+            referencedColumns: ["account_id"]
           },
           {
             foreignKeyName: "client_invites_created_by_fkey"
@@ -1393,11 +1407,32 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "client_section_visits_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "v_client_subscriptions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_section_visits_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "v_client_usage"
+            referencedColumns: ["account_id"]
+          },
+          {
             foreignKeyName: "client_section_visits_client_user_id_fkey"
             columns: ["client_user_id"]
             isOneToOne: false
             referencedRelation: "client_users"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_section_visits_client_user_id_fkey"
+            columns: ["client_user_id"]
+            isOneToOne: false
+            referencedRelation: "v_client_usage"
+            referencedColumns: ["client_user_id"]
           },
         ]
       }
@@ -1450,6 +1485,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_client_subscriptions"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_users_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "v_client_usage"
+            referencedColumns: ["account_id"]
           },
         ]
       }
@@ -6830,6 +6872,27 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "prepare_generations_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "v_client_usage"
+            referencedColumns: ["account_id"]
+          },
+          {
+            foreignKeyName: "prepare_generations_client_user_id_fkey"
+            columns: ["client_user_id"]
+            isOneToOne: false
+            referencedRelation: "client_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prepare_generations_client_user_id_fkey"
+            columns: ["client_user_id"]
+            isOneToOne: false
+            referencedRelation: "v_client_usage"
+            referencedColumns: ["client_user_id"]
+          },
+          {
             foreignKeyName: "prepare_generations_template_id_fkey"
             columns: ["template_id"]
             isOneToOne: false
@@ -9956,6 +10019,17 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      v_client_brief_weekly: {
+        Row: {
+          active_seats: number | null
+          brief_share: number | null
+          client_type: string | null
+          seats_opened_brief: number | null
+          week: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       v_client_indicator_latest: {
         Row: {
           change: number | null
@@ -10003,17 +10077,6 @@ export type Database = {
           provider: string | null
           short_label: string | null
           unit: string | null
-        }
-        ComputedFields: never
-        Relationships: []
-      }
-      v_client_brief_weekly: {
-        Row: {
-          active_seats: number | null
-          brief_share: number | null
-          client_type: string | null
-          seats_opened_brief: number | null
-          week: string | null
         }
         ComputedFields: never
         Relationships: []
