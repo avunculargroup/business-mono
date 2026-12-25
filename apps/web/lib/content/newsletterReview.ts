@@ -58,8 +58,10 @@ export interface ScorecardLine {
   /** The story's number, as a revision names it. */
   number: number;
   title: string;
-  /** "9/10", or "Review unavailable". */
+  /** "9/10", "Review unavailable", or "Draft missing". */
   score: string;
+  /** Charlie wrote no body for this story. */
+  missing: boolean;
   /** Over length or failed the editorial gate. */
   flagged: boolean;
 }
@@ -77,8 +79,9 @@ export function parseScorecard(message: string | null): ScorecardLine[] {
     out.push({
       number: Number(m[1]),
       title: m[2]!,
-      score: score === 'review unavailable' ? 'Review unavailable' : score,
+      score: score === 'review unavailable' ? 'Review unavailable' : score === 'draft missing' ? 'Draft missing' : score,
       flagged: Boolean(m[4]),
+      missing: score === 'draft missing',
     });
   }
   return out;

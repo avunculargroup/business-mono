@@ -159,6 +159,18 @@ describe('NewsletterReview', () => {
     );
   });
 
+  it('says plainly when Charlie wrote no body for a story', async () => {
+    runRow = {
+      ...gate2,
+      gate_message: 'Editorial scorecard:\nStory 1 "Licensing bill" — draft missing ⚠️',
+      gate_draft_markdown: '## Licensing bill\n\nFurther reading: a link',
+    };
+    renderPane();
+
+    expect(await screen.findByText('Draft missing')).toBeInTheDocument();
+    expect(screen.getByText(/Charlie couldn.t write this story/)).toBeInTheDocument();
+  });
+
   it('names Mailjet only when the run goes there', async () => {
     runRow = { ...gate2, mailjet_handoff: false };
     renderPane();

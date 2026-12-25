@@ -297,3 +297,13 @@
     white-space: nowrap;
   }
 }
+
+/* A story Charlie wrote no body for, said plainly where the text would be. */
+.missing {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--color-warning-subtle);
+  color: var(--color-stage-warm-fg);
+  font-size: var(--text-sm);
+}

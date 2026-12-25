@@ -4,7 +4,7 @@ import { randomUUID } from 'crypto';
 import { supabase, contentVectorSearch, newsVectorSearch } from '@platform/db';
 import { stepRequestContext } from '../../config/model.js';
 import { rex } from '../../agents/researcher/index.js';
-import { assertShortlistParsed, answerPreview, hasOverallScore } from './storySelection.js';
+import { assertShortlistParsed, answerPreview, hasOverallScore, missingDraftReview } from './storySelection.js';
 import { createLogger } from '../../lib/logger.js';
 import { charlie } from '../../agents/contentCreator/index.js';
 import { editor } from '../../agents/editorial/index.js';
@@ -398,6 +398,8 @@ Return a structured research note for story_id ${story.story_id}.`;
 const NO_TOOL_INSTRUCTION =
   'Return ONLY the structured object. Do not call any tool (no persist_content_draft, no supabase tools). This is a workflow draft — persistence happens later.';
 
+const DRAFT_ATTEMPTS = 2;
+
 async function draftStory(
   story: StoryCandidate,
   note: ResearchNote | undefined,
@@ -431,15 +433,27 @@ ${NO_TOOL_INSTRUCTION}`;
     charlie_note: 'Draft generation failed.',
   };
 
-  const response = await charlie.generate([{ role: 'user', content: prompt }], {
-    requestContext: stepRequestContext('newsletter.draft_generation'),
-    structuredOutput: {
-      schema: storyDraftSchema,
-      errorStrategy: 'fallback',
-      fallbackValue: fallback,
-    },
-  });
-  const draft = coerceToSchema(storyDraftSchema, response.object ?? fallback);
+  // A draft can come back unusable (25 Dec 2026: all five stories empty, with
+  // nothing logged). Log the answer and try once more before giving up; an
+  // empty body then reaches the gate as "draft missing".
+  let draft = fallback;
+  for (let attempt = 1; attempt <= DRAFT_ATTEMPTS; attempt++) {
+    const response = await charlie.generate([{ role: 'user', content: prompt }], {
+      requestContext: stepRequestContext('newsletter.draft_generation'),
+      structuredOutput: {
+        schema: storyDraftSchema,
+        errorStrategy: 'fallback',
+        fallbackValue: fallback,
+      },
+    });
+    draft = coerceToSchema(storyDraftSchema, response.object ?? fallback);
+    if (!response.usedFallbackValue && draft.body.trim()) break;
+    log.warn(
+      { step: 'draft_generation', storyId: story.story_id, attempt, ...answerPreview(response) },
+      'unusable model answer',
+    );
+    draft = fallback;
+  }
   return { ...draft, story_id: story.story_id, word_count: countWords(draft.body) };
 }
 
@@ -493,6 +507,18 @@ No exclamation marks. Voice: ${voiceFor(input)} ${NO_TOOL_INSTRUCTION}`;
 
 // ── Step 6: Editorial review (Editor, parallel) ──────────────────────────────
 async function reviewDraft(draft: StoryDraft, input: NewsletterInput): Promise<ReviewedStory> {
+  // Nothing to review. Asked anyway, the editor writes a story from the title
+  // alone, with figures nobody checked (25 Dec 2026).
+  if (!draft.body.trim()) {
+    return {
+      story_id: draft.story_id,
+      title: draft.draft_title,
+      body: '',
+      word_count: 0,
+      review: missingDraftReview(draft.story_id),
+    };
+  }
+
   const prompt = `Review this newsletter story draft against BTS brand voice and audience fit.
 
 Target word count: ${input.targetWordCount} (current: ${draft.word_count}).

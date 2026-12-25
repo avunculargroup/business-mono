@@ -291,6 +291,11 @@ function GateReview({ run, onSent }: { run: NewsletterRun; onSent: (decision: st
               </span>
             )}
             <MarkdownRecordDisplay content={section.markdown} />
+            {section.story?.missing && (
+              <p className={styles.missing}>
+                Charlie couldn&apos;t write this story. Ask for a change to have him try again.
+              </p>
+            )}
             {section.story &&
               (revising === section.story.number ? (
                 <div className={styles.form}>

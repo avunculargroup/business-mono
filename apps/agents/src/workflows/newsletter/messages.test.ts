@@ -113,6 +113,16 @@ describe('buildGate2Message', () => {
     expect(msg).not.toContain('0/10');
   });
 
+  it('says the draft is missing when Charlie wrote no body', () => {
+    const msg = buildGate2Message({
+      stories: [{ ...reviewed('1', 'A', 0), body: '', word_count: 0 }],
+      totalWordCount: 0,
+      timeRange: 'week',
+      overLengthIds: [],
+    });
+    expect(msg).toContain('Story 1 "A" — draft missing ⚠️');
+  });
+
   it('switches the heading when held', () => {
     const msg = buildGate2Message({
       stories: [reviewed('1', 'A', 8)],
