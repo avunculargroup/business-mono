@@ -80,6 +80,17 @@ describe('buildGate2Message', () => {
     expect(msg).toContain('"publish"');
   });
 
+  it('says the review is unavailable instead of showing 0/10', () => {
+    const msg = buildGate2Message({
+      stories: [reviewed('1', 'A', 0)],
+      totalWordCount: 250,
+      timeRange: 'week',
+      overLengthIds: [],
+    });
+    expect(msg).toContain('Story 1 "A" — review unavailable');
+    expect(msg).not.toContain('0/10');
+  });
+
   it('switches the heading when held', () => {
     const msg = buildGate2Message({
       stories: [reviewed('1', 'A', 8)],

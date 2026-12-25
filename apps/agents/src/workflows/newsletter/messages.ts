@@ -1,4 +1,5 @@
 import type { StoryCandidate, ReviewedStory, TimeRange } from './schemas.js';
+import { hasOverallScore } from './storySelection.js';
 
 // Pure builders for the Signal messages Simon sends at each newsletter gate.
 // Side-effect free so wording is unit-testable. The run-result handler sends
@@ -123,7 +124,8 @@ export function buildGate2Message(args: {
 
   stories.forEach((s, i) => {
     const flag = overLengthIds.includes(s.story_id) || !s.review.passes_gate ? ' ⚠️' : '';
-    lines.push(`Story ${i + 1} "${s.title}" — ${s.review.overall_score}/10${flag}`);
+    const score = hasOverallScore(s.review) ? `${s.review.overall_score}/10` : 'review unavailable';
+    lines.push(`Story ${i + 1} "${s.title}" — ${score}${flag}`);
   });
 
   lines.push('');

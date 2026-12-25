@@ -1708,7 +1708,8 @@ CREATE TABLE paywalled_domains (
 --     review mode, with the "sites to vet" email going to Chris
 
 -- RPC: semantic search on news_items. plpgsql so the published_at window can use
--- its index under a generic plan (20261224090000_vector_search_news_fast.sql).
+-- its index under a generic plan (20261224090000_vector_search_news_fast.sql). An
+-- undated item counts by fetched_at (20261225050000_vector_search_news_undated_window.sql).
 CREATE OR REPLACE FUNCTION vector_search_news(
   query_embedding  VECTOR(1536),
   match_threshold  FLOAT   DEFAULT 0.7,
@@ -1757,7 +1758,7 @@ BEGIN
       SELECT ni.id, ni.title, ni.summary, ni.category, ni.published_at, ni.url, ni.embedding
       FROM news_items ni
       WHERE ni.embedding IS NOT NULL
-        AND (ni.published_at >= v_since OR ni.published_at IS NULL)
+        AND (ni.published_at >= v_since OR (ni.published_at IS NULL AND ni.fetched_at >= v_since))
         AND (filter_category IS NULL OR ni.category::TEXT = filter_category)
     ),
     scored AS (

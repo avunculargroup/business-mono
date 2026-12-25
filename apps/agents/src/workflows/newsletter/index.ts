@@ -4,7 +4,8 @@ import { randomUUID } from 'crypto';
 import { supabase, contentVectorSearch, newsVectorSearch } from '@platform/db';
 import { stepRequestContext } from '../../config/model.js';
 import { rex } from '../../agents/researcher/index.js';
-import { assertShortlistParsed } from './storySelection.js';
+import { assertShortlistParsed, answerPreview, hasOverallScore } from './storySelection.js';
+import { createLogger } from '../../lib/logger.js';
 import { charlie } from '../../agents/contentCreator/index.js';
 import { editor } from '../../agents/editorial/index.js';
 import { embedText } from '../../lib/contentEmbeddings.js';
@@ -117,6 +118,8 @@ async function fetchCompanyVars(): Promise<CompanyVars> {
   return vars;
 }
 
+const log = createLogger('newsletter');
+
 // Rex's default output cap is 8,192 tokens. These steps run on a reasoning
 // model (model_configs), whose thinking counts against that cap, so the
 // shortlist was cut off mid-answer (finish reason "length", 25 Dec 2026).
@@ -219,6 +222,9 @@ Use the item ids in source_ids (and the news urls when citing). Generate a uniqu
         fallbackValue: fallback,
       },
     });
+    if (response.usedFallbackValue) {
+      log.warn({ step: 'select_stories', runId, ...answerPreview(response) }, 'unusable model answer');
+    }
     assertShortlistParsed(response);
 
     // Ensure every candidate has a story_id even if the model omitted one.
@@ -308,6 +314,9 @@ Apply the instruction and return the revised shortlist. Keep ${input.storyCount}
           fallbackValue: shortlist,
         },
       });
+      if (response.usedFallbackValue) {
+        log.warn({ step: 'story_rerank', ...answerPreview(response) }, 'unusable model answer');
+      }
       const revised = coerceToSchema(storyShortlistSchema, response.object ?? shortlist);
       revised.candidates = attachSourceLinks(revised.candidates, pool);
       const revisedById = new Map(revised.candidates.map((c) => [c.story_id, c]));
@@ -367,6 +376,9 @@ Return a structured research note for story_id ${story.story_id}.`;
           fallbackValue: fallback,
         },
       });
+      if (response.usedFallbackValue) {
+        log.warn({ step: 'research_enrich', storyId: story.story_id, ...answerPreview(response) }, 'unusable model answer');
+      }
       researchNotes.push(coerceToSchema(researchNoteSchema, response.object ?? fallback));
     }
 
@@ -496,7 +508,7 @@ Score every rubric dimension, decide passes_gate (voice_match >= 7 AND audience_
       evidence_quality: 7,
       length_discipline: 7,
     },
-    overall_score: 7,
+    overall_score: 0, // no score: the gate message shows "review unavailable"
     passes_gate: true,
     critique: 'Editorial review unavailable — passing through Charlie\'s draft unchanged.',
     editor_note: 'Review failed; draft used as-is.',
@@ -510,7 +522,14 @@ Score every rubric dimension, decide passes_gate (voice_match >= 7 AND audience_
       fallbackValue: fallback,
     },
   });
-  const review = coerceToSchema(editorialReviewSchema, response.object ?? fallback);
+  // A review with no overall score used to be coerced to 0/10 and a fail, which
+  // also swapped in the editor's rewrite (25 Dec 2026). Without a score the
+  // review tells us nothing, so treat it as unavailable and keep Charlie's draft.
+  const usable = !response.usedFallbackValue && hasOverallScore(response.object);
+  if (!usable) {
+    log.warn({ step: 'editorial_review', storyId: draft.story_id, ...answerPreview(response) }, 'unusable model answer');
+  }
+  const review = usable ? coerceToSchema(editorialReviewSchema, response.object) : fallback;
 
   // Use the editor's revision when the draft failed the gate and a revision
   // was supplied; otherwise keep Charlie's draft.
