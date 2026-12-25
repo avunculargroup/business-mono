@@ -117,6 +117,11 @@ async function fetchCompanyVars(): Promise<CompanyVars> {
   return vars;
 }
 
+// Rex's default output cap is 8,192 tokens. These steps run on a reasoning
+// model (model_configs), whose thinking counts against that cap, so the
+// shortlist was cut off mid-answer (finish reason "length", 25 Dec 2026).
+const REX_NEWSLETTER_MAX_OUTPUT_TOKENS = 32768;
+
 // ── Step 1: Ingest & retrieve ────────────────────────────────────────────────
 const retrieveStep = createStep({
   id: 'retrieve',
@@ -206,6 +211,7 @@ Use the item ids in source_ids (and the news urls when citing). Generate a uniqu
     // (24 Dec 2026).
     const response = await rex.generate([{ role: 'user', content: prompt }], {
       requestContext: stepRequestContext('newsletter.story_selection'),
+      modelSettings: { maxOutputTokens: REX_NEWSLETTER_MAX_OUTPUT_TOKENS },
       toolChoice: 'none',
       structuredOutput: {
         schema: storyShortlistSchema,
@@ -294,6 +300,7 @@ Apply the instruction and return the revised shortlist. Keep ${input.storyCount}
 
       const response = await rex.generate([{ role: 'user', content: prompt }], {
         requestContext: stepRequestContext('newsletter.story_rerank'),
+        modelSettings: { maxOutputTokens: REX_NEWSLETTER_MAX_OUTPUT_TOKENS },
         toolChoice: 'none',
         structuredOutput: {
           schema: storyShortlistSchema,
@@ -353,6 +360,7 @@ Return a structured research note for story_id ${story.story_id}.`;
       };
       const response = await rex.generate([{ role: 'user', content: prompt }], {
         requestContext: stepRequestContext('newsletter.research_enrich'),
+        modelSettings: { maxOutputTokens: REX_NEWSLETTER_MAX_OUTPUT_TOKENS },
         structuredOutput: {
           schema: researchNoteSchema,
           errorStrategy: 'fallback',
