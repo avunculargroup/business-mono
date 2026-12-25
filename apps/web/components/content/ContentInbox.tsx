@@ -136,10 +136,13 @@ export function ContentInbox({
 
         <div className={styles.panes}>
           <section className={styles.list} aria-label={current.label}>
-            <NewsletterInboxRow
-              href={inboxHref({ stage, account, item: NEWSLETTER_ITEM })}
-              selected={selectedSlug === NEWSLETTER_ITEM}
-            />
+            {/* A newsletter run waiting for you is a draft; on another tab it reads as one of that tab's posts. */}
+            {stage === 'draft' && (
+              <NewsletterInboxRow
+                href={inboxHref({ stage, account, item: NEWSLETTER_ITEM })}
+                selected={selectedSlug === NEWSLETTER_ITEM}
+              />
+            )}
             {/* Nothing to filter in an empty stage. */}
             {stageCount(current.statuses) > 0 && (
               <nav className={styles.owners} aria-label="Account">
