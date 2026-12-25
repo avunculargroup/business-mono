@@ -415,10 +415,11 @@ export async function resumeNewsletterRun(args: {
 
   const { data: row } = await db
     .from('newsletter_runs')
-    .select('requested_by_signal')
+    .select('requested_by_signal, status')
     .eq('workflow_run_id', runId)
     .maybeSingle();
   const signalNumber = (row?.requested_by_signal as string | null) ?? null;
+  const waitingStatus = (row?.status as string | null) ?? null;
 
   // Mastra's snapshot — not newsletter_runs.status — is authoritative for which
   // gate is suspended. If the row has drifted ahead of (or behind) the snapshot,
@@ -460,10 +461,23 @@ export async function resumeNewsletterRun(args: {
   const mastra = await loadMastra();
   const workflow = mastra.getWorkflow('newsletter');
   const run = await workflow.createRun({ runId });
-  const result = (await run.resume({
-    step,
-    resumeData: resumeData as never,
-  })) as unknown as RunResult;
+  // resume() only returns once the run reaches its next gate or ends, which takes
+  // minutes while the stories are drafted. Mark the row as running first, so the
+  // /content panel stops offering the gate that was just answered.
+  await db.from('newsletter_runs').update({ status: 'running' }).eq('workflow_run_id', runId);
+  let result: RunResult;
+  try {
+    result = (await run.resume({
+      step,
+      resumeData: resumeData as never,
+    })) as unknown as RunResult;
+  } catch (err) {
+    // Put the gate back so the decision can be made again.
+    if (waitingStatus) {
+      await db.from('newsletter_runs').update({ status: waitingStatus }).eq('workflow_run_id', runId);
+    }
+    throw err;
+  }
   await handleRunResult({ runId, result, signalNumber });
   return { status: result.status };
 }

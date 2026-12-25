@@ -57,11 +57,23 @@ interface NewsletterRun {
   gate_message: string | null;
   gate_draft_markdown: string | null;
   notes: string | null;
+  pending_decision: unknown;
 }
+
+// What the strip says between pressing a gate button and the run moving on.
+const SENT_LABEL: Record<string, string> = {
+  approve: 'Stories approved. Drafting them now…',
+  adjust: 'Changes sent. Reworking the shortlist…',
+  publish: 'Saving the newsletter…',
+  revise: 'Revision sent. Redrafting the story…',
+  hold: 'Holding the newsletter…',
+};
 
 export function NewsletterRunStatus() {
   const [run, setRun] = useState<NewsletterRun | null>(null);
   const [stepLabel, setStepLabel] = useState<string | null>(null);
+  // The decision just sent from this page, until the run's row moves on.
+  const [sent, setSent] = useState<{ runId: string; gateKey: string; decision: string } | null>(null);
 
   const refresh = useCallback(async () => {
     const supabase = createClient();
@@ -71,7 +83,9 @@ export function NewsletterRunStatus() {
     const activeCutoff = new Date(Date.now() - ACTIVE_WINDOW_MS).toISOString();
     const { data } = await supabase
       .from('newsletter_runs')
-      .select('workflow_run_id, status, time_range, started_at, gate_message, gate_draft_markdown, notes')
+      .select(
+        'workflow_run_id, status, time_range, started_at, gate_message, gate_draft_markdown, notes, pending_decision',
+      )
       .or(
         `and(status.in.(${ACTIVE_STATUSES.join(',')}),started_at.gt.${activeCutoff}),and(status.in.(${NOTICE_STATUSES.join(',')}),started_at.gt.${cutoff})`,
       )
@@ -120,7 +134,26 @@ export function NewsletterRunStatus() {
     runId ? `workflow_run_id=eq.${runId}` : undefined,
   );
 
+  // Once the run is seen moving, the gate it answered is behind it: if the same
+  // gate comes back (a reworked shortlist), show it again even if it reads the same.
+  const runStatus = run?.status;
+  useEffect(() => {
+    if (runStatus === 'running') setSent((prev) => (prev && prev.gateKey ? { ...prev, gateKey: '' } : prev));
+  }, [runStatus]);
+
   if (!run) return null;
+
+  // A decision counts as sent while the row is still at the gate it answered.
+  // Once the row changes (running, the next gate, or the same gate with a new
+  // shortlist) the key no longer matches and the page follows the row again.
+  const gateKey = `${run.status}:${run.gate_message ?? ''}`;
+  const sentHere = sent?.runId === run.workflow_run_id ? sent : null;
+  const sentDecision =
+    sentHere && (sentHere.gateKey === gateKey || run.status === 'running')
+      ? sentHere.decision
+      : run.pending_decision != null
+        ? ((run.pending_decision as { decision?: string }).decision ?? 'approve')
+        : null;
 
   if (NOTICE_STATUSES.includes(run.status)) {
     const reason = run.notes ?? run.gate_message;
@@ -136,24 +169,31 @@ export function NewsletterRunStatus() {
   }
 
   const isGate =
-    run.status === 'suspended_gate1' ||
-    run.status === 'suspended_gate2' ||
-    run.status === 'suspended_hold';
+    sentDecision === null &&
+    (run.status === 'suspended_gate1' ||
+      run.status === 'suspended_gate2' ||
+      run.status === 'suspended_hold');
 
   if (!isGate) {
     return (
       <div className={styles.banner} role="status">
         <StatusChip label="Newsletter" color="accent" />
-        <span className={styles.label}>{stepLabel ?? STATUS_LABEL[run.status] ?? run.status}</span>
+        <span className={styles.label}>
+          {(run.status !== 'running' && sentDecision ? SENT_LABEL[sentDecision] : null) ??
+            stepLabel ??
+            (sentDecision ? SENT_LABEL[sentDecision] : null) ??
+            STATUS_LABEL[run.status] ??
+            run.status}
+        </span>
         <span className={styles.meta}>{editionDescriptor(run.time_range)}</span>
       </div>
     );
   }
 
-  return <GatePanel run={run} />;
+  return <GatePanel run={run} onSent={(decision) => setSent({ runId: run.workflow_run_id, gateKey, decision })} />;
 }
 
-function GatePanel({ run }: { run: NewsletterRun }) {
+function GatePanel({ run, onSent }: { run: NewsletterRun; onSent: (decision: string) => void }) {
   const { success, error } = useToast();
   const [isPending, startTransition] = useTransition();
   const [openForm, setOpenForm] = useState<'adjust' | 'revise' | null>(null);
@@ -180,6 +220,7 @@ function GatePanel({ run }: { run: NewsletterRun }) {
       success(confirmation);
       setOpenForm(null);
       setText('');
+      onSent(decision.decision);
     });
   };
 

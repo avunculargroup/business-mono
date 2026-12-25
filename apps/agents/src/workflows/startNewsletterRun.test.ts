@@ -269,6 +269,41 @@ describe('resumeNewsletterRun', () => {
     expect(out.status).toBe('suspended');
   });
 
+  it('marks the run as running before resuming, so the answered gate stops showing', async () => {
+    getWorkflowRunById.mockResolvedValueOnce({ steps: { gate1: { status: 'suspended' } } });
+    let statusWhenResumed: unknown;
+    resume.mockImplementationOnce(async () => {
+      statusWhenResumed = fakeSupabase
+        .__buildersFor('newsletter_runs')
+        .flatMap((b) => b.update.mock.calls.map((c) => c[0]))
+        .at(-1);
+      return { status: 'suspended', suspendPayload: { gate: 'gate2', message: 'm', newsletterMarkdown: '# md' } };
+    });
+
+    await resumeNewsletterRun({ runId: 'run-1', resumeData: { decision: 'approve' }, step: 'gate1' });
+
+    expect(statusWhenResumed).toEqual({ status: 'running' });
+  });
+
+  it('puts the gate back when resuming throws, so the decision can be made again', async () => {
+    fakeSupabase.__setResponse('newsletter_runs', {
+      data: { requested_by_signal: null, status: 'suspended_gate1' },
+      error: null,
+    });
+    getWorkflowRunById.mockResolvedValueOnce({ steps: { gate1: { status: 'suspended' } } });
+    resume.mockRejectedValueOnce(new Error('storage down'));
+
+    await expect(
+      resumeNewsletterRun({ runId: 'run-1', resumeData: { decision: 'approve' }, step: 'gate1' }),
+    ).rejects.toThrow('storage down');
+
+    const lastUpdate = fakeSupabase
+      .__buildersFor('newsletter_runs')
+      .filter((b) => b.update.mock.calls.length > 0)
+      .at(-1);
+    expect(lastUpdate?.update).toHaveBeenCalledWith({ status: 'suspended_gate1' });
+  });
+
   it('reconciles instead of resuming when the row drifted past the snapshot', async () => {
     // The reported bug: row says gate 2 (publish offered) but the workflow is
     // really still suspended at gate 1. Resuming gate2 would throw and wedge it.

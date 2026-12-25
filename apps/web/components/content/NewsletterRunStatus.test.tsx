@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 const orFilter = vi.fn();
 let runRow: Record<string, unknown> | null = null;
@@ -21,7 +21,10 @@ vi.mock('@/lib/supabase/browser', () => ({
   createClient: () => ({ from: (table: string) => builder(table) }),
 }));
 vi.mock('@/hooks/useRealtimeSubscription', () => ({ useRealtimeSubscription: () => {} }));
-vi.mock('@/app/actions/newsletter', () => ({ submitNewsletterGateDecision: vi.fn() }));
+const submitNewsletterGateDecision = vi.fn(async (..._args: unknown[]) => ({ success: true }) as { success?: boolean; error?: string });
+vi.mock('@/app/actions/newsletter', () => ({
+  submitNewsletterGateDecision: (...args: unknown[]) => submitNewsletterGateDecision(...args),
+}));
 vi.mock('@platform/ui/ToastProvider', () => ({
   useToast: () => ({ success: vi.fn(), error: vi.fn() }),
 }));
@@ -64,5 +67,42 @@ describe('NewsletterRunStatus', () => {
     const summary = await screen.findByText('Full draft');
     expect(summary.closest('details')).not.toHaveAttribute('open');
     expect(screen.getByRole('button', { name: 'Publish to pipeline' })).toBeInTheDocument();
+  });
+
+  it('stops offering Approve stories once it is pressed, while the run moves on', async () => {
+    runRow = {
+      workflow_run_id: 'run-1',
+      status: 'suspended_gate1',
+      time_range: 'week',
+      started_at: new Date().toISOString(),
+      gate_message: 'Five stories picked',
+      gate_draft_markdown: null,
+      notes: null,
+      pending_decision: null,
+    };
+    render(<NewsletterRunStatus />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve stories' }));
+
+    expect(await screen.findByText('Stories approved. Drafting them now…')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve stories' })).not.toBeInTheDocument();
+    expect(submitNewsletterGateDecision).toHaveBeenCalledWith('run-1', { decision: 'approve' });
+  });
+
+  it('shows a decision already on its way after a reload, not the same buttons again', async () => {
+    runRow = {
+      workflow_run_id: 'run-1',
+      status: 'suspended_gate2',
+      time_range: 'week',
+      started_at: new Date().toISOString(),
+      gate_message: 'Draft ready',
+      gate_draft_markdown: '# Draft',
+      notes: null,
+      pending_decision: { decision: 'publish' },
+    };
+    render(<NewsletterRunStatus />);
+
+    expect(await screen.findByText('Saving the newsletter…')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Publish to pipeline' })).not.toBeInTheDocument();
   });
 });
