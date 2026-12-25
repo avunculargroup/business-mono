@@ -6,6 +6,19 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-25 — A drafted register summary can be cleared as it stands
+
+`20261225100000_allow_clearing_drafted_summary.sql` drops the `refuse_unedited_summary_draft`
+trigger from `research_companies`, and `setRegisterClearance` drops its matching check. Making a
+record visible to subscribers was refused whenever the summary still matched Rex's draft, so a
+draft that was already right could only be cleared after a token edit, which proved nothing about
+whether it had been read. Clearing still needs an internal record and a non-blank summary
+(`client_clearance_needs_review`) and still records who cleared it and when. The draft is still
+filtered for prohibited words and restricted metrics before it is stored, and
+`research_summary_drafts` stays team-only.
+
+---
+
 ## 2026-12-25 — News vector search judges undated items by when they were saved
 
 `20261225050000_vector_search_news_undated_window.sql` changes the date window in

@@ -1254,6 +1254,11 @@ per row, not per column. A column would also count as content to
   - `setRegisterClearance` refuses the unedited draft with a message, ahead of the
     trigger.
   - The draft is hidden once a summary has been written.
+- **25 Dec 2026, `20261225100000_allow_clearing_drafted_summary.sql`:** drops
+  `refuse_unedited_summary_draft`, and `setRegisterClearance` drops its matching check. A
+  draft that was already right could only be cleared after a token edit. Clearing is still
+  the person opening the gate, reading the summary and pressing Make visible, which records
+  who cleared it and when.
 
 ### Discovery
 
