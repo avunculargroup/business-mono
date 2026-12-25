@@ -1,0 +1,105 @@
+import { describe, it, expect } from 'vitest';
+import { parseScorecard, readShortlist, readableGateMessage, splitIssue, stepOf } from './newsletterReview';
+
+const gate2Message = [
+  'Newsletter ready for review',
+  '',
+  '2 stories | ~686 words | Weekly edition',
+  '',
+  'Editorial scorecard:',
+  'Story 1 "Draft licensing bill" — review unavailable ⚠️',
+  'Story 2 "Custody becomes a regulated choice" — 9/10',
+  '',
+  'Full draft attached. Reply:',
+  '• "publish" to approve and save as draft in the content pipeline',
+].join('\n');
+
+describe('parseScorecard', () => {
+  it('reads each story line with its number, score and flag', () => {
+    expect(parseScorecard(gate2Message)).toEqual([
+      { number: 1, title: 'Draft licensing bill', score: 'Review unavailable', flagged: true },
+      { number: 2, title: 'Custody becomes a regulated choice', score: '9/10', flagged: false },
+    ]);
+  });
+
+  it('gives nothing for a message without a scorecard', () => {
+    expect(parseScorecard(null)).toEqual([]);
+    expect(parseScorecard('Newsletter on hold')).toEqual([]);
+  });
+});
+
+describe('splitIssue', () => {
+  const markdown = [
+    '# The Treasury Note — 25 December 2026',
+    '*25 December 2026 | Bitcoin Treasury Solutions*',
+    '',
+    '## From the team',
+    '',
+    'Intro.',
+    '',
+    '## Draft licensing bill',
+    '',
+    'Body one.',
+    '',
+    '## Custody becomes a regulated choice',
+    '',
+    'Body two.',
+  ].join('\n');
+
+  it('cuts the draft at its headings and matches the stories by title', () => {
+    const { lead, sections } = splitIssue(markdown, parseScorecard(gate2Message));
+    expect(lead).toContain('# The Treasury Note');
+    expect(sections.map((s) => [s.heading, s.story?.number ?? null])).toEqual([
+      ['From the team', null],
+      ['Draft licensing bill', 1],
+      ['Custody becomes a regulated choice', 2],
+    ]);
+    expect(sections[1]!.markdown).toBe('## Draft licensing bill\n\nBody one.');
+  });
+
+  it('handles an empty draft', () => {
+    expect(splitIssue(null, [])).toEqual({ lead: '', sections: [] });
+  });
+});
+
+describe('readShortlist', () => {
+  const candidate = (id: string, title: string) => ({
+    story_id: id,
+    working_title: title,
+    angle: `${title} angle`,
+    data_completeness: 7,
+    needs_research: id === 'b',
+  });
+
+  it('splits the picks, in their order, from the spares', () => {
+    const out = readShortlist({ recommended: ['b', 'a'], candidates: [candidate('a', 'A'), candidate('b', 'B'), candidate('c', 'C')] });
+    expect(out?.picks.map((s) => s.id)).toEqual(['b', 'a']);
+    expect(out?.picks[0]?.needsResearch).toBe(true);
+    expect(out?.spares.map((s) => s.title)).toEqual(['C']);
+  });
+
+  it('is null for the column default and for older runs', () => {
+    expect(readShortlist([])).toBeNull();
+    expect(readShortlist(null)).toBeNull();
+    expect(readShortlist({ candidates: [] })).toBeNull();
+  });
+});
+
+describe('stepOf', () => {
+  it('places each status on the four steps', () => {
+    expect(stepOf('running', false)).toBe(1);
+    expect(stepOf('suspended_gate1', false)).toBe(1);
+    expect(stepOf('running', true)).toBe(2);
+    expect(stepOf('suspended_gate2', true)).toBe(3);
+    expect(stepOf('suspended_hold', true)).toBe(3);
+  });
+});
+
+describe('readableGateMessage', () => {
+  it('drops the Signal reply instructions', () => {
+    const out = readableGateMessage(gate2Message);
+    expect(out).toContain('Editorial scorecard:');
+    expect(out).not.toContain('Reply');
+    expect(out).not.toContain('"publish"');
+  });
+});

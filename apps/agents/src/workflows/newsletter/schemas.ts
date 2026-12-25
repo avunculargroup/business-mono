@@ -156,9 +156,27 @@ export const gate2ResumeSchema = z.object({
 export type Gate2Resume = z.infer<typeof gate2ResumeSchema>;
 
 // ── Gate suspend payloads (consumed by the run-result handler) ──────────────
+// What HQ's review pane shows at gate 1: the shortlist in its own fields, so
+// the page doesn't have to read the Signal message. Saved to
+// newsletter_runs.shortlist.
+export const gateShortlistSchema = z.object({
+  recommended: z.array(z.string()),
+  candidates: z.array(
+    z.object({
+      story_id: z.string(),
+      working_title: z.string(),
+      angle: z.string(),
+      data_completeness: z.number(),
+      needs_research: z.boolean(),
+    }),
+  ),
+});
+export type GateShortlist = z.infer<typeof gateShortlistSchema>;
+
 export const gate1SuspendSchema = z.object({
   gate: z.literal('gate1'),
   message: z.string(),
+  shortlist: gateShortlistSchema.optional(),
 });
 export const gate2SuspendSchema = z.object({
   gate: z.literal('gate2'),
