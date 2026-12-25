@@ -10,6 +10,7 @@ import {
   excludeRecentlyUsed,
   attachSourceLinks,
   isReadingLink,
+  furtherReadingByStory,
   type RankableHit,
 } from './retrieval.js';
 import type { RetrievedItem, StoryCandidate } from './schemas.js';
@@ -236,5 +237,34 @@ describe('attachSourceLinks reading-link filter', () => {
     ];
     const [out] = attachSourceLinks([cand('s1', ['s', 't', 'g'])], pool);
     expect(out!.source_links).toEqual([{ title: 'Good', url: 'https://news.example/g' }]);
+  });
+});
+
+describe('furtherReadingByStory', () => {
+  const story = (id: string, urls: string[]) =>
+    ({ story_id: id, source_links: urls.map((url) => ({ title: url, url })) }) as unknown as StoryCandidate;
+
+  it('keeps a link only under the first story that cites it', () => {
+    const strategy = 'https://www.theblock.co/strategy-buys';
+    const links = furtherReadingByStory([
+      story('s1', ['https://legal500.com/wrap']),
+      story('s2', [strategy, 'https://invezz.com/strategy-loss']),
+      story('s3', [strategy]),
+      story('s4', ['https://www.theblock.co/attention']),
+      story('s5', [strategy]),
+    ]);
+    expect(links.s2.map((l) => l.url)).toEqual([strategy, 'https://invezz.com/strategy-loss']);
+    expect(links.s3).toEqual([]);
+    expect(links.s4.map((l) => l.url)).toEqual(['https://www.theblock.co/attention']);
+    expect(links.s5).toEqual([]);
+  });
+
+  it('keeps a story\'s own links when only one of them was used earlier', () => {
+    const links = furtherReadingByStory([story('a', ['https://x.com.au/1']), story('b', ['https://x.com.au/1', 'https://y.com.au/2'])]);
+    expect(links.b.map((l) => l.url)).toEqual(['https://y.com.au/2']);
+  });
+
+  it('gives a story with no links an empty list', () => {
+    expect(furtherReadingByStory([story('a', [])]).a).toEqual([]);
   });
 });
