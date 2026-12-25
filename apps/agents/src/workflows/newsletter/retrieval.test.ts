@@ -9,6 +9,7 @@ import {
   NEWSLETTER_RETRIEVAL_THRESHOLD,
   excludeRecentlyUsed,
   attachSourceLinks,
+  isReadingLink,
   type RankableHit,
 } from './retrieval.js';
 import type { RetrievedItem, StoryCandidate } from './schemas.js';
@@ -202,5 +203,38 @@ describe('attachSourceLinks', () => {
     const [out] = attachSourceLinks([rexOutput], pool);
 
     expect(out!.source_links).toEqual([]);
+  });
+});
+
+describe('isReadingLink', () => {
+  it('keeps an ordinary article link', () => {
+    expect(isReadingLink('https://www.allens.com.au/insights-news/insights/2026/12/bill')).toBe(true);
+  });
+
+  it('drops social posts, subdomains included', () => {
+    expect(isReadingLink('https://instagram.com/p/abc')).toBe(false);
+    expect(isReadingLink('https://www.facebook.com/btcmarkets/posts/1')).toBe(false);
+    expect(isReadingLink('https://au.linkedin.com/pulse/post')).toBe(false);
+    expect(isReadingLink('https://x.com/someone/status/1')).toBe(false);
+  });
+
+  it('drops an email click-tracking link, which carries the subscriber', () => {
+    expect(isReadingLink('https://email-st.seekingalpha.com/click/47140166.938274/aHR0cHM6Ly9zZWVraW5nYWxwaGEuY29t/abc')).toBe(false);
+  });
+
+  it('drops a link it cannot parse', () => {
+    expect(isReadingLink('not a url')).toBe(false);
+  });
+});
+
+describe('attachSourceLinks reading-link filter', () => {
+  it('skips social and tracking links and fills the slot with the next good one', () => {
+    const pool = [
+      item('s', 'https://instagram.com/p/abc', 'Post'),
+      item('t', 'https://email-st.seekingalpha.com/click/1.2/aHR0cHM6Ly9zZWVraW5nYWxwaGEuY29t/x', 'Tracked'),
+      item('g', 'https://news.example/g', 'Good'),
+    ];
+    const [out] = attachSourceLinks([cand('s1', ['s', 't', 'g'])], pool);
+    expect(out!.source_links).toEqual([{ title: 'Good', url: 'https://news.example/g' }]);
   });
 });

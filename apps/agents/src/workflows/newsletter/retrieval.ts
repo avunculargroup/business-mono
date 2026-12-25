@@ -1,4 +1,5 @@
 import type { ContentVectorSearchResult, NewsVectorSearchResult } from '@platform/db';
+import { isSubscriberScoped } from '@platform/shared';
 import type { RetrievedItem, SourceLink, StoryCandidate, TimeRange } from './schemas.js';
 
 // Pure ranking helpers for the newsletter retrieval step. Kept side-effect free
@@ -140,6 +141,23 @@ export function excludeRecentlyUsed(pool: RetrievedItem[], recentIssues: string[
 // At most this many Further reading links per story.
 const MAX_LINKS_PER_STORY = 2;
 
+// Social posts aren't sources a reader can weigh, and a newsletter's tracking
+// link carries the subscriber's own id, so neither goes in Further reading. The
+// 25 Dec 2026 draft linked Instagram and Facebook posts, and Seeking Alpha
+// email links holding Chris's subscriber details.
+const SOCIAL_HOSTS = ['facebook.com', 'instagram.com', 'linkedin.com', 'x.com', 'twitter.com', 'threads.net', 'tiktok.com'];
+
+export function isReadingLink(url: string): boolean {
+  let host: string;
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  if (SOCIAL_HOSTS.some((h) => host === h || host.endsWith(`.${h}`))) return false;
+  return !isSubscriberScoped(url);
+}
+
 /** "example.com" from a URL, for a link with no title. */
 function hostOf(url: string): string {
   try {
@@ -159,7 +177,7 @@ export function attachSourceLinks(candidates: StoryCandidate[], pool: RetrievedI
     const links: SourceLink[] = [];
     for (const id of candidate.source_ids) {
       const item = byId.get(id);
-      if (!item?.url || links.some((l) => l.url === item.url)) continue;
+      if (!item?.url || !isReadingLink(item.url) || links.some((l) => l.url === item.url)) continue;
       links.push({ title: item.title?.trim() || hostOf(item.url), url: item.url });
       if (links.length === MAX_LINKS_PER_STORY) break;
     }
