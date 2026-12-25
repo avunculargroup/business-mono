@@ -123,11 +123,11 @@ describe('the Minute dependency boundary', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('has no database write path beyond the two the contract allows', () => {
+  it('has no database write path beyond the three the contract allows', () => {
     // Rule 1 of the compliance architecture: the app never captures a
     // subscriber's personal circumstances, and the enforcement is that there is
     // nowhere to put them. `apps/demo` asserts its write surface is empty; this
-    // app's is exactly two methods, so the equivalent assertion is that no
+    // app's is exactly three methods, so the equivalent assertion is that no
     // source file writes to a table directly.
     //
     // Matched on the query-builder shape — `.from('table')` followed by a
@@ -145,7 +145,7 @@ describe('the Minute dependency boundary', () => {
 
     expect(
       offenders.map((f) => f.replace(APP_ROOT, '')),
-      'Writes belong in ClientWriteRepository, which is two methods and no free '
+      'Writes belong in ClientWriteRepository, which is three methods and no free '
         + 'text. A write here is a write nobody reviewed against Rule 1.',
     ).toEqual([]);
   });

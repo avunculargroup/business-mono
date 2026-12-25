@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Fact } from '@platform/data';
 import {
   citationKey,
@@ -11,6 +11,7 @@ import {
   type StoredCitation,
   type StoredPack,
 } from '@/lib/prepare/store';
+import { placeMenu, type MenuPlacement } from '@/lib/menuPlacement';
 import styles from '../register.module.css';
 
 /**
@@ -41,6 +42,34 @@ export function CiteInAPack({
   const [packs, setPacks] = useState<StoredPack[] | null>(null);
   const [cited, setCited] = useState<Map<string, StoredCitation>>(new Map());
   const [open, setOpen] = useState(false);
+  const [placement, setPlacement] = useState<MenuPlacement>({ side: 'end' });
+  const citeRef = useRef<HTMLSpanElement>(null);
+  const menuRef = useRef<HTMLSpanElement>(null);
+
+  // Measured before paint, so the menu never shows on the wrong side first.
+  // The fact row wraps on a phone and puts the button near the left edge,
+  // where the desktop placement would run the menu off the screen.
+  useLayoutEffect(() => {
+    if (!open) return;
+
+    function place() {
+      const anchor = citeRef.current?.getBoundingClientRect();
+      const menu = menuRef.current;
+      if (!anchor || !menu) return;
+      setPlacement(
+        placeMenu({
+          anchorLeft: anchor.left,
+          anchorRight: anchor.right,
+          menuWidth: menu.offsetWidth,
+          viewportWidth: document.documentElement.clientWidth,
+        }),
+      );
+    }
+
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [open]);
 
   useEffect(() => {
     async function load() {
@@ -112,18 +141,33 @@ export function CiteInAPack({
   }
 
   return (
-    <span className={styles.cite}>
+    <span className={styles.cite} ref={citeRef}>
       <button
         type="button"
         className={styles.citeButton}
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => {
+          // Measure afresh on each open, from the unconstrained width.
+          setPlacement({ side: 'end' });
+          setOpen((current) => !current);
+        }}
         aria-expanded={open}
       >
         {cited.size > 0 ? `Cited in ${cited.size}` : 'Cite in a pack'}
       </button>
 
       {open ? (
-        <span className={styles.citeMenu} role="group" aria-label={`Cite ${fact.label}`}>
+        <span
+          ref={menuRef}
+          className={styles.citeMenu}
+          data-side={placement.side}
+          style={
+            placement.maxWidth === undefined
+              ? undefined
+              : { maxWidth: placement.maxWidth, minWidth: 0 }
+          }
+          role="group"
+          aria-label={`Cite ${fact.label}`}
+        >
           {packs.map((pack) => (
             <button
               key={pack.id}

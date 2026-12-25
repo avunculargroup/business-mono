@@ -1,5 +1,5 @@
-import { PageSkeleton } from '@platform/ui/PageSkeleton';
+import { PageLoading } from '@/components/app-shell/PageLoading';
 
 export default function Loading() {
-  return <PageSkeleton variant="detail" />;
+  return <PageLoading backHref="/crm/contacts" variant="detail" />;
 }

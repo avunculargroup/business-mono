@@ -157,7 +157,7 @@ Six things about it are load-bearing and easy to undo by accident:
   from implementation facts only (never `curator_notes`), filtered by `summaryDraft.ts`
   for the prohibited words and the `restricted_metrics` table, and retried once if the
   filter refuses it. It lands in the team-only `research_summary_drafts` table, never in
-  `client_summary`, and a trigger refuses clearance on an unedited draft.
+  `client_summary`, until a person clears it from the record's page.
 
 It resolves registered documents to URLs; it does **not** discover them. Discovery is
 reportWatch's job: a `report_watch` source bound to a research company

@@ -26,9 +26,14 @@ export async function middleware(request: NextRequest) {
     }
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims checks the session's signed token. Where the project signs with
+  // an asymmetric key it does so here, with the cached public key, instead of a
+  // round trip to Supabase Auth on every request and every link prefetch; with
+  // a shared-secret key it falls back to asking the server, as getUser did. It
+  // refreshes an expiring session either way. Pages still read the verified
+  // user through getPrincipal.
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims ?? null;
 
   const isLoginPage = request.nextUrl.pathname === '/login';
   // Public share links (/share/<id>) resolve files for unauthenticated

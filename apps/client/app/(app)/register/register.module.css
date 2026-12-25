@@ -214,6 +214,13 @@
   overflow: hidden;
 }
 
+/* Set by CiteInAPack when opening leftwards would run off the screen, as it
+   does on a phone once the fact row has wrapped. */
+.citeMenu[data-side='start'] {
+  right: auto;
+  left: 0;
+}
+
 .citeOption {
   font-family: var(--font-body);
   font-size: var(--text-sm);

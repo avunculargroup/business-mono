@@ -203,17 +203,14 @@ describe('setRegisterClearance', () => {
     expect(supabase.__buildersFor('research_companies')).toHaveLength(0);
   });
 
-  it('refuses to clear the drafted summary unedited, ahead of the trigger', async () => {
-    supabase.__setResponse('research_summary_drafts', {
-      data: { body: 'Holds bitcoin directly,\n with a custodian.' },
-      error: null,
+  it('clears the drafted summary as it stands', async () => {
+    const result = await setRegisterClearance('co-1', true, 'Holds bitcoin directly, with a custodian.');
+
+    expect(result).toEqual({ success: true });
+    expect(patch('research_companies')).toMatchObject({
+      client_cleared: true,
+      client_summary: 'Holds bitcoin directly, with a custodian.',
     });
-
-    // Re-flowing the draft's whitespace is not an edit.
-    const result = await setRegisterClearance('co-1', true, ' Holds bitcoin  directly, with a custodian. ');
-
-    expect(result.error).toMatch(/drafted summary, unedited/);
-    expect(supabase.__buildersFor('research_companies')).toHaveLength(0);
   });
 
   it('clears an edited draft', async () => {

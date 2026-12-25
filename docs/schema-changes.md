@@ -16,6 +16,19 @@ were already allowed, so `ecosystem_changes` is unchanged.
 
 ---
 
+## 2026-12-25 — A drafted register summary can be cleared as it stands
+
+`20261225100000_allow_clearing_drafted_summary.sql` drops the `refuse_unedited_summary_draft`
+trigger from `research_companies`, and `setRegisterClearance` drops its matching check. Making a
+record visible to subscribers was refused whenever the summary still matched Rex's draft, so a
+draft that was already right could only be cleared after a token edit, which proved nothing about
+whether it had been read. Clearing still needs an internal record and a non-blank summary
+(`client_clearance_needs_review`) and still records who cleared it and when. The draft is still
+filtered for prohibited words and restricted metrics before it is stored, and
+`research_summary_drafts` stays team-only.
+
+---
+
 ## 2026-12-25 — News vector search judges undated items by when they were saved
 
 `20261225050000_vector_search_news_undated_window.sql` changes the date window in
@@ -166,6 +179,23 @@ constraints or types change, so `schema.sql` and the generated types are untouch
 Why: `weekly` polls only on Mondays (`isDue` in `runIndicatorPoll.ts`), so a new monthly print
 could sit up to six days before it landed. FRED requests cost nothing, and the ABS monthly
 series already poll daily for the same reason. AU Broad Money stays weekly.
+
+---
+
+## 2026-12-14 — Minute usage counts
+
+`20261214100000_client_usage_counts.sql` adds `client_section_visits` (seat, account, a
+`section` from a closed list, `visited_on`, unique per seat, section and day), a
+`SECURITY DEFINER` trigger `touch_client_last_seen()` that sets `client_users.last_seen_at` on
+insert (revoked from anon and authenticated), a nullable `prepare_generations.client_user_id`
+with the subscriber insert policy now also requiring `client_user_id = auth.uid()`, and two
+`security_invoker` views: `v_client_usage` (per seat) and `v_client_brief_weekly` (per ISO week
+and edition).
+
+Why: the Minute go/no-go review needs last seen, sections opened and packs exported per
+subscriber. Counts only: no column holds a URL or anything a subscriber typed. Subscribers
+insert their own visit rows and read none; team members read everything via `is_team_member()`.
+See [`features/client-app/build-progress.md`](./features/client-app/build-progress.md#2026-12-14--usage-counts-for-the-gono-go-review).
 
 ---
 

@@ -1,5 +1,5 @@
-import { PageSkeleton } from '@platform/ui/PageSkeleton';
+import { PageLoading } from '@/components/app-shell/PageLoading';
 
-export default function TemplateDetailLoading() {
-  return <PageSkeleton variant="detail" />;
+export default function Loading() {
+  return <PageLoading backHref="/discovery/templates" variant="detail" />;
 }

@@ -4,6 +4,7 @@ import type { ClientRegisterEntry } from '@platform/data';
 import { EmptyDay } from '@/components/EmptyDay';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
+import { noteVisit } from '@/lib/usage';
 import page from '@/components/Page.module.css';
 import styles from './register.module.css';
 
@@ -25,6 +26,7 @@ export default async function RegisterPage() {
     requireClientRepositories(),
     requireClientEdition(),
   ]);
+  noteVisit(repositories, 'register');
   const entries = await repositories.register.list(readContext());
 
   const byTier = new Map<string, ClientRegisterEntry[]>();

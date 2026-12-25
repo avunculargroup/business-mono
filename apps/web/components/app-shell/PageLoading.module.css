@@ -1,0 +1,36 @@
+/* The title placeholder for a page titled by its record. Sized to the real
+   title (Playfair at --text-xl) so the bar does not change height. */
+.title {
+  width: 240px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-subtle);
+  /* Hidden for the first 120 ms, like the skeleton below it. Visibility, not
+     opacity, so it does not fight the pulse. */
+  animation:
+    appear 0s 120ms both,
+    pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes appear {
+  from { visibility: hidden; }
+  to { visibility: visible; }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+@media (max-width: 767px) {
+  .title {
+    width: 50vw;
+    height: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .title {
+    animation: appear 0s 120ms both;
+  }
+}

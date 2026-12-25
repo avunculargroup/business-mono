@@ -53,6 +53,7 @@ export type {
 } from './repositories/campaigns';
 export {
   CLIENT_READ_DOMAINS,
+  CLIENT_SECTIONS,
   HEADLINE_CATEGORIES,
   HEADLINES_STALE_AFTER_DAYS,
   compareHeadlines,
@@ -80,6 +81,7 @@ export type {
   ClientSignalRepository,
   ClientSubscription,
   ClientType,
+  ClientSection,
   ClientWriteRepository,
   CompanyIdentity,
   CompanyProfile,
