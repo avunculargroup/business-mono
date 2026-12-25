@@ -6,6 +6,19 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-26 — The Treasury Note: send a test, schedule or send from HQ
+
+`20261226090000_newsletter_mailjet_send.sql` adds six nullable columns to `newsletter_runs`:
+`mailjet_test_sent_at`, `mailjet_test_recipients`, `mailjet_scheduled_for`, `mailjet_sent_at`,
+`mailjet_sent_by` and `mailjet_recipient_count`. Once a run has handed its issue to Mailjet as a
+draft, HQ's newsletter review (step 4, "In Mailjet") offers Send test, Schedule and Send now. Each is
+a director's own press; Schedule and Send show the list and its subscriber count and ask for a
+confirm first. The server actions read the campaign live from Mailjet before every write, check it
+is still a draft and that the list size matches what was confirmed, and then record what was done
+here so the pane can say where the issue stands and drop it a day after it went out. Mailjet stays
+the source of truth for the campaign. No agent sends: `apps/agents/src/lib/mailjet.ts` still only
+makes drafts.
+
 ## 2026-12-25 — Content lifecycle: draft until scheduled, and per-owner edit rights
 
 `20261225130000_content_lifecycle_ownership.sql` does three things.

@@ -3,9 +3,11 @@
  *
  * This module only ever creates a *draft* campaign and fills in its content.
  * It never sends, schedules or tests a campaign: sending stays a person's
- * press of Send in Mailjet, after they've looked at the draft. Keep it that
- * way — there is deliberately no function here that calls /send, /schedule or
- * /test, and the tests assert the only endpoints hit are the two below.
+ * press, either of Send in Mailjet or of Send test, Schedule or Send now in
+ * HQ's newsletter review (apps/web/lib/newsletter/mailjetCampaign.ts). Keep it
+ * that way: no agent sends, so there is deliberately no function here that
+ * calls /send, /schedule or /test, and the tests assert the only endpoints hit
+ * are the two below.
  *
  * Env (all on the agents service in Railway):
  *   MAILJET_API_KEY       Public API key (Mailjet → Account settings → API keys)

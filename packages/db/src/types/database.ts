@@ -5092,6 +5092,12 @@ export type Database = {
           id: string
           mailjet_draft_id: string | null
           mailjet_handed_off_at: string | null
+          mailjet_recipient_count: number | null
+          mailjet_scheduled_for: string | null
+          mailjet_sent_at: string | null
+          mailjet_sent_by: string | null
+          mailjet_test_recipients: string[] | null
+          mailjet_test_sent_at: string | null
           mailjet_handoff: boolean
           notes: string | null
           pending_decision: Json | null
@@ -5123,6 +5129,12 @@ export type Database = {
           id?: string
           mailjet_draft_id?: string | null
           mailjet_handed_off_at?: string | null
+          mailjet_recipient_count?: number | null
+          mailjet_scheduled_for?: string | null
+          mailjet_sent_at?: string | null
+          mailjet_sent_by?: string | null
+          mailjet_test_recipients?: string[] | null
+          mailjet_test_sent_at?: string | null
           mailjet_handoff?: boolean
           notes?: string | null
           pending_decision?: Json | null
@@ -5153,6 +5165,12 @@ export type Database = {
           id?: string
           mailjet_draft_id?: string | null
           mailjet_handed_off_at?: string | null
+          mailjet_recipient_count?: number | null
+          mailjet_scheduled_for?: string | null
+          mailjet_sent_at?: string | null
+          mailjet_sent_by?: string | null
+          mailjet_test_recipients?: string[] | null
+          mailjet_test_sent_at?: string | null
           mailjet_handoff?: boolean
           notes?: string | null
           pending_decision?: Json | null

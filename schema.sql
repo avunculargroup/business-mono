@@ -2095,6 +2095,14 @@ CREATE TABLE newsletter_runs (
   from_bts              JSONB,
   mailjet_draft_id      TEXT,
   mailjet_handed_off_at TIMESTAMPTZ,
+  -- Sending from HQ (migration: 20261226090000_newsletter_mailjet_send): what a
+  -- director did with the draft from the review pane. Mailjet holds the campaign.
+  mailjet_test_sent_at    TIMESTAMPTZ,
+  mailjet_test_recipients TEXT[],
+  mailjet_scheduled_for   TIMESTAMPTZ,
+  mailjet_sent_at         TIMESTAMPTZ,
+  mailjet_sent_by         UUID,
+  mailjet_recipient_count INT,
   started_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   completed_at        TIMESTAMPTZ,
   updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),

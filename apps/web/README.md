@@ -35,7 +35,7 @@ authenticated team member read/write across the app tables, so one user sees eve
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | App cannot start |
 | `OPENROUTER_API_KEY` | No | Dashboard credits card reads "Credits unavailable" |
 | `VERCEL_ANALYTICS_TOKEN` / `VERCEL_TEAM_ID` / `VERCEL_WEBSITE_PROJECT_ID` | No | Dashboard Website card reads "Not connected to Vercel yet" |
-| `MAILJET_API_KEY` / `MAILJET_SECRET_KEY` / `MAILJET_LIST_ID` / `MAILJET_MINUTE_LIST_ID` | No | Dashboard Subscribers card reads "Not connected to Mailjet yet"; a list with no id is left off |
+| `MAILJET_API_KEY` / `MAILJET_SECRET_KEY` / `MAILJET_LIST_ID` / `MAILJET_MINUTE_LIST_ID` | No | Dashboard Subscribers card reads "Not connected to Mailjet yet"; a list with no id is left off. Without the keys, the newsletter review's Mailjet step says HQ isn't connected and can't test, schedule or send |
 | `OPENAI_API_KEY` | No | Podcast transcript search fails with a humane message |
 | `NEXT_PUBLIC_RESEARCH_INBOUND_DOMAIN` | No | Inbound-address preview defaults to `btreasury.com.au` |
 | `LINKEDIN_CLIENT_ID` / `LINKEDIN_CLIENT_SECRET` | No | LinkedIn "Connect" returns `?error=not_configured` |
