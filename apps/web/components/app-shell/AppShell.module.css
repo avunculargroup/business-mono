@@ -1,6 +1,10 @@
 .shell {
   display: flex;
   height: 100vh;
+  /* On a phone, 100vh is the height with the browser's toolbars hidden, so
+     while they show, the foot of <main> (and any bar stuck to it) sits under
+     them and can't be scrolled into view. dvh follows the visible height. */
+  height: 100dvh;
 }
 
 .main {
