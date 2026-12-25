@@ -4,6 +4,7 @@ import { randomUUID } from 'crypto';
 import { supabase, contentVectorSearch, newsVectorSearch } from '@platform/db';
 import { stepRequestContext } from '../../config/model.js';
 import { rex } from '../../agents/researcher/index.js';
+import { assertShortlistParsed } from './storySelection.js';
 import { charlie } from '../../agents/contentCreator/index.js';
 import { editor } from '../../agents/editorial/index.js';
 import { embedText } from '../../lib/contentEmbeddings.js';
@@ -200,14 +201,19 @@ Use the item ids in source_ids (and the news urls when citing). Generate a uniqu
       rex_editorial_note: 'Story selection failed — no candidates produced.',
     };
 
+    // No tools: the pool above is the whole input. With tools on, Rex ran his
+    // own news searches instead, and his answer never came back as a shortlist
+    // (24 Dec 2026).
     const response = await rex.generate([{ role: 'user', content: prompt }], {
       requestContext: stepRequestContext('newsletter.story_selection'),
+      toolChoice: 'none',
       structuredOutput: {
         schema: storyShortlistSchema,
         errorStrategy: 'fallback',
         fallbackValue: fallback,
       },
     });
+    assertShortlistParsed(response);
 
     // Ensure every candidate has a story_id even if the model omitted one.
     const shortlist = coerceToSchema(storyShortlistSchema, response.object ?? fallback);
@@ -288,6 +294,7 @@ Apply the instruction and return the revised shortlist. Keep ${input.storyCount}
 
       const response = await rex.generate([{ role: 'user', content: prompt }], {
         requestContext: stepRequestContext('newsletter.story_rerank'),
+        toolChoice: 'none',
         structuredOutput: {
           schema: storyShortlistSchema,
           errorStrategy: 'fallback',
