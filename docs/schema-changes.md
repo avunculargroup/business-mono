@@ -6,6 +6,16 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-25 — GitHub repository status watch
+
+`20261225110000_ecosystem_github_repo_watch.sql` adds `github_repo` to the `ecosystem_watches.watch_type`
+CHECK. The new adapter reads the repository itself, not its releases: it reports when the repo is
+archived (`discontinuity`), when the licence GitHub detects changes (`policy_change`), and when no new
+version has appeared for longer than the watch's `silence_days` (`staleness`). All three change types
+were already allowed, so `ecosystem_changes` is unchanged.
+
+---
+
 ## 2026-12-25 — News vector search judges undated items by when they were saved
 
 `20261225050000_vector_search_news_undated_window.sql` changes the date window in

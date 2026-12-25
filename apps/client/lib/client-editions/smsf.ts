@@ -30,8 +30,7 @@ export const SMSF: ClientEditionConfig = {
       ...SHARED_COPY.ledes,
       signals:
         'Changes at custodians, exchanges, regulators and standard-setters, each dated and '
-        + 'sourced. Register changes, overdue attestations and end of service notices are '
-        + 'listed first.',
+        + 'sourced. Register changes, missing updates and services ending are listed first.',
       library:
         'Reference notes for trustees, covering the trust deed, the sole purpose test, keeping '
         + 'fund assets separate and the 30 June valuation.',

@@ -33,6 +33,7 @@ import type {
   QueryOptions,
   ReadContext,
   Signal,
+  SignalAdvisory,
   SignalRelease,
   SignalReleaseNotes,
 } from '@platform/data';
@@ -385,8 +386,10 @@ function toSignal(row: SignalRow): Signal {
   // change types use the state names.
   const previous =
     payload['previous_state'] ?? payload['previous'] ?? payload['from'] ?? payload['old_version'];
+  // An advisory is named by its CVE where it has one, else its GHSA id.
   const current =
-    payload['current_state'] ?? payload['current'] ?? payload['to'] ?? payload['new_version'];
+    payload['current_state'] ?? payload['current'] ?? payload['to'] ?? payload['new_version']
+    ?? (row.change_type === 'advisory' ? (payload['cve_id'] ?? payload['ghsa_id']) : undefined);
   const observedAt = row.occurred_at ?? row.detected_at ?? '';
 
   return {
@@ -409,6 +412,20 @@ function toSignal(row: SignalRow): Signal {
     },
     isAbsenceSignal: isAbsence(row.change_type),
     release: row.change_type === 'release' ? toRelease(payload) : null,
+    advisory: row.change_type === 'advisory' ? toAdvisory(payload) : null,
+  };
+}
+
+function shortText(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() !== '' && value.length <= 80 ? value.trim() : null;
+}
+
+/** The published fields of an advisory payload; anything not a short string reads as absent. */
+function toAdvisory(payload: Record<string, unknown>): SignalAdvisory {
+  return {
+    severity: shortText(payload['severity']),
+    affectedRange: shortText(payload['affected_range']),
+    patchedVersions: shortText(payload['patched_versions']),
   };
 }
 

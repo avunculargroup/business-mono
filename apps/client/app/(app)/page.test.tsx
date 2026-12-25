@@ -123,6 +123,7 @@ describe('BriefPage as an edition', () => {
     provenance: { sourceName: 'Provider site', asAt: '2026-12-10', basis: 'observed' },
     isAbsenceSignal: false,
     release: null,
+    advisory: null,
   };
 
   function withBriefs(base: Brief, recent: Brief[], signals: Signal[] = []) {

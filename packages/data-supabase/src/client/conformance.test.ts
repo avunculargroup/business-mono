@@ -439,6 +439,44 @@ describe('the client adapter beyond the conformance suite', () => {
     });
   });
 
+  it('names an advisory by its CVE and carries the fields it publishes', async () => {
+    const signal = await signalFrom({
+      change_type: 'advisory',
+      title: 'firmware advisory GHSA-cfgh-23f4-mpqr',
+      payload: {
+        ghsa_id: 'GHSA-cfgh-23f4-mpqr',
+        cve_id: 'CVE-2026-31337',
+        severity: 'high',
+        affected_range: '< 5.6.0',
+        patched_versions: '5.6.0',
+      },
+    });
+
+    expect(signal.currentState).toBe('CVE-2026-31337');
+    expect(signal.advisory).toEqual({ severity: 'high', affectedRange: '< 5.6.0', patchedVersions: '5.6.0' });
+    expect(signal.release).toBeNull();
+  });
+
+  it('falls back to the GHSA id for an advisory with no CVE', async () => {
+    const signal = await signalFrom({
+      change_type: 'advisory',
+      payload: { ghsa_id: 'GHSA-wxvr-2345-6789', cve_id: null, severity: 'low' },
+    });
+
+    expect(signal.currentState).toBe('GHSA-wxvr-2345-6789');
+    expect(signal.advisory).toEqual({ severity: 'low', affectedRange: null, patchedVersions: null });
+  });
+
+  it('shows a licence change as old licence to new', async () => {
+    const signal = await signalFrom({
+      change_type: 'policy_change',
+      payload: { content_kind: 'licence', previous_state: 'MIT', current_state: 'GPL-3.0' },
+    });
+
+    expect([signal.previousState, signal.currentState]).toEqual(['MIT', 'GPL-3.0']);
+    expect(signal.advisory).toBeNull();
+  });
+
   it('gives every other change type no release facts', async () => {
     expect((await signalFrom({ change_type: 'regulatory_change' })).release).toBeNull();
   });

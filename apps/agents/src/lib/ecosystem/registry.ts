@@ -7,8 +7,15 @@
 import type { EcosystemAdapter } from './types.js';
 import { githubReleaseAdapter } from './adapters/githubRelease.js';
 import { attestationAdapter } from './adapters/attestation.js';
+import { githubAdvisoryAdapter } from './adapters/githubAdvisory.js';
+import { githubRepoAdapter } from './adapters/githubRepo.js';
 
-const ADAPTERS: EcosystemAdapter[] = [githubReleaseAdapter, attestationAdapter];
+const ADAPTERS: EcosystemAdapter[] = [
+  githubReleaseAdapter,
+  githubAdvisoryAdapter,
+  githubRepoAdapter,
+  attestationAdapter,
+];
 
 const BY_TYPE = new Map(ADAPTERS.map((adapter) => [adapter.watchType, adapter]));
 

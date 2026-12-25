@@ -105,3 +105,33 @@
 .rail a {
   color: var(--color-text-secondary);
 }
+
+/* Plain explanations under the feed: quiet, secondary, read once. */
+.glossary {
+  margin-top: var(--space-8);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-border);
+}
+
+.glossaryTitle {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  margin-bottom: var(--space-3);
+}
+
+.glossaryEntry {
+  display: grid;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+}
+
+.glossaryEntry dt {
+  font-weight: 600;
+}
+
+.glossaryEntry dd {
+  margin: 0;
+  color: var(--color-text-secondary);
+}

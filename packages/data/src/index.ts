@@ -100,6 +100,7 @@ export type {
   PrepareTemplate,
   ResolvedFacts,
   Signal,
+  SignalAdvisory,
   SignalQuery,
   SignalRelease,
   SignalReleaseNotes,

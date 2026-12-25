@@ -14,6 +14,7 @@ export const EcosystemWatchType = {
   REGULATORY_REGISTER: 'regulatory_register',
   GITHUB_RELEASE:      'github_release',
   GITHUB_ADVISORY:     'github_advisory',
+  GITHUB_REPO:         'github_repo',
   RSS:                 'rss',
   NEWSLETTER:          'newsletter',
   STATUS_PAGE:         'status_page',
@@ -46,12 +47,27 @@ export interface GithubReleaseConfig {
   owner: string;
   repo: string;
   include_prereleases?: boolean;
-  track?: 'releases' | 'tags';
+  /** `auto` reads Releases and falls back to tags for a repo that publishes none. */
+  track?: 'releases' | 'tags' | 'auto';
+  /**
+   * Regular expression a tag must match to be followed, for repos that tag
+   * several products. A capture group, if present, is the version shown.
+   */
+  tag_pattern?: string;
 }
 
 export interface GithubAdvisoryConfig {
   owner: string;
   repo: string;
+}
+
+// The repository itself: whether it is archived, its licence, and whether a
+// new version has appeared within the expected gap.
+export interface GithubRepoConfig {
+  owner: string;
+  repo: string;
+  /** Days without a new release before the silence is reported. Default 365. */
+  silence_days?: number;
 }
 
 export interface RssConfig {
@@ -114,6 +130,7 @@ export interface RegulatoryRegisterConfig {
 export type EcosystemWatchConfig =
   | GithubReleaseConfig
   | GithubAdvisoryConfig
+  | GithubRepoConfig
   | RssConfig
   | NewsletterWatchConfig
   | StatusPageConfig
@@ -127,6 +144,7 @@ export interface EcosystemWatchConfigByType {
   regulatory_register: RegulatoryRegisterConfig;
   github_release:      GithubReleaseConfig;
   github_advisory:     GithubAdvisoryConfig;
+  github_repo:         GithubRepoConfig;
   rss:                 RssConfig;
   newsletter:          NewsletterWatchConfig;
   status_page:         StatusPageConfig;
@@ -217,7 +235,19 @@ export interface AdvisoryPayload {
   cve_id?: string | null;
   severity: string;
   affected_range?: string;
+  /** The versions the advisory says resolve it, as published. */
+  patched_versions?: string | null;
   published_at?: string;
+  url?: string;
+}
+
+// A licence change on a watched repository, read from GitHub's SPDX detection.
+// Named previous_state/current_state so the client shows it as old → new.
+export interface LicenceChangePayload {
+  content_kind: 'licence';
+  previous_state: string;
+  current_state: string;
+  repo: string;
   url?: string;
 }
 
@@ -285,6 +315,7 @@ export type EcosystemChangePayload =
   | StalenessPayload
   | DiscontinuityPayload
   | PolicyChangePayload
+  | LicenceChangePayload
   | IncidentPayload
   | RegulatoryChangePayload
   | CorporateEventPayload
@@ -296,6 +327,7 @@ export const ECOSYSTEM_WATCH_TYPE_LABELS: Record<EcosystemWatchType, string> = {
   regulatory_register: 'Regulatory register',
   github_release:      'GitHub releases',
   github_advisory:     'GitHub advisories',
+  github_repo:         'GitHub repository status',
   rss:                 'RSS feed',
   newsletter:          'Email newsletter',
   status_page:         'Status page',

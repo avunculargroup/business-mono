@@ -275,6 +275,18 @@ export interface Signal {
   isAbsenceSignal: boolean;
   /** Set on a `release` only: what the vendor published, read from the release itself. */
   release: SignalRelease | null;
+  /** Set on an `advisory` only: the facts the advisory publishes. */
+  advisory: SignalAdvisory | null;
+}
+
+/** A published security advisory, as its publisher wrote the fields. */
+export interface SignalAdvisory {
+  /** The severity the publisher assigned, such as `high`. Their word, not ours. */
+  severity: string | null;
+  /** The versions the advisory lists as affected, as written, e.g. `< 5.6.0`. */
+  affectedRange: string | null;
+  /** The versions the advisory lists as patched, as written. */
+  patchedVersions: string | null;
 }
 
 /**
