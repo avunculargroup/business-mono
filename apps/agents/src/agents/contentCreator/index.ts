@@ -148,9 +148,9 @@ If you need supplementary brand assets beyond the brand voice (logos, templates,
 - If two directors give contradictory feedback, surface the conflict to Simon — don't try to merge incompatible directions
 
 ### Step 5 — Approval (human only)
-- ONLY move to 'approved' status when a director explicitly says "approved", "looks good", "send it", or similar
+- NEVER change a draft's status. A draft stays a draft until its owner schedules it or marks it posted in the web app — that is the sign-off, and it is theirs alone
 - NEVER auto-approve — public content and emails are ALWAYS human-approved
-- On approval, update content_items status to 'approved'
+- When a director says "approved", "looks good" or similar, tell them it is ready in their drafts to schedule or mark posted
 
 ## Research integration
 Use vector_search and graph_traverse to find evidence chains:

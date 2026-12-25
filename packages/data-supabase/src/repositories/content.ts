@@ -6,6 +6,7 @@ import type {
   ContentImage,
   ContentImageRequest,
   ContentListOptions,
+  ContentOwnership,
   ContentRepository,
   ContentSibling,
   ContentStatusCounts,
@@ -30,16 +31,36 @@ import type { SupabaseAdapterContext } from '../adapterContext';
  * parsing this at the type level.
  */
 const CARD_COLUMNS =
-  'id, slug, title, type, status, body, source, news_item_id, created_at, updated_at, scheduled_for, publish_error, created_by, campaign_id, social_account_id, campaigns(name), social_accounts(display_name, platform), content_images(is_selected, review_outcome, thread_segment_id)' as const;
+  'id, slug, title, type, status, body, source, news_item_id, created_at, updated_at, scheduled_for, publish_error, created_by, campaign_id, social_account_id, campaigns(name), social_accounts(display_name, platform, team_member_id), content_images(is_selected, review_outcome, thread_segment_id)' as const;
 
+/**
+ * The owner of an item is the owner of its social account. Two foreign keys
+ * from social_accounts reach team_members (team_member_id and created_by), so
+ * the embed names the one it means.
+ */
 const GATE_COLUMNS =
-  'status, type, body, approved_by, compliance_status, is_thread, social_account_id' as const;
+  'status, type, body, approved_by, compliance_status, is_thread, social_account_id, social_accounts(team_member_id, owner:team_members!social_accounts_team_member_id_fkey(full_name))' as const;
 
 const EDIT_GUARD_COLUMNS =
-  'status, is_thread, campaign_id, social_account_id, publish_locked_at' as const;
+  'status, is_thread, campaign_id, social_account_id, publish_locked_at, social_accounts(team_member_id, owner:team_members!social_accounts_team_member_id_fkey(full_name))' as const;
 
 const DETAIL_COLUMNS =
-  'id, slug, title, type, status, body, source, is_thread, social_account_id, scheduled_for, published_at, publish_error, created_at, updated_at, compliance_status, compliance_rationale, news_item_id, social_accounts(display_name, platform)' as const;
+  'id, slug, title, type, status, body, source, is_thread, social_account_id, scheduled_for, published_at, publish_error, created_at, updated_at, compliance_status, compliance_rationale, news_item_id, approved_by, approved_at, social_accounts(display_name, platform, team_member_id, owner:team_members!social_accounts_team_member_id_fkey(full_name)), approver:team_members!content_items_approved_by_fkey(full_name)' as const;
+
+/** The account embed the gate, the guard and the detail read ownership from. */
+type OwnerEmbed = {
+  team_member_id: string | null;
+  owner?: { full_name: string | null } | null;
+} | null;
+
+/** Ownership from the embedded account. No account, or no owner on it, is shared. */
+function toOwnership(account: OwnerEmbed | undefined): ContentOwnership {
+  const ownerTeamMemberId = account?.team_member_id ?? null;
+  return {
+    ownerTeamMemberId,
+    ownerName: ownerTeamMemberId ? (account?.owner?.full_name ?? null) : null,
+  };
+}
 
 /** The excerpt the distiller reads. Long enough to judge, short enough to store. */
 const EXCERPT_MAX = 500;
@@ -277,7 +298,7 @@ type CardRow = {
   created_at: string;
   updated_at: string;
   campaigns: { name: string } | null;
-  social_accounts: { display_name: string | null; platform: string | null } | null;
+  social_accounts: { display_name: string | null; platform: string | null; team_member_id?: string | null } | null;
   content_images: Array<Pick<ImageRow, 'is_selected' | 'review_outcome'> & { thread_segment_id: string | null }> | null;
 };
 
@@ -301,6 +322,7 @@ function toCard(row: CardRow): ContentCard {
     campaignName: row.campaigns?.name ?? null,
     accountName: row.social_accounts?.display_name ?? null,
     platform: row.social_accounts?.platform ?? null,
+    ownerTeamMemberId: row.social_accounts?.team_member_id ?? null,
     newsItemId: row.news_item_id,
     source: row.source,
     createdAt: row.created_at,
@@ -365,7 +387,13 @@ export function createContentRepository(adapter: SupabaseAdapterContext): Conten
         readSiblings(client, item),
       ]);
 
-      const account = (item as unknown as { social_accounts: CardRow['social_accounts'] }).social_accounts;
+      const embeds = item as unknown as {
+        social_accounts: (CardRow['social_accounts'] & OwnerEmbed) | null;
+        approver: { full_name: string | null } | null;
+        approved_by: string | null;
+        approved_at: string | null;
+      };
+      const account = embeds.social_accounts;
 
       return {
         id: item.id,
@@ -390,6 +418,10 @@ export function createContentRepository(adapter: SupabaseAdapterContext): Conten
         source: item.source,
         accountName: account?.display_name ?? null,
         platform: account?.platform ?? null,
+        ...toOwnership(account),
+        approvedBy: embeds.approved_by ?? null,
+        approvedByName: embeds.approved_by ? (embeds.approver?.full_name ?? null) : null,
+        approvedAt: embeds.approved_at ?? null,
         complianceStatus: item.compliance_status,
         complianceRationale: item.compliance_rationale,
         newsItemId: item.news_item_id,
@@ -486,6 +518,7 @@ export function createContentRepository(adapter: SupabaseAdapterContext): Conten
         socialAccountId: item.social_account_id,
         credentialExpiresAt: credential.data?.expires_at ?? null,
         maxChars: spec.data?.max_chars ?? null,
+        ...toOwnership((item as unknown as { social_accounts: OwnerEmbed }).social_accounts),
       };
     },
 
@@ -503,6 +536,7 @@ export function createContentRepository(adapter: SupabaseAdapterContext): Conten
         status: data.status as ContentStatus,
         isThread: data.is_thread ?? false,
         isPublishLocked: data.publish_locked_at !== null,
+        ...toOwnership((data as unknown as { social_accounts: OwnerEmbed }).social_accounts),
       };
     },
 
@@ -598,11 +632,45 @@ export function createContentRepository(adapter: SupabaseAdapterContext): Conten
         .update({
           status: 'scheduled',
           scheduled_for: when.toISOString(),
+          // Scheduling is the sign-off. Whoever schedules is the approver, read
+          // from the bound principal rather than taken from the caller.
+          approved_by: principal.userId,
+          approved_at: new Date().toISOString(),
           // A re-schedule has to clear the previous failure, or the card keeps
           // showing an error for an attempt that is no longer pending.
           publish_error: null,
           publish_attempts: 0,
           publish_locked_at: null,
+        })
+        .eq('id', id);
+
+      if (error) throw error;
+    },
+
+    async unschedule(id: string): Promise<void> {
+      // Compliance stays as it is: an edit resets it through updateBody.
+      const { error } = await client
+        .from('content_items')
+        .update({
+          status: 'draft',
+          scheduled_for: null,
+          approved_by: null,
+          approved_at: null,
+        })
+        .eq('id', id);
+
+      if (error) throw error;
+    },
+
+    async markPosted(id: string): Promise<void> {
+      const now = new Date().toISOString();
+      const { error } = await client
+        .from('content_items')
+        .update({
+          status: 'published',
+          approved_by: principal.userId,
+          approved_at: now,
+          published_at: now,
         })
         .eq('id', id);
 

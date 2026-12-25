@@ -125,6 +125,7 @@ export type {
   ContentImageVerdict,
   ContentEditGuard,
   ContentListOptions,
+  ContentOwnership,
   ContentRepository,
   ContentSibling,
   ContentStatusCounts,

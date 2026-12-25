@@ -90,3 +90,13 @@ export function buildThreadSegmentRows(
     char_count: charCountOf(s.body),
   }));
 }
+
+/**
+ * The Gate 3 approve write. It releases the gate — the variant leaves the
+ * editor queue — and nothing else: the row stays a draft, and its owner signs
+ * it off by scheduling it, which stamps approved_by then. Writing
+ * status/approved_by here would sign off a post on the owner's behalf.
+ */
+export function variantGateReleaseUpdate(): { gate_state: null; pending_decision: null } {
+  return { gate_state: null, pending_decision: null };
+}

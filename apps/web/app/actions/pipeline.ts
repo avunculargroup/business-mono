@@ -6,15 +6,21 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { humanizeError } from '@/lib/errors';
 import { parseForm } from '@/lib/forms';
+import { createSupabaseRepositories, resolveReadContext } from '@platform/data-supabase';
+import { canActOn, ownerRefusal } from '@/lib/content/ownership';
 
 // The insight pipeline reuses content_items filtered to type='linkedin'.
 // This action file handles the pipeline-specific fields (pain_point_id, score, research_links)
 // in addition to the standard content fields.
+//
+// The board moves an item only between idea and draft. Scheduling is the
+// owner's sign-off and happens on /content (scheduleContent / markContentPosted),
+// so a pipeline action never sets scheduled or published.
 
 const pipelineSchema = z.object({
   title:         z.string().min(1, 'Title is required'),
   body:          z.string().optional(),
-  status:        z.enum(['idea', 'draft', 'review', 'approved', 'published', 'archived']).default('idea'),
+  status:        z.enum(['idea', 'draft']).default('idea'),
   pain_point_id: z.string().uuid().optional().or(z.literal('')),
   score:         z.coerce.number().int().min(0).max(100).optional().or(z.literal('')),
   topic_tags:    z.string().optional(),
@@ -22,6 +28,24 @@ const pipelineSchema = z.object({
   scheduled_for: z.string().optional(),
   assigned_to:   z.string().uuid().optional().or(z.literal('')),
 });
+
+type Supabase = Extract<Awaited<ReturnType<typeof getAuthedClient>>, { ok: true }>['supabase'];
+
+/**
+ * The refusal for changing an existing pipeline item, or null. The same rules
+ * as the content inbox: only the owner (or anyone, on a shared item) may change
+ * it, and a stage move is only ever between idea and draft.
+ */
+async function refuseChange(supabase: Supabase, userId: string, id: string, movesStage: boolean): Promise<string | null> {
+  const { content } = createSupabaseRepositories(supabase, { kind: 'team', userId });
+  const guard = await content.getEditGuard(resolveReadContext(), id);
+  if (!guard) return 'That item could not be found.';
+  if (!canActOn({ ownerId: guard.ownerTeamMemberId, userId })) return ownerRefusal(guard.ownerName);
+  if (movesStage && guard.status !== 'idea' && guard.status !== 'draft') {
+    return 'This post is scheduled or posted. Change it from Content.';
+  }
+  return null;
+}
 
 function parseTags(raw: string | undefined): string[] {
   if (!raw) return [];
@@ -79,7 +103,9 @@ export async function updatePipelineItem(id: string, formData: FormData) {
 
   const auth = await getAuthedClient();
   if (!auth.ok) return { error: auth.error };
-  const { supabase } = auth;
+  const { supabase, user } = auth;
+  const refusal = await refuseChange(supabase, user.id, id, parsed.data.status !== undefined);
+  if (refusal) return { error: refusal };
   const updateData: Record<string, unknown> = {};
 
   for (const [key, value] of Object.entries(parsed.data)) {
@@ -99,9 +125,14 @@ export async function updatePipelineItem(id: string, formData: FormData) {
 }
 
 export async function movePipelineItem(id: string, status: string) {
+  if (status !== 'idea' && status !== 'draft') {
+    return { error: 'Schedule or mark the post as posted from Content.' };
+  }
   const auth = await getAuthedClient();
   if (!auth.ok) return { error: auth.error };
-  const { supabase } = auth;
+  const { supabase, user } = auth;
+  const refusal = await refuseChange(supabase, user.id, id, true);
+  if (refusal) return { error: refusal };
   const { error } = await supabase
     .from('content_items')
     .update({ status })

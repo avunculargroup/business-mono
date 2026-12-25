@@ -170,7 +170,7 @@ export const variantGateWebTrace: TraceBundle = {
       table: 'content_items',
       rowSummary: {
         step: 'persist',
-        status: 'review',
+        status: 'draft',
         compliance_status: 'cleared',
         is_thread: false,
         type: 'linkedin',

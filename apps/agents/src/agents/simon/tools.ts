@@ -110,7 +110,8 @@ export const emailDraft = createTool({
       .insert({
         title: context.subject,
         type: 'email',
-        status: 'review',
+        // A draft until a director sends it; source/created_by already say Simon wrote it.
+        status: 'draft',
         body: `To: ${context.to}\n\n${context.body}`,
       } as never)
       .select()
@@ -120,7 +121,7 @@ export const emailDraft = createTool({
     return {
       draftId: (data as { id: string }).id,
       requiresApproval: true,
-      message: 'Email draft saved — awaiting director approval before send',
+      message: 'Email draft saved to drafts — awaiting director',
     };
   },
 });

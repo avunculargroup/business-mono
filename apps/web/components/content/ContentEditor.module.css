@@ -65,6 +65,13 @@
   font-family: var(--font-mono);
 }
 
+/* A non-owner's one line of context: whose post it is and why it is read-only. */
+.ownerNote {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
 .actions {
   grid-area: actions;
   align-self: start;
@@ -519,6 +526,11 @@
     height: 48px;
     padding: 0 var(--space-3);
     font-size: 14px;
+  }
+
+  /* A non-owner has Copy alone: it takes the bar. */
+  .actions > button:only-child {
+    flex: 1;
   }
 
   /* The primary takes what is left; at 320px its label must still fit. */

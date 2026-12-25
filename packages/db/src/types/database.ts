@@ -10001,7 +10001,6 @@ export type Database = {
       }
       v_campaign_overview: {
         Row: {
-          approved_count: number | null
           days_remaining: number | null
           duration_weeks: number | null
           end_date: string | null
@@ -10011,6 +10010,7 @@ export type Database = {
           objective: string | null
           pending_count: number | null
           published_count: number | null
+          scheduled_count: number | null
           slug: string | null
           start_date: string | null
           status: string | null

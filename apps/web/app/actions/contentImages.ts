@@ -3,8 +3,10 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { activeLayouts, lintHeadline, lintImageConcept, lintKicker, planCandidateSelection, toBrandVisual } from '@platform/shared';
+import { createSupabaseRepositories } from '@platform/data-supabase';
 import { getAuthedClient } from '@/lib/action';
 import { humanizeError } from '@/lib/errors';
+import { contentOwnerRefusal } from '@/lib/content/ownerGuard';
 
 // The image slot on /content/[id]. Two kinds of action live here:
 //
@@ -41,6 +43,17 @@ export type ImageConceptInput = z.input<typeof conceptSchema>;
 
 type Supabase = Extract<Awaited<ReturnType<typeof getAuthedClient>>, { ok: true }>['supabase'];
 
+/**
+ * Only the post's owner (or anyone, on a shared post) may change its image.
+ * Selection, removal and promotion act on a whole generation group, which a
+ * sibling draft can share; the rule is checked on the draft the action came
+ * from, the one the founder is looking at.
+ */
+async function refuseNonOwner(supabase: Supabase, userId: string, contentItemId: string): Promise<string | null> {
+  const { content } = createSupabaseRepositories(supabase, { kind: 'team', userId });
+  return contentOwnerRefusal(content, contentItemId, userId);
+}
+
 function revalidate(contentItemId: string) {
   revalidatePath(`/content/${contentItemId}`);
 }
@@ -65,6 +78,8 @@ async function queue(
   if (!auth.ok) return { error: auth.error };
   const { supabase, user } = auth;
 
+  const refusal = await refuseNonOwner(supabase, user.id, contentItemId);
+  if (refusal) return { error: refusal };
   if (await openRequest(supabase, contentItemId)) {
     return { error: 'An image is already being made for this draft. Wait for it to finish.' };
   }
@@ -167,6 +182,8 @@ export async function selectImageCandidate(input: { contentItemId: string; gener
   const auth = await getAuthedClient();
   if (!auth.ok) return { error: auth.error };
   const { supabase } = auth;
+  const refusal = await refuseNonOwner(supabase, auth.user.id, contentItemId);
+  if (refusal) return { error: refusal };
 
   const { data: chosen } = await supabase
     .from('content_images')
@@ -224,6 +241,8 @@ export async function saveImageAltText(input: { contentItemId: string; generatio
   const auth = await getAuthedClient();
   if (!auth.ok) return { error: auth.error };
   const { supabase, user } = auth;
+  const refusal = await refuseNonOwner(supabase, user.id, contentItemId);
+  if (refusal) return { error: refusal };
 
   const { error } = await supabase
     .from('content_images')
@@ -269,6 +288,8 @@ export async function removeImage(input: { contentItemId: string; generationGrou
   const auth = await getAuthedClient();
   if (!auth.ok) return { error: auth.error };
   const { supabase } = auth;
+  const refusal = await refuseNonOwner(supabase, auth.user.id, contentItemId);
+  if (refusal) return { error: refusal };
 
   const { crops, master } = await groupPaths(supabase, generationGroupId);
   const { error } = await supabase
@@ -298,6 +319,8 @@ export async function promoteImageToStyleAnchor(input: { contentItemId: string; 
   const auth = await getAuthedClient();
   if (!auth.ok) return { error: auth.error };
   const { supabase } = auth;
+  const refusal = await refuseNonOwner(supabase, auth.user.id, contentItemId);
+  if (refusal) return { error: refusal };
 
   const { data: canon } = await supabase
     .from('brand_visual')

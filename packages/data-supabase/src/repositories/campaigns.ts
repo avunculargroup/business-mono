@@ -75,7 +75,7 @@ type OverviewRow = {
   days_remaining: number | null;
   total_variants: number;
   published_count: number;
-  approved_count: number;
+  scheduled_count: number;
   pending_count: number;
   flagged_count: number;
 };
@@ -241,7 +241,7 @@ export function createCampaignRepository(
         daysRemaining: row.days_remaining,
         totalVariants: row.total_variants,
         publishedCount: row.published_count,
-        approvedCount: row.approved_count,
+        scheduledCount: row.scheduled_count,
         pendingCount: row.pending_count,
         flaggedCount: row.flagged_count,
       }));
@@ -488,17 +488,23 @@ export function createCampaignRepository(
     },
 
     async markVariantPosted(contentItemId: string, url: string): Promise<boolean> {
-      // The `approved` check rides on the update rather than preceding it, so
-      // two submits racing cannot both find the row approved and both write.
+      // The ready-to-post conditions ride on the update rather than preceding
+      // it, so two submits racing cannot both find the row ready and both
+      // write. Marking it posted is the sign-off, stamped from the principal.
+      const now = new Date().toISOString();
       const { data, error } = await client
         .from('content_items')
         .update({
           published_url: url,
-          published_at: new Date().toISOString(),
+          published_at: now,
           status: 'published',
+          approved_by: principal.userId,
+          approved_at: now,
         })
         .eq('id', contentItemId)
-        .eq('status', 'approved')
+        .eq('status', 'draft')
+        .is('gate_state', null)
+        .in('compliance_status', ['cleared', 'overridden'])
         .select('id');
 
       if (error) throw error;

@@ -35,7 +35,7 @@ describe('listOverview', () => {
           days_remaining: 12,
           total_variants: 24,
           published_count: 8,
-          approved_count: 4,
+          scheduled_count: 4,
           pending_count: 10,
           flagged_count: 2,
         },
@@ -56,7 +56,7 @@ describe('listOverview', () => {
         daysRemaining: 12,
         totalVariants: 24,
         publishedCount: 8,
-        approvedCount: 4,
+        scheduledCount: 4,
         pendingCount: 10,
         flaggedCount: 2,
       },
@@ -284,7 +284,7 @@ describe('getVariantReview', () => {
     client.__setResponse('content_items', {
       data: {
         id: 'ci-1',
-        status: 'review',
+        status: 'draft',
         workflow_run_id: 'run-1',
         gate_state: { gate: 'variant' },
         campaign_id: 'camp-1',
@@ -295,7 +295,7 @@ describe('getVariantReview', () => {
 
     expect(await campaigns().getVariantReview(ctx, 'ci-1')).toEqual({
       id: 'ci-1',
-      status: 'review',
+      status: 'draft',
       gateState: { gate: 'variant' },
       campaignSlug: 'q3-treasury',
     });
@@ -306,7 +306,7 @@ describe('getVariantReview', () => {
     client.__setResponse('content_items', {
       data: {
         id: 'ci-1',
-        status: 'review',
+        status: 'draft',
         workflow_run_id: null,
         gate_state: null,
         campaign_id: null,
@@ -456,17 +456,24 @@ describe('saveCadenceAndLaunch', () => {
 });
 
 describe('markVariantPosted', () => {
-  it('rides the approved check on the update rather than reading first', async () => {
+  it('rides the ready-to-post check on the update rather than reading first', async () => {
     client.__setResponse('content_items', { data: [{ id: 'ci-1' }], error: null });
 
     expect(await campaigns().markVariantPosted('ci-1', 'https://li.test/p/1')).toBe(true);
 
     const builder = client.__buildersFor('content_items')[0];
     expect(builder.eq).toHaveBeenCalledWith('id', 'ci-1');
-    // Two submits racing must not both find the row approved and both write.
-    expect(builder.eq).toHaveBeenCalledWith('status', 'approved');
+    // Two submits racing must not both find the row ready and both write.
+    expect(builder.eq).toHaveBeenCalledWith('status', 'draft');
+    expect(builder.is).toHaveBeenCalledWith('gate_state', null);
+    expect(builder.in).toHaveBeenCalledWith('compliance_status', ['cleared', 'overridden']);
+    // Marking it posted is the sign-off, stamped from the bound principal.
     expect(builder.update).toHaveBeenCalledWith(
-      expect.objectContaining({ published_url: 'https://li.test/p/1', status: 'published' }),
+      expect.objectContaining({
+        published_url: 'https://li.test/p/1',
+        status: 'published',
+        approved_by: principal.userId,
+      }),
     );
   });
 

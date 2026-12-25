@@ -7,7 +7,7 @@ import { SlideOver } from '@platform/ui/SlideOver';
 import { PipelineItemForm } from './PipelineItemForm';
 import { movePipelineItem } from '@/app/actions/pipeline';
 import { useToast } from '@platform/ui/ToastProvider';
-import { INSIGHT_PIPELINE_STAGE_LABELS } from '@platform/shared';
+import { INSIGHT_PIPELINE_MOVABLE_STAGES, INSIGHT_PIPELINE_STAGE_LABELS } from '@platform/shared';
 import { Plus, GripVertical, ChevronRight, ChevronLeft, CheckCircle, AlertCircle } from 'lucide-react';
 import styles from './PipelineBoard.module.css';
 
@@ -33,14 +33,17 @@ export type PipelineItemRow = {
 export type PainPointOption = { id: string; content: string; interview_id: string };
 export type TeamMember      = { id: string; full_name: string };
 
-// Stage order for the Kanban board — maps content_items.status to column label
+// Stage order for the Kanban board — maps content_items.status to column label.
+// Scheduled and Posted are shown but never moved into here: scheduling is the
+// owner's sign-off and happens on /content.
 const STAGES = [
   { status: 'idea',      label: INSIGHT_PIPELINE_STAGE_LABELS['idea']      },
   { status: 'draft',     label: INSIGHT_PIPELINE_STAGE_LABELS['draft']     },
-  { status: 'review',    label: INSIGHT_PIPELINE_STAGE_LABELS['review']    },
-  { status: 'approved',  label: INSIGHT_PIPELINE_STAGE_LABELS['approved']  },
+  { status: 'scheduled', label: INSIGHT_PIPELINE_STAGE_LABELS['scheduled'] },
   { status: 'published', label: INSIGHT_PIPELINE_STAGE_LABELS['published'] },
 ] as const;
+
+const MOVABLE: readonly string[] = INSIGHT_PIPELINE_MOVABLE_STAGES;
 
 interface PipelineBoardProps {
   initialItems: PipelineItemRow[];
@@ -73,6 +76,7 @@ export function PipelineBoard({ initialItems, painPoints, teamMembers }: Pipelin
     const idx = STAGES.findIndex((s) => s.status === item.status);
     const nextIdx = direction === 'forward' ? idx + 1 : idx - 1;
     if (nextIdx < 0 || nextIdx >= STAGES.length) return;
+    if (!MOVABLE.includes(item.status) || !MOVABLE.includes(STAGES[nextIdx].status)) return;
 
     const newStatus = STAGES[nextIdx].status;
     setMovingId(item.id);
@@ -177,7 +181,7 @@ export function PipelineBoard({ initialItems, painPoints, teamMembers }: Pipelin
                         </div>
                       </div>
                       <div className={styles.cardNav} onClick={(e) => e.stopPropagation()}>
-                        {stageIdx > 0 && (
+                        {stageIdx > 0 && MOVABLE.includes(item.status) && MOVABLE.includes(STAGES[stageIdx - 1].status) && (
                           <button
                             className={styles.navBtn}
                             title="Move back"
@@ -186,7 +190,7 @@ export function PipelineBoard({ initialItems, painPoints, teamMembers }: Pipelin
                             <ChevronLeft size={14} strokeWidth={2} />
                           </button>
                         )}
-                        {stageIdx < STAGES.length - 1 && (
+                        {stageIdx < STAGES.length - 1 && MOVABLE.includes(item.status) && MOVABLE.includes(STAGES[stageIdx + 1].status) && (
                           <button
                             className={styles.navBtn}
                             title="Move forward"

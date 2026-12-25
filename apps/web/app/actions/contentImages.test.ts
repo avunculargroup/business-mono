@@ -70,6 +70,35 @@ beforeEach(() => {
   supabase = Object.assign(createFakeSupabase(), { storage: { from: vi.fn(() => bucket) } });
   authed = true;
   revalidatePath.mockClear();
+  // A shared draft (no account), so the ownership check lets every action through.
+  supabase.__setResponse('content_items', { data: { status: 'draft', social_accounts: null }, error: null });
+});
+
+describe('ownership', () => {
+  // Sam owns the draft; the signed-in founder is director-1.
+  const SAMS = {
+    data: { status: 'draft', social_account_id: 'acc-sam', social_accounts: { team_member_id: 'tm-sam', owner: { full_name: 'Sam Lee' } } },
+    error: null,
+  };
+
+  it.each([
+    ['requestImageRegenerate', () => requestImageRegenerate(ITEM)],
+    ['requestImageRender', () => requestImageRender(ITEM, BRIEF)],
+    ['requestImageRecompose', () => requestImageRecompose({ contentItemId: ITEM, generationGroupId: GROUP, showHeadline: false, headline: '', kicker: '' })],
+    ['selectImageCandidate', () => selectImageCandidate({ contentItemId: ITEM, generationGroupId: GROUP })],
+    ['saveImageAltText', () => saveImageAltText({ contentItemId: ITEM, generationGroupId: GROUP, altText: 'A pier.' })],
+    ['removeImage', () => removeImage({ contentItemId: ITEM, generationGroupId: GROUP })],
+    ['promoteImageToStyleAnchor', () => promoteImageToStyleAnchor({ contentItemId: ITEM, generationGroupId: GROUP })],
+  ])("%s refuses the other founder's draft", async (_name, act) => {
+    supabase.__setResponse('content_items', SAMS);
+    supabase.__setResponse('brand_visual', { data: CANON, error: null });
+
+    expect(await act()).toEqual({ error: 'Only Sam can change this post.' });
+    expect(updates('content_images')).toEqual([]);
+    expect(inserts('content_image_requests')).toEqual([]);
+    expect(bucket.remove).not.toHaveBeenCalled();
+    expect(bucket.copy).not.toHaveBeenCalled();
+  });
 });
 
 describe('requestImageRegenerate', () => {

@@ -6,11 +6,15 @@ import { fakeContentDetail } from '@/test/mocks/repositories';
 
 const updateContentBody = vi.fn((..._args: unknown[]) => Promise.resolve({}));
 const updateContentStatus = vi.fn((..._args: unknown[]) => Promise.resolve({}));
+const unscheduleContent = vi.fn((..._args: unknown[]) => Promise.resolve({}));
+const markContentPosted = vi.fn((..._args: unknown[]) => Promise.resolve({}));
 vi.mock('@/app/actions/content', () => ({
   updateContentStatus: (...args: unknown[]) => updateContentStatus(...args),
   updateContentBody: (...args: unknown[]) => updateContentBody(...args),
   scheduleContent: vi.fn(async () => ({})),
   postContentNow: vi.fn(async () => ({})),
+  unscheduleContent: (...args: unknown[]) => unscheduleContent(...args),
+  markContentPosted: (...args: unknown[]) => markContentPosted(...args),
 }));
 vi.mock('@platform/ui/ToastProvider', () => ({
   useToast: () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }),
@@ -20,6 +24,8 @@ vi.mock('next/navigation', () => ({ useRouter: () => router }));
 
 beforeEach(() => {
   updateContentStatus.mockClear();
+  unscheduleContent.mockClear();
+  markContentPosted.mockClear();
   router.push.mockClear();
 });
 
@@ -151,29 +157,71 @@ describe('ContentEditor', () => {
     expect(screen.queryByText(/see more/i)).not.toBeInTheDocument();
   });
 
-  it('offers Schedule and Post now for an approved LinkedIn post instead of the generic advance', () => {
+  it('offers Schedule and Post now on a LinkedIn draft, with no approve step before it', () => {
     render(
       <ContentEditor
-        item={{ ...baseItem, type: 'linkedin', isThread: false, body: 'Post.', status: 'approved' }}
+        item={{ ...baseItem, type: 'linkedin', isThread: false, body: 'Post.', status: 'draft' }}
         threadSegments={[]}
       />,
     );
 
     expect(screen.getByRole('button', { name: 'Schedule' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Post now' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Mark published' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Approve|Submit for review|Mark published/ })).not.toBeInTheDocument();
   });
 
-  it('keeps the generic status flow for non-LinkedIn content', () => {
+  it('offers Mark posted on a draft the poller does not publish', () => {
     render(
       <ContentEditor
-        item={{ ...baseItem, type: 'newsletter', isThread: false, body: 'Post.', status: 'approved' }}
+        item={{ ...baseItem, type: 'newsletter', isThread: false, body: 'Post.', status: 'draft' }}
         threadSegments={[]}
       />,
     );
 
-    expect(screen.getByRole('button', { name: 'Schedule' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Post now' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Schedule' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Mark posted' }));
+    expect(markContentPosted).toHaveBeenCalledWith('1');
+  });
+
+  it('keeps a scheduled post read-only, with Unschedule and reschedule', () => {
+    render(
+      <ContentEditor
+        item={{
+          ...baseItem,
+          type: 'linkedin',
+          isThread: false,
+          body: 'Post.',
+          status: 'scheduled',
+          scheduledFor: '2026-12-10T00:00:00Z',
+        }}
+        threadSegments={[]}
+      />,
+    );
+
+    expect(screen.getByPlaceholderText('Start writing...')).toHaveAttribute('readonly');
+    expect(screen.getByRole('button', { name: 'Reschedule' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Unschedule' }));
+    expect(unscheduleContent).toHaveBeenCalledWith('1');
+  });
+
+  it('names who signed it off and when', () => {
+    render(
+      <ContentEditor
+        item={{
+          ...baseItem,
+          isThread: false,
+          body: 'Post.',
+          status: 'scheduled',
+          approvedBy: 'tm-2',
+          approvedByName: 'Sam Lee',
+          approvedAt: '2026-11-30T19:40:00Z',
+        }}
+        threadSegments={[]}
+      />,
+    );
+
+    expect(screen.getByText(/Signed off by Sam Lee/)).toBeInTheDocument();
+    expect(screen.getByText('1 Dec, 06:40')).toBeInTheDocument();
   });
 
   it('surfaces a publish error for a held scheduled post', () => {
@@ -318,7 +366,7 @@ describe('ContentEditor', () => {
   it('puts Archive, Copy and the primary action in the one action group the phone bar uses', () => {
     render(
       <ContentEditor
-        item={{ ...baseItem, type: 'linkedin', isThread: false, body: 'Post.', status: 'review' }}
+        item={{ ...baseItem, type: 'blog', isThread: false, body: 'Post.', status: 'draft' }}
         threadSegments={[]}
       />,
     );
@@ -326,9 +374,9 @@ describe('ContentEditor', () => {
     const bar = within(screen.getByRole('group', { name: 'Draft actions' }));
     expect(bar.getByRole('button', { name: 'Archive' })).toBeInTheDocument();
     expect(bar.getByRole('button', { name: /Copy/ })).toBeInTheDocument();
-    expect(bar.getByRole('button', { name: 'Approve' })).toBeInTheDocument();
+    expect(bar.getByRole('button', { name: 'Mark posted' })).toBeInTheDocument();
     // Rendered once, placed by CSS: never a second copy of each button.
-    expect(screen.getAllByRole('button', { name: 'Approve' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Mark posted' })).toHaveLength(1);
   });
 
   it('archives the draft and returns to the list when told where', async () => {
@@ -377,5 +425,65 @@ describe('ContentEditor', () => {
     expect(row).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(row);
     expect(row).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  describe('ownership', () => {
+    // Sam's LinkedIn post, with an image slot, feedback and a schedule panel to hide.
+    const samsPost = {
+      ...baseItem,
+      type: 'linkedin',
+      isThread: false,
+      body: 'Post.',
+      status: 'draft' as const,
+      socialAccountId: 'acc-sam',
+      accountName: 'Sam (LinkedIn)',
+      ownerTeamMemberId: 'tm-sam',
+      ownerName: 'Sam Lee',
+    };
+
+    it('gives a non-owner Copy only, a read-only body and one note saying why', () => {
+      render(
+        <ContentEditor
+          item={samsPost}
+          threadSegments={[]}
+          currentUserId="tm-alex"
+          imageSlot={<div>image controls</div>}
+        />,
+      );
+
+      const bar = within(screen.getByRole('group', { name: 'Draft actions' }));
+      expect(bar.getAllByRole('button').map((b) => b.textContent)).toEqual(['Copy text']);
+      expect(screen.getByPlaceholderText('Start writing...')).toHaveAttribute('readonly');
+      // Hidden, not disabled.
+      expect(screen.queryByRole('button', { name: 'Schedule' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Save feedback' })).not.toBeInTheDocument();
+      expect(screen.queryByText('image controls')).not.toBeInTheDocument();
+      expect(
+        screen.getByText('Sam’s post. You can read and copy it; only Sam can edit or schedule it.'),
+      ).toBeInTheDocument();
+    });
+
+    it('gives the owner the full controls and no note', () => {
+      render(<ContentEditor item={samsPost} threadSegments={[]} currentUserId="tm-sam" />);
+
+      expect(screen.getByRole('button', { name: 'Schedule' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Archive' })).toBeInTheDocument();
+      expect(screen.getByPlaceholderText('Start writing...')).not.toHaveAttribute('readonly');
+      expect(screen.queryByText(/You can read and copy it/)).not.toBeInTheDocument();
+    });
+
+    it.each(['tm-sam', 'tm-alex'])('gives %s the full controls on a company post', (user) => {
+      render(
+        <ContentEditor
+          item={{ ...samsPost, accountName: 'BTS (LinkedIn)', ownerTeamMemberId: null, ownerName: null }}
+          threadSegments={[]}
+          currentUserId={user}
+        />,
+      );
+
+      expect(screen.getByRole('button', { name: 'Schedule' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Save feedback' })).toBeInTheDocument();
+      expect(screen.queryByText(/You can read and copy it/)).not.toBeInTheDocument();
+    });
   });
 });

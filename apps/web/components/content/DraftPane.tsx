@@ -31,9 +31,13 @@ export function editorVariants(item: ContentDetail, hrefFor: (slug: string) => s
  * selected image is drawn in the editor's post card; the slot keeps the controls.
  */
 export async function DraftPane({ item, hrefFor, afterArchiveHref }: DraftPaneProps) {
-  const slot = hasImageSlot(item.type)
-    ? await loadImageSlotData(await createClient(), item.image, item.imageCandidates)
-    : null;
+  const supabase = await createClient();
+  // The signed-in founder decides which controls the editor renders; the
+  // server actions and the database enforce the same rule again.
+  const [{ data: { user } }, slot] = await Promise.all([
+    supabase.auth.getUser(),
+    hasImageSlot(item.type) ? loadImageSlotData(supabase, item.image, item.imageCandidates) : Promise.resolve(null),
+  ]);
 
   return (
     <ContentEditor
@@ -44,6 +48,7 @@ export async function DraftPane({ item, hrefFor, afterArchiveHref }: DraftPanePr
       maxChars={item.maxChars}
       variants={editorVariants(item, hrefFor)}
       afterArchiveHref={afterArchiveHref}
+      currentUserId={user?.id ?? null}
       imagePreview={slot?.image?.url ? { url: slot.image.url, alt: slot.image.altText ?? '' } : null}
       imageSlot={
         slot && (
