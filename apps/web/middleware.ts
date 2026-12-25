@@ -49,5 +49,7 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+  // email-assets/ holds pictures that subscriber emails load (the newsletter
+  // header icon), so readers' mail apps fetch them without signing in.
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|email-assets/).*)'],
 };

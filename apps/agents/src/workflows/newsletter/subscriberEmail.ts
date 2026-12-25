@@ -23,12 +23,21 @@ import {
   emailShell,
   escapeHtml,
   footerText,
-  logoRow,
   safeHref,
   type CompanyFooter,
   type RenderedEmail,
 } from '../../lib/emailLayout.js';
 import { draftToHtml } from './gateEmail.js';
+
+/**
+ * The header icon: a folded note in gold, served by HQ without sign-in
+ * (apps/web/public/email-assets). A picture, not inline SVG, because Gmail and
+ * Outlook don't show SVG. The file is 138px square, shown at 46px.
+ */
+export const HEADER_ICON_URL = 'https://hq.btreasury.com.au/email-assets/treasury-note.png';
+
+/** The header band's charcoal and its type colours (the Private office look). */
+const BAND = { bg: '#1C1B18', title: '#F5F1E6', tagline: '#CDB574' } as const;
 
 /** Mailjet swaps this for the reader's own unsubscribe link at send time. */
 export const MAILJET_UNSUBSCRIBE = '[[UNSUB_LINK_EN]]';
@@ -130,9 +139,18 @@ export function renderSubscriberEmail(input: SubscriberEmailInput): RenderedEmai
     .join('\n');
 
   // ── HTML part ────────────────────────────────────────────────────────────
-  const header = `${logoRow()}
-<tr><td style="font-family:${FONT_DISPLAY};font-size:${T.lg};line-height:1.25;color:${C.textPrimary};padding-bottom:2px;">${escapeHtml(publicationName)}</td></tr>
-${tagline ? `<tr><td style="font-family:${FONT_BODY};font-size:${T.sm};line-height:1.4;color:${C.textSecondary};padding-bottom:12px;">${escapeHtml(tagline)}</td></tr>` : ''}`;
+  // A charcoal band across the top of the card: the folded-note icon, the
+  // name, a short gold rule and the tagline in small capitals, centred.
+  const banner = `<tr><td align="center" bgcolor="${BAND.bg}" style="background:${BAND.bg};border-radius:11px 11px 0 0;padding:32px 28px 26px 28px;text-align:center;">
+<img src="${escapeHtml(HEADER_ICON_URL)}" alt="" width="46" height="46" style="display:block;margin:0 auto 14px auto;width:46px;height:46px;border:0;" />
+<div style="font-family:${FONT_DISPLAY};font-size:${T.xl};line-height:1.2;color:${BAND.title};">${escapeHtml(publicationName)}</div>
+${
+  tagline
+    ? `<table role="presentation" align="center" width="40" cellpadding="0" cellspacing="0" style="margin:12px auto;"><tr><td height="1" bgcolor="${C.accent}" style="height:1px;background:${C.accent};font-size:0;line-height:0;">&nbsp;</td></tr></table>
+<div style="font-family:${FONT_BODY};font-size:${T.xs};font-weight:600;line-height:1.5;letter-spacing:0.1em;text-transform:uppercase;color:${BAND.tagline};">${escapeHtml(tagline)}</div>`
+    : ''
+}
+</td></tr>`;
 
   const slot = fromBts
     ? `<tr><td style="padding:8px 0 20px 0;"><div style="border:1px solid ${C.border};border-radius:8px;padding:14px 18px;background:${C.bg};">
@@ -150,7 +168,8 @@ ${button(fromBtsUrl!, fromBtsLabel)}
     subject,
     preheader,
     company,
-    rows: `${header}<tr><td>${draftToHtml(body)}</td></tr>${slot}${noticeHtml}${preferences}`,
+    banner,
+    rows: `<tr><td>${draftToHtml(body)}</td></tr>${slot}${noticeHtml}${preferences}`,
   });
 
   return { subject, html, text };

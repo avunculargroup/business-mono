@@ -7,7 +7,7 @@ vi.mock('../../lib/sendNewsDigest.js', () => ({
 }));
 
 const { assembleNewsletter } = await import('./assembly.js');
-const { renderSubscriberEmail, issueBody, MAILJET_UNSUBSCRIBE, DEFAULT_INFORMATION_NOTICE } = await import(
+const { renderSubscriberEmail, issueBody, MAILJET_UNSUBSCRIBE, DEFAULT_INFORMATION_NOTICE, HEADER_ICON_URL } = await import(
   './subscriberEmail.js'
 );
 
@@ -64,6 +64,28 @@ describe('renderSubscriberEmail', () => {
     expect(email.html).toContain('ETF flows turn');
     expect(email.html).toContain('href="https://www.reuters.com/a"');
     expect(email.text).toContain('Reuters (https://www.reuters.com/a)');
+  });
+
+  it('opens with the folded-note header band, not the BTS mark', () => {
+    const email = renderSubscriberEmail(base);
+    const bandStart = email.html.indexOf('bgcolor="#1C1B18"');
+    // The story title also appears earlier, in the hidden inbox preview line.
+    const bodyStart = email.html.indexOf('From the team', bandStart);
+    expect(bandStart).toBeGreaterThan(-1);
+    expect(bodyStart).toBeGreaterThan(bandStart);
+    expect(email.html).toContain(`src="${HEADER_ICON_URL}"`);
+    expect(email.html).not.toContain('/share/');
+    const band = email.html.slice(bandStart, bodyStart);
+    expect(band).toContain('The Treasury Note');
+    expect(band).toContain('Bitcoin for Australian balance sheets');
+  });
+
+  it('leaves the rule and tagline out of the band when there is no tagline', () => {
+    const email = renderSubscriberEmail({ ...base, tagline: null });
+    const bandStart = email.html.indexOf('bgcolor="#1C1B18"');
+    const band = email.html.slice(bandStart, email.html.indexOf('From the team', bandStart));
+    expect(band).toContain('The Treasury Note');
+    expect(band).not.toContain('text-transform:uppercase');
   });
 
   it('always has an unsubscribe link, the reason, the sender and the notice', () => {
