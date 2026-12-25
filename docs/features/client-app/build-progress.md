@@ -1232,6 +1232,20 @@ materiality floors, series) and defended it; the new copy says what the reader g
   make money and the PackEditor's controls were not touched: the first two carry the
   not-advice position and wait on the adviser, the third is its own task.
 
+### 2026-12-14 — the digital assets dates
+
+The copy lint test first drafted alongside this landed separately; see
+[2026-12-21 — the copy lint](#2026-12-21--the-copy-lint).
+
+- **Dates.** The Digital Assets Framework Act received assent on **8 April 2026** and
+  **commences on 8 April 2027**, so DAPs and TCPs are financial products from commencement,
+  not from assent. `assumptions.md` now gives both dates. The MVP spec ("since the April 2026
+  amendments") and the 0.4.0 changelog entry ("since April 2026") are point-in-time and
+  append-only, so they are left as written and this entry supersedes them. The seeded board paper, treasury
+  policy and auditor evidence templates still say "became financial products in April 2026".
+  All three are active, and a published body is immutable, so each needs a new version cut from
+  `/compliance`, not an edit here.
+
 ---
 
 ### 2026-12-14 — plain desktop nav links

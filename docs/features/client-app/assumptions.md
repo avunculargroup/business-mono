@@ -23,7 +23,7 @@ prudent, because the fallback of "it was only general advice" is not available.
 handled structurally rather than needing new work:
 
 - `/register` covers listed securities. Handled by implementation-facts-not-outcome-facts.
-- `/directory` covers DAPs and TCPs, financial products since April 2026. Handled by
+- `/directory` covers DAPs and TCPs, financial products from 8 April 2027. Handled by
   `is_financial_product` stripping the call to action.
 
 **Worth confirming once:** that whoever advised on the position saw the Minute product
@@ -217,8 +217,8 @@ webhook would drive when that day arrives.
 
 ## A12 — Regulatory currency
 
-The Digital Assets Framework Act received assent in April 2026 and the transition
-arrangements run for eighteen months from commencement. Provider licensing status is in flux
+The Digital Assets Framework Act received assent on 8 April 2026 and commences on 8 April
+2027, and the transition arrangements run for eighteen months from commencement. Provider licensing status is in flux
 for the whole of that period, which is what makes the directory valuable and also what makes
 it perishable.
 
