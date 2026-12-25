@@ -6,6 +6,7 @@ import {
   buildNoStoriesMessage,
   editionLabel,
   gateShortlist,
+  researchProgressLabel,
   toEmailText,
 } from './messages.js';
 import type { StoryCandidate, ReviewedStory } from './schemas.js';
@@ -47,6 +48,13 @@ function reviewed(id: string, title: string, score: number, passes = true): Revi
     },
   };
 }
+
+describe('researchProgressLabel', () => {
+  it('counts the stories in plain words', () => {
+    expect(researchProgressLabel(1)).toBe('Rex is finding more sources for 1 story…');
+    expect(researchProgressLabel(3)).toBe('Rex is finding more sources for 3 stories…');
+  });
+});
 
 describe('gateShortlist', () => {
   it('keeps what the review pane shows and drops the working notes', () => {
