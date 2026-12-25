@@ -18,6 +18,7 @@ import {
   NEWSLETTER_RETRIEVAL_THRESHOLD,
   excludeRecentlyUsed,
   attachSourceLinks,
+  furtherReadingByStory,
 } from './retrieval.js';
 import { coerceToSchema } from './coerce.js';
 import { assembleNewsletter, countWords, overLengthStoryIds, type CompanyVars } from './assembly.js';
@@ -71,9 +72,9 @@ function voiceFor(input: NewsletterInput): string {
   return input.voice?.trim() || DEFAULT_VOICE;
 }
 
-/** Further reading links per story, from the links set on each candidate. */
+/** Further reading links per story, each link under one story only. */
 function linksFor(stories: StoryCandidate[]): Record<string, SourceLink[]> {
-  return Object.fromEntries(stories.map((s) => [s.story_id, s.source_links ?? []]));
+  return furtherReadingByStory(stories);
 }
 
 // Issues checked for repeated stories: the last two cover a fortnight of a
@@ -213,7 +214,7 @@ Your tasks:
 3. Flag stories that are relevant but thin on supporting data (needs_research = true) and suggest research_queries.
 4. Produce ${input.storyCount + 2} candidates and recommend the best ${input.storyCount}.
 
-Use the item ids in source_ids (and the news urls when citing). Generate a unique story_id for each candidate.`;
+Use the item ids in source_ids (and the news urls when citing). Only list an item in a story's source_ids when that story is about it: the issue shows those items' links as the story's Further reading. If no news item fits a story, leave the news out of its source_ids rather than borrowing one from another story. Generate a unique story_id for each candidate.`;
 
     const fallback = {
       candidates: [] as StoryCandidate[],

@@ -184,3 +184,21 @@ export function attachSourceLinks(candidates: StoryCandidate[], pool: RetrievedI
     return { ...candidate, source_links: links };
   });
 }
+
+/**
+ * Further reading links per story, in issue order, with each link kept only
+ * under the first story that cites it. Rex sometimes names the same news item
+ * for stories it isn't about when the week's news has nothing that fits them,
+ * and the issue then showed one article under three stories (25 Dec 2026). A
+ * story left with no link of its own gets no Further reading line.
+ */
+export function furtherReadingByStory(stories: StoryCandidate[]): Record<string, SourceLink[]> {
+  const used = new Set<string>();
+  return Object.fromEntries(
+    stories.map((story) => {
+      const links = (story.source_links ?? []).filter((link) => !used.has(link.url));
+      for (const link of links) used.add(link.url);
+      return [story.story_id, links];
+    }),
+  );
+}
