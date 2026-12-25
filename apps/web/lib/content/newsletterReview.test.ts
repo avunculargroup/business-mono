@@ -9,6 +9,7 @@ const gate2Message = [
   'Editorial scorecard:',
   'Story 1 "Draft licensing bill" — review unavailable ⚠️',
   'Story 2 "Custody becomes a regulated choice" — 9/10',
+  'Story 3 "Quantum wallets" — draft missing ⚠️',
   '',
   'Full draft attached. Reply:',
   '• "publish" to approve and save as draft in the content pipeline',
@@ -17,8 +18,9 @@ const gate2Message = [
 describe('parseScorecard', () => {
   it('reads each story line with its number, score and flag', () => {
     expect(parseScorecard(gate2Message)).toEqual([
-      { number: 1, title: 'Draft licensing bill', score: 'Review unavailable', flagged: true },
-      { number: 2, title: 'Custody becomes a regulated choice', score: '9/10', flagged: false },
+      { number: 1, title: 'Draft licensing bill', score: 'Review unavailable', flagged: true, missing: false },
+      { number: 2, title: 'Custody becomes a regulated choice', score: '9/10', flagged: false, missing: false },
+      { number: 3, title: 'Quantum wallets', score: 'Draft missing', flagged: true, missing: true },
     ]);
   });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answerPreview, assertShortlistParsed, hasOverallScore } from './storySelection.js';
+import { answerPreview, assertShortlistParsed, hasOverallScore, missingDraftReview } from './storySelection.js';
 
 describe('assertShortlistParsed', () => {
   it('passes a shortlist that parsed', () => {
@@ -43,5 +43,14 @@ describe('answerPreview', () => {
 
   it('leaves the answer out when there is no text', () => {
     expect(answerPreview({ finishReason: 'stop' })).toEqual({ finishReason: 'stop', answer: undefined });
+  });
+});
+
+describe('missingDraftReview', () => {
+  it('has no score, so the gate never reads it as a review', () => {
+    const review = missingDraftReview('s1');
+    expect(review.story_id).toBe('s1');
+    expect(hasOverallScore(review)).toBe(false);
+    expect(review.revised_draft).toBeUndefined();
   });
 });

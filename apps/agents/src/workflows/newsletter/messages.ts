@@ -144,8 +144,13 @@ export function buildGate2Message(args: {
   ];
 
   stories.forEach((s, i) => {
-    const flag = overLengthIds.includes(s.story_id) || !s.review.passes_gate ? ' ⚠️' : '';
-    const score = hasOverallScore(s.review) ? `${s.review.overall_score}/10` : 'review unavailable';
+    const missing = !s.body.trim();
+    const flag = missing || overLengthIds.includes(s.story_id) || !s.review.passes_gate ? ' ⚠️' : '';
+    const score = missing
+      ? 'draft missing'
+      : hasOverallScore(s.review)
+        ? `${s.review.overall_score}/10`
+        : 'review unavailable';
     lines.push(`Story ${i + 1} "${s.title}" — ${score}${flag}`);
   });
 
