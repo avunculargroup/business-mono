@@ -248,6 +248,43 @@ describe('acquireCandidate', () => {
     expect(result.artefact.fileFormat).toBe('html');
   });
 
+  it('marks a candidate blocked when HEAD and GET are both refused with 403', async () => {
+    vi.stubGlobal(
+      'fetch',
+      routeFetch([
+        { match: '.pdf', method: 'HEAD', res: { ok: false, status: 403 } },
+        { match: '.pdf', res: { ok: false, status: 403 } },
+      ]),
+    );
+
+    const result = await acquireCandidate(input(), permissiveRobots, NOW);
+    expect(result.outcome).toBe('blocked');
+    expect(result.head.status).toBe(403);
+  });
+
+  it('tries the GET after a 403 on HEAD, since some servers refuse HEAD alone', async () => {
+    vi.stubGlobal(
+      'fetch',
+      routeFetch([
+        { match: '.pdf', method: 'HEAD', res: { ok: false, status: 403 } },
+        { match: '.pdf', res: { headers: { 'content-type': 'application/pdf' }, bytes: PDF_BYTES } },
+      ]),
+    );
+
+    const result = await acquireCandidate(input(), permissiveRobots, NOW);
+    expect(result.outcome).toBe('acquired');
+  });
+
+  it('keeps a 429 as a retryable failure, not a block', async () => {
+    vi.stubGlobal(
+      'fetch',
+      routeFetch([{ match: '.pdf', method: 'HEAD', res: { ok: false, status: 429 } }]),
+    );
+
+    const result = await acquireCandidate(input(), permissiveRobots, NOW);
+    expect(result.outcome).toBe('failed');
+  });
+
   it('reports a transport failure as failed, not skipped', async () => {
     // Transient until proven otherwise — the caller owns the retry budget.
     vi.stubGlobal(

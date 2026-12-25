@@ -1,5 +1,11 @@
+import Link from 'next/link';
 import { Nav } from '@/components/Nav';
+import { ReferenceNav } from '@/components/ReferenceNav';
+import { TabBar } from '@/components/TabBar';
 import { InformationNotice } from '@/components/InformationNotice';
+import { StartAtTop } from '@/components/StartAtTop';
+import { ClientEditionProvider } from '@/lib/client-editions/context';
+import { requireClientEdition } from '@/lib/client-editions/resolve';
 import styles from './shell.module.css';
 
 /**
@@ -13,13 +19,43 @@ import styles from './shell.module.css';
  * redirects an unauthenticated or un-acknowledged session before it reaches
  * here, and every repository read rejects one independently, so this layout
  * does no checking of its own.
+ *
+ * Three places: the top bar (`Nav`) on desktop, the tab bar (`TabBar`) on a
+ * phone, and the Reference sections' own row (`ReferenceNav`) inside Reference.
+ * All three read `lib/navigation.ts`. See
+ * `docs/features/client-app/edition-navigation-spec.md`.
+ *
+ * The subscriber's edition is resolved here, once, and handed to the nav
+ * through `ClientEditionProvider`; a session with none goes to `/no-access`.
+ * See `docs/features/client-app/client-edition-config-spec.md`.
  */
-export default function AppLayout({ children }: { children: React.ReactNode }) {
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const edition = await requireClientEdition();
+
   return (
-    <div className={styles.shell}>
-      <Nav />
-      <main className={styles.content}>{children}</main>
-      <InformationNotice />
-    </div>
+    <ClientEditionProvider edition={edition}>
+      <div className={styles.shell}>
+        <a href="#content" className={styles.skip}>
+          Skip to content
+        </a>
+        <header className={styles.header}>
+          <Nav />
+          <ReferenceNav />
+        </header>
+        <main id="content" className={styles.content}>
+          {children}
+        </main>
+        <footer className={styles.footer}>
+          <InformationNotice />
+          {/* Beside the notice, not inside it: the notice's text and its single
+              placement here are fixed. */}
+          <p className={styles.footerLinks}>
+            <Link href="/account/how-we-make-money">How we make money</Link>
+          </p>
+        </footer>
+        <TabBar />
+        <StartAtTop />
+      </div>
+    </ClientEditionProvider>
   );
 }

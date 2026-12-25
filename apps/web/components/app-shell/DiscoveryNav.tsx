@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { LinkPending } from './LinkPending';
 import styles from './SectionNav.module.css';
 
 const tabs = [
@@ -22,6 +23,7 @@ export function DiscoveryNav() {
           className={`${styles.tab} ${pathname.startsWith(tab.href) ? styles.tabActive : ''}`}
         >
           {tab.label}
+          <LinkPending />
         </Link>
       ))}
     </nav>

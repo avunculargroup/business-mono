@@ -9,6 +9,7 @@ vi.mock('@/lib/repositories', async () => {
   return { ...actual, requireClientRepositories: vi.fn(async () => repositories) };
 });
 
+import { CLIENT_EDITIONS, fill } from '@/lib/client-editions';
 import AccountPage from './page';
 
 beforeEach(() => {
@@ -26,7 +27,7 @@ describe('AccountPage', () => {
   });
 
   it('offers nothing to edit', async () => {
-    // The write surface of this app is two methods and neither is here. Seats
+    // The write surface of this app is three methods and none is here. Seats
     // are managed by BTS, so an edit control would be a promise the app cannot
     // keep — and the sweep that found this page untested is the reason the
     // absence is now asserted rather than assumed.
@@ -42,5 +43,29 @@ describe('AccountPage', () => {
     render(await AccountPage());
 
     expect(document.body.textContent).toMatch(/0\.1/);
+  });
+
+  it.each(['corporate', 'smsf'] as const)(
+    'names the %s edition and fills the lede from the config',
+    async (edition) => {
+      repositories = fakeClientRepositories(edition);
+      render(await AccountPage());
+
+      const subscription = await repositories.account.subscription({ asOf: new Date() });
+      const config = CLIENT_EDITIONS[edition];
+      expect(screen.getByText(config.name)).toBeInTheDocument();
+      expect(
+        screen.getByText(fill(config.copy.ledes.account, { name: subscription!.displayName })),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it('links to How we make money', async () => {
+    render(await AccountPage());
+
+    expect(screen.getByRole('link', { name: 'How we make money' })).toHaveAttribute(
+      'href',
+      '/account/how-we-make-money',
+    );
   });
 });

@@ -1,128 +1,40 @@
-.narration {
-  margin-bottom: var(--space-12);
+/* Section chips: phone only, plain anchors, sticky under the top bar. No
+   scroll-spy and no animation. */
+.chips {
+  display: none;
 }
 
-.findings {
-  display: grid;
-  gap: var(--space-4);
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
+@media (max-width: 900px) {
+  .chips {
+    display: flex;
+    gap: var(--space-2);
+    position: sticky;
+    top: 56px;
+    z-index: var(--z-raised);
+    margin: 0 calc(-1 * var(--space-4)) var(--space-4);
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-bg);
+    overflow-x: auto;
+  }
 
-.finding {
-  padding: var(--space-5);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-}
-
-.findingHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
-  margin-bottom: var(--space-3);
-}
-
-/* The observation date, not the publication date. It sits in the eyebrow row
-   rather than the provenance rail because it qualifies the headline — a reader
-   scanning the card needs to know what day it is a claim about before they
-   read the claim. */
-.asAt {
-  font-size: var(--text-xs);
-  color: var(--color-text-tertiary);
-  /* The words stay in the sans and only the date goes mono, via the global
-     `.mono` utility on the inner span. Setting the family here would put "As
-     at" in the data face too. */
-}
-
-/* The finding type, as a neutral label. No colour carries a direction: a
-   threshold crossing is an event, not good or bad news, and colouring it would
-   be an implied view served to a retail subscriber for a fee. */
-.type {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--color-text-secondary);
-  background: var(--color-surface-subtle);
-  border-radius: var(--radius-sm);
-  padding: 2px var(--space-2);
-}
-
-.headline {
-  font-size: var(--text-md);
-  font-weight: 600;
-  line-height: var(--leading-normal);
-  margin-bottom: var(--space-2);
-}
-
-.detail {
-  color: var(--color-text-secondary);
-  line-height: var(--leading-relaxed);
-  margin: 0 0 var(--space-4);
-}
-
-/* The evidence strip: label in the sans at caption size, figure in the mono.
-   A definition list rather than a table, because each row is one labelled
-   quantity and a table would promise a comparison across rows that isn't
-   there. Two columns on anything wider than a phone; stacked below that,
-   where a fixed label column would squeeze the figures. */
-.evidence {
-  display: grid;
-  gap: var(--space-2) var(--space-4);
-  margin: 0 0 var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  /* An inset panel rather than rules above and below. The rail underneath
-     already carries a border, and three horizontal lines on one card is the
-     look the system spends its whitespace avoiding. */
-  background: var(--color-surface-subtle);
-  border-radius: var(--radius-md);
-}
-
-.evidenceRow {
-  display: grid;
-  grid-template-columns: minmax(12ch, 22ch) 1fr;
-  gap: var(--space-2) var(--space-4);
-  align-items: baseline;
-}
-
-.evidenceLabel {
-  font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--color-text-tertiary);
-}
-
-.evidenceValue {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  color: var(--color-text-primary);
-}
-
-@media (max-width: 600px) {
-  .evidenceRow {
-    grid-template-columns: 1fr;
-    gap: 0;
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    color: var(--color-text-secondary);
+    text-decoration: none;
+    white-space: nowrap;
   }
 }
 
-.rail {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-border);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--color-text-tertiary);
-}
-
-.rail a {
-  color: var(--color-text-secondary);
+.quiet {
+  margin-bottom: var(--space-8);
 }
 
 .recent {
@@ -135,17 +47,26 @@
   padding: 0;
 }
 
+/* Each day is a link to its edition: the whole row, so the target is the row's
+   height rather than the date's. */
 .recentItem {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-4);
   align-items: baseline;
+  min-height: 44px;
   padding: var(--space-3) 0;
   border-bottom: 1px solid var(--color-border);
+  color: inherit;
+  text-decoration: none;
+}
+
+.recentItem:hover .recentSummary {
+  text-decoration: underline;
 }
 
 .recentDate {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-sm);
   color: var(--color-text-secondary);
   min-width: 10ch;
@@ -163,7 +84,7 @@
 }
 
 .quietTag {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-xs);
   color: var(--color-text-tertiary);
 }
@@ -174,4 +95,177 @@
   font-weight: 500;
   color: var(--color-text-secondary);
   padding: var(--space-2) 0;
+}
+
+/* ---- What changed ------------------------------------------------------ */
+
+.changes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+  min-height: 44px;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-primary);
+  text-decoration: none;
+}
+
+.change:hover .changeEntity {
+  text-decoration: underline;
+}
+
+.changeEntity {
+  font-weight: 600;
+}
+
+.changeType {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.transition {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* ---- Indicators -------------------------------------------------------- */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  margin-bottom: var(--space-4);
+}
+
+.table th,
+.table td {
+  padding: var(--space-3) var(--space-3) var(--space-3) 0;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.table thead th {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-secondary);
+}
+
+.table tbody th {
+  font-weight: 600;
+}
+
+.table .numeric {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.unit {
+  color: var(--color-text-secondary);
+}
+
+/* Desktop shows the change in its own column; the inline copy is for phones. */
+.changeInline {
+  display: none;
+}
+
+/* Phone: the table may never be wider than its column. With automatic layout
+   the unbreakable cells (a figure plus its unit, and a stale freshness line
+   such as "2 weeks ago, expected every 1 days") set a minimum width wider than
+   a 320px screen and push the page sideways. A fixed layout takes its widths
+   from the header row instead, and the cells wrap inside them. */
+@media (max-width: 900px) {
+  .table {
+    table-layout: fixed;
+  }
+
+  .colSeries {
+    width: 34%;
+  }
+
+  .colLatest {
+    width: 36%;
+  }
+
+  .colAsAt {
+    width: 30%;
+  }
+
+  /* The Change column folds under the figure. */
+  .table .colChange {
+    display: none;
+  }
+
+  .changeInline {
+    display: block;
+    margin-top: 2px;
+    font-size: var(--text-xs);
+  }
+
+  .table th,
+  .table td,
+  .table .numeric,
+  .table td > span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .table td > span {
+    align-items: baseline;
+  }
+
+  /* A figure never breaks across lines: "168,342.1 / 2" reads as two
+     numbers. Only the unit may drop below it. */
+  .table .figure {
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+}
+
+.more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
+/* ---- End of edition ---------------------------------------------------- */
+
+.end {
+  margin-top: var(--space-12);
+  padding-top: var(--space-8);
+  border-top: 1px solid var(--color-text-primary);
+  text-align: center;
+}
+
+.endLine {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  margin-bottom: var(--space-4);
+}
+
+.end .recent {
+  margin-top: 0;
+  text-align: left;
+}
+
+.endLinks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 var(--space-6);
 }

@@ -64,6 +64,36 @@ describe('githubReleaseAdapter', () => {
     });
   });
 
+  it('carries facts from the release notes, never the notes themselves', async () => {
+    const result = await githubReleaseAdapter.detect({
+      config,
+      lastState: { seen_ids: [183990003], latest_tag: 'v6.3.3' },
+      now: NOW,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const { payload } = result.changes[0];
+    expect(payload.notes).toEqual({
+      mentions_security: true,
+      mentions_breaking_change: false,
+      advisory_ids: ['CVE-2026-31337'],
+    });
+    expect(JSON.stringify(payload)).not.toContain('PSBT parsing');
+  });
+
+  it('records no notes for a release published without any', async () => {
+    const result = await githubReleaseAdapter.detect({
+      config,
+      lastState: { seen_ids: [184238001], latest_tag: 'v6.3.2' },
+      now: NOW,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.changes.map((c) => c.payload.notes)).toEqual([null]);
+  });
+
   it('skips drafts and pre-releases unless pre-releases are opted in', async () => {
     const withoutPre = await githubReleaseAdapter.detect({
       config,
@@ -123,6 +153,98 @@ describe('githubReleaseAdapter', () => {
     expect(first.ok && second.ok).toBe(true);
     if (!first.ok || !second.ok) return;
     expect(first.changes[0].dedupKey).toBe(second.changes[0].dedupKey);
+  });
+
+  it('falls back to tags in auto mode when the repo publishes no Releases', async () => {
+    const tags = [
+      { name: 'v6.3.5', commit: { sha: 'c3' } },
+      { name: 'v6.3.4', commit: { sha: 'c2' } },
+    ];
+    const fetchMock = vi.fn(async (url: string) => ({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      text: async () => JSON.stringify(String(url).includes('/releases') ? [] : tags),
+    })) as unknown as typeof fetch;
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await githubReleaseAdapter.detect({
+      config: { ...config, track: 'auto' },
+      lastState: { seen_tags: ['v6.3.4'], latest_tag: 'v6.3.4' },
+      now: NOW,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.changes.map((c) => c.payload.new_version)).toEqual(['v6.3.5']);
+    expect(result.changes[0].payload.old_version).toBe('v6.3.4');
+  });
+
+  it('stays on Releases in auto mode when the repo publishes them', async () => {
+    const result = await githubReleaseAdapter.detect({
+      config: { ...config, track: 'auto' },
+      lastState: { seen_ids: [183990003], latest_tag: 'v6.3.3' },
+      now: NOW,
+    });
+
+    expect(result.ok && result.changes.map((c) => c.dedupKey)).toEqual(['release:184238001']);
+  });
+
+  it('anchors without emitting when a watch moves from Releases to tags', async () => {
+    vi.stubGlobal('fetch', mockFetch([{ name: 'v6.3.5', commit: { sha: 'c3' } }]));
+
+    // Coldcard's live state: a releases watch that never saw a release.
+    const result = await githubReleaseAdapter.detect({
+      config: { ...config, track: 'tags' },
+      lastState: { seen_ids: [], latest_tag: null },
+      now: NOW,
+    });
+
+    expect(result.ok && result.changes).toEqual([]);
+    expect(result.ok && result.nextState).toMatchObject({ seen_tags: ['v6.3.5'] });
+  });
+
+  it('follows only the tags a pattern names, showing the captured version', async () => {
+    vi.stubGlobal(
+      'fetch',
+      mockFetch([
+        { name: 'firmware-btc-only/v9.27.1', commit: { sha: 'c4' } },
+        { name: 'firmware/v9.27.1', commit: { sha: 'c3' } },
+        { name: 'firmware-btc-only/v9.27.0', commit: { sha: 'c2' } },
+      ]),
+    );
+
+    const result = await githubReleaseAdapter.detect({
+      config: { ...config, track: 'tags', tag_pattern: '^firmware-btc-only/v(.+)$' },
+      lastState: { seen_tags: ['firmware-btc-only/v9.27.0'], latest_tag: 'firmware-btc-only/v9.27.0' },
+      now: NOW,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.changes).toHaveLength(1);
+    expect(result.changes[0].payload).toMatchObject({ old_version: '9.27.0', new_version: '9.27.1' });
+    expect(result.nextState).toMatchObject({ latest_tag: 'firmware-btc-only/v9.27.1' });
+  });
+
+  it('filters Releases by the pattern too, for a monorepo', async () => {
+    const result = await githubReleaseAdapter.detect({
+      config: { ...config, tag_pattern: '^v6\\.3\\.3$' },
+      lastState: { seen_ids: [], latest_tag: null },
+      now: NOW,
+    });
+
+    expect(result.ok && result.changes.map((c) => c.payload.new_version)).toEqual(['v6.3.3']);
+  });
+
+  it('reports a config problem for a pattern that is not a regular expression', async () => {
+    const result = await githubReleaseAdapter.detect({
+      config: { ...config, tag_pattern: '(' },
+      lastState: null,
+      now: NOW,
+    });
+
+    expect(result).toMatchObject({ ok: false, error: { kind: 'config' } });
   });
 
   it('reports a config problem when owner or repo is missing', async () => {

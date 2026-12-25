@@ -159,7 +159,7 @@ describe('RegisterClearance', () => {
 
       const panel = screen.getByRole('region', { name: 'Drafted subscriber summary' });
       expect(panel).toHaveTextContent(summaryDraft.body);
-      expect(panel).toHaveTextContent('an unedited draft cannot be cleared');
+      expect(panel).toHaveTextContent('Read it against the record');
     });
 
     it('starts the clearance form from the draft, for a person to edit', async () => {

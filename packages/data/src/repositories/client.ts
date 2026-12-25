@@ -16,7 +16,7 @@
  * reason no method here takes a principal: scoping is a constructor argument or
  * it does not exist. See `docs/features/demo-app/repository-contract.md`.
  */
-import type { ReadContext } from '../context';
+import type { Paginated, QueryOptions, ReadContext } from '../context';
 
 // ============================================================
 // Shared types
@@ -170,13 +170,85 @@ export interface Brief {
   isQuietDay: boolean;
 }
 
+/** The four categories headlines are grouped under, in display order. */
+export const HEADLINE_CATEGORIES = ['regulatory', 'corporate', 'macro', 'international'] as const;
+export type HeadlineCategory = (typeof HEADLINE_CATEGORIES)[number];
+
+/**
+ * One third-party headline, as its publisher wrote it.
+ *
+ * Title and link only: no summary, no image, no BTS sentence about it. What a
+ * subscriber reads here is what was reported, attributed and unaltered.
+ */
+export interface BriefHeadline {
+  id: string;
+  title: string;
+  sourceName: string;
+  sourceUrl: string;
+  category: HeadlineCategory;
+  publishedAt: string | null;
+  /** The linked page is behind a paywall; Minute says so beside the publisher. */
+  paywalled: boolean;
+}
+
+/**
+ * The day's headlines, as one of three states.
+ *
+ * A union rather than null, for the same reason `latest()` keeps `null` apart
+ * from `isQuietDay`: "not yet" and "nothing today" are different statements.
+ * `empty` is a published edition in which no headline met the standard; it
+ * carries the window it covered so the page can say so with a time.
+ */
+export type BriefHeadlines =
+  | { state: 'populated'; editionDate: string; asAt: string; headlines: BriefHeadline[] }
+  | { state: 'empty'; editionDate: string; asAt: string }
+  | { state: 'not_yet' };
+
+/**
+ * How old the newest published edition may be and still be shown. Older than
+ * this, the section says today's headlines have not published yet.
+ */
+export const HEADLINES_STALE_AFTER_DAYS = 3;
+
+/**
+ * Display order for headlines: category in `HEADLINE_CATEGORIES` order, then
+ * newest first, then title so equal times sort the same way every render.
+ * Shared by both adapters so the order is a property of the contract.
+ */
+export function compareHeadlines(a: BriefHeadline, b: BriefHeadline): number {
+  const byCategory = HEADLINE_CATEGORIES.indexOf(a.category) - HEADLINE_CATEGORIES.indexOf(b.category);
+  if (byCategory !== 0) return byCategory;
+  const byTime = (b.publishedAt ?? '').localeCompare(a.publishedAt ?? '');
+  if (byTime !== 0) return byTime;
+  return a.title.localeCompare(b.title);
+}
+
 export interface ClientBriefRepository {
   /**
    * `null` means no brief has ever published. `isQuietDay` means one published
    * and said nothing happened. Different states, and the caller handles both.
    */
   latest(ctx: ReadContext): Promise<Brief | null>;
+  /**
+   * The newest published headlines edition on or before `ctx.asOf`, within
+   * `HEADLINES_STALE_AFTER_DAYS`. Sorted by category in `HEADLINE_CATEGORIES`
+   * order, then newest first. Never by the editor's order: Minute shows no
+   * rankings, and the first row of a list reads as the lead story.
+   */
+  headlines(ctx: ReadContext): Promise<BriefHeadlines>;
   recent(ctx: ReadContext, days: number): Promise<Brief[]>;
+  /**
+   * The published brief for one date (`YYYY-MM-DD`, the report's `as_of`), or
+   * null when none published that day. Never one dated after `ctx.asOf`, the
+   * same rule as `latest()`.
+   */
+  byDate(ctx: ReadContext, date: string): Promise<Brief | null>;
+  /**
+   * Every published brief up to `ctx.asOf`, newest first. Quiet days included:
+   * a run of them is information, and an archive without them would make the
+   * record look busier than it was.
+   */
+  archive(ctx: ReadContext, opts?: QueryOptions): Promise<Paginated<Brief>>;
 }
 
 // ============================================================
@@ -201,6 +273,40 @@ export interface Signal {
    * item on the page.
    */
   isAbsenceSignal: boolean;
+  /** Set on a `release` only: what the vendor published, read from the release itself. */
+  release: SignalRelease | null;
+  /** Set on an `advisory` only: the facts the advisory publishes. */
+  advisory: SignalAdvisory | null;
+}
+
+/** A published security advisory, as its publisher wrote the fields. */
+export interface SignalAdvisory {
+  /** The severity the publisher assigned, such as `high`. Their word, not ours. */
+  severity: string | null;
+  /** The versions the advisory lists as affected, as written, e.g. `< 5.6.0`. */
+  affectedRange: string | null;
+  /** The versions the advisory lists as patched, as written. */
+  patchedVersions: string | null;
+}
+
+/**
+ * Facts about a software release. Each one is something the vendor published
+ * (a pre-release flag, words in its own notes), never a view on the software:
+ * "the notes mention security" is checkable on the linked page, "a security
+ * fix" would be our reading of it.
+ */
+export interface SignalRelease {
+  /** The vendor marked it a pre-release, such as a beta or release candidate. */
+  prerelease: boolean;
+  /** What the release notes mention. `null` when there were no notes, or they were not read. */
+  notes: SignalReleaseNotes | null;
+}
+
+export interface SignalReleaseNotes {
+  mentionsSecurity: boolean;
+  mentionsBreakingChange: boolean;
+  /** CVE and GHSA identifiers the notes name, in canonical form. */
+  advisoryIds: string[];
 }
 
 export interface SignalQuery {
@@ -239,9 +345,49 @@ export interface IndicatorSeries {
   points: IndicatorPoint[];
 }
 
+/**
+ * How far a series' latest observation moved from the one before it.
+ *
+ * Computed by a view, formatted once by the adapter, served as a string — the
+ * same rule as every other figure here. Absolute and in the series' own unit,
+ * never a percentage: a percentage change on a price is the shape of a
+ * performance figure. Signed, and never coloured or given an arrow by the
+ * page; a rise is a figure, not news.
+ */
+export interface IndicatorChange {
+  /** Signed and pre-formatted: '+1,222', '-0.25', '0'. */
+  value: string;
+  /** The unit of the change. 'pp' for a series measured in percent. */
+  unit?: string;
+  /** The previous observation's date: what the change is measured from. */
+  since: string;
+  basis: 'derived';
+}
+
+/** A series' latest observation without its history, and its change. */
+export interface IndicatorReading {
+  key: string;
+  label: string;
+  unit?: string;
+  sourceName: string;
+  sourceUrl?: string;
+  expectedCadenceDays: number;
+  lastObservedAt: string;
+  /** String, per `Fact`. */
+  value: string;
+  /** Null when only one observation is held: no comparison is invented. */
+  change: IndicatorChange | null;
+}
+
 export interface ClientIndicatorRepository {
   series(ctx: ReadContext, keys: string[], fromDate?: string): Promise<IndicatorSeries[]>;
   available(ctx: ReadContext): Promise<Array<{ key: string; label: string }>>;
+  /**
+   * Every available series' latest observation and its change since the
+   * previous one. One row per series, so a page printing one figure does not
+   * read a year of history to do it.
+   */
+  latest(ctx: ReadContext): Promise<IndicatorReading[]>;
 }
 
 // ============================================================
@@ -292,53 +438,6 @@ export interface ClientRegisterEntry {
 export interface ClientRegisterRepository {
   list(ctx: ReadContext): Promise<ClientRegisterEntry[]>;
   bySlug(ctx: ReadContext, slug: string): Promise<ClientRegisterEntry | null>;
-}
-
-// ============================================================
-// Directory
-// ============================================================
-
-export interface DirectoryEntry {
-  id: string;
-  name: string;
-  category: string;
-  australianOwned: boolean;
-  /**
-   * DAP or TCP under s764A(1) as amended April 2026.
-   *
-   * When true the card renders with no outbound link and no contact action. The
-   * absence of a call to action is the structural difference between reporting
-   * on a provider and distributing one.
-   */
-  isFinancialProduct: boolean;
-  regulatoryStatus: {
-    status: string;
-    asAt: string;
-    sourceName: string;
-    sourceUrl?: string;
-  } | null;
-  /**
-   * `null` means BTS has no relationship with the entity. Rendered
-   * affirmatively, not as blank space — both are statements.
-   */
-  disclosure: string | null;
-}
-
-export interface CommercialDisclosure {
-  entityName: string;
-  relationshipType: string;
-  direction: string;
-  /** Widen only with legal advice behind it. `no_fees_mvp` enforces it in the DB. */
-  feeBasis: 'none';
-  disclosureText: string;
-  startedAt: string | null;
-}
-
-export interface ClientDirectoryRepository {
-  list(ctx: ReadContext): Promise<DirectoryEntry[]>;
-  inclusionCriteria(ctx: ReadContext): Promise<string[]>;
-  /** Powers `/directory/how-we-make-money`. Generated, never hand-maintained. */
-  disclosures(ctx: ReadContext): Promise<CommercialDisclosure[]>;
 }
 
 // ============================================================
@@ -395,6 +494,11 @@ export interface TemplateSection {
    * assembling it — and this is the join between them.
    */
   acceptsCitations: boolean;
+  /**
+   * Where findings cited from the Brief land. At most one per template. A
+   * finding is a market observation, not precedent, so it has its own section.
+   */
+  acceptsFindings: boolean;
 }
 
 export interface PrepareTemplate {
@@ -516,15 +620,37 @@ export interface ClientAccountRepository {
 }
 
 // ============================================================
-// The only two writes in the application
+// The only three writes in the application
 // ============================================================
 
 /**
- * Both are deliberately narrow, and neither accepts free text.
+ * The sections a visit can be recorded against: the route keys an edition
+ * selects from, plus the Reference hub. A closed list, mirrored by a CHECK
+ * constraint in `20261214100000_client_usage_counts.sql` —
+ * `apps/client/lib/usage.test.ts` fails if the two disagree.
+ */
+export const CLIENT_SECTIONS = [
+  'brief',
+  'reference',
+  'editions',
+  'indicators',
+  'signals',
+  'register',
+  'library',
+  'prepare',
+  'account',
+] as const;
+
+export type ClientSection = (typeof CLIENT_SECTIONS)[number];
+
+/**
+ * All three are deliberately narrow, and none accepts free text.
  *
- * If a third write appears here, that is the moment to ask whether the
- * not-advice boundary is still enforced by architecture or has quietly become a
- * thing people remember.
+ * The third, `recordVisit`, arrived for the go/no-go usage counts (Dec 2026).
+ * It passed the test the comment here used to pose — is the boundary still
+ * architectural? — because its only argument is a member of a closed list and
+ * the table behind it has no column a sentence could land in. A fourth write
+ * is the moment to ask again.
  */
 export interface ClientWriteRepository {
   acknowledgeDisclosure(input: {
@@ -540,6 +666,12 @@ export interface ClientWriteRepository {
     factSnapshot: Fact[];
     event: 'created' | 'facts_refreshed' | 'exported';
   }): Promise<void>;
+
+  /**
+   * That this seat opened this section today. A count, never content: no path,
+   * no query string, no referrer. A repeat the same day is a no-op.
+   */
+  recordVisit(section: ClientSection): Promise<void>;
 }
 
 // ============================================================
@@ -563,7 +695,6 @@ export interface ClientDataContext {
   signals: ClientSignalRepository;
   indicators: ClientIndicatorRepository;
   register: ClientRegisterRepository;
-  directory: ClientDirectoryRepository;
   library: ClientLibraryRepository;
   prepare: ClientPrepareRepository;
   compliance: ClientComplianceRepository;
@@ -584,7 +715,6 @@ export const CLIENT_READ_DOMAINS = [
   'signals',
   'indicators',
   'register',
-  'directory',
   'library',
   'prepare',
   'compliance',

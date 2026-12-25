@@ -35,6 +35,7 @@ import { useCurrentUser } from '@/providers/UserProvider';
 import { logout } from '@/app/actions/auth';
 import { getInitials } from '@/lib/utils';
 import { BtsLogo } from './BtsLogo';
+import { LinkPending } from './LinkPending';
 import styles from './Sidebar.module.css';
 
 interface SidebarProps {
@@ -255,6 +256,7 @@ export function Sidebar({ pendingCount }: SidebarProps) {
                       <PendingBadge count={pendingCount} className={styles.badge} />
                     </Suspense>
                   )}
+                  <LinkPending />
                 </Link>
                 {item.children && isActive(item.href) && (
                   <div className={styles.subNav}>
@@ -265,6 +267,7 @@ export function Sidebar({ pendingCount }: SidebarProps) {
                         className={`${styles.subNavItem} ${pathname.startsWith(child.href) ? styles.active : ''}`}
                       >
                         {child.label}
+                        <LinkPending />
                       </Link>
                     ))}
                   </div>
@@ -283,6 +286,7 @@ export function Sidebar({ pendingCount }: SidebarProps) {
               >
                 <item.icon size={18} strokeWidth={1.5} />
                 <span className={styles.navLabel}>{item.label}</span>
+                <LinkPending />
               </Link>
             ))}
           </div>
@@ -295,6 +299,7 @@ export function Sidebar({ pendingCount }: SidebarProps) {
           >
             <Settings size={18} strokeWidth={1.5} />
             <span className={styles.navLabel}>Settings</span>
+            <LinkPending />
           </Link>
           <div className={styles.userRow}>
             <div className={styles.avatar}>{getInitials(user.full_name)}</div>
@@ -313,6 +318,7 @@ export function Sidebar({ pendingCount }: SidebarProps) {
         <Link href="/" className={`${styles.tab} ${pathname === '/' ? styles.tabActive : ''}`}>
           <LayoutDashboard size={20} strokeWidth={1.5} />
           <span>Home</span>
+          <LinkPending />
         </Link>
         <Link href="/simon" className={`${styles.tab} ${isActive('/simon') ? styles.tabActive : ''}`}>
           <Bot size={20} strokeWidth={1.5} />
@@ -320,6 +326,7 @@ export function Sidebar({ pendingCount }: SidebarProps) {
           <Suspense fallback={null}>
             <PendingBadge count={pendingCount} className={styles.tabBadge} />
           </Suspense>
+          <LinkPending />
         </Link>
         <button
           type="button"

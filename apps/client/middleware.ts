@@ -1,14 +1,16 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import type { ClientType } from '@platform/data';
 import type { Database } from '@platform/db';
 import { decideGate } from '@/lib/gates';
 
 /**
- * Two gates in sequence: authenticated, then disclosure-current.
+ * The gates in sequence: authenticated, subscriber, disclosure-current, then
+ * edition.
  *
  * The decision itself is in `lib/gates.ts` and is tested there. This function
- * does the I/O — refresh the session, ask the two questions — and applies what
+ * does the I/O — refresh the session, ask the questions — and applies what
  * `decideGate` says. Keeping them apart is what makes the gate testable at all:
  * the rules are the part that must not be wrong, and they do not need a request
  * to exercise.
@@ -50,15 +52,20 @@ export async function middleware(request: NextRequest) {
 
   let isSubscriber = false;
   let disclosureCurrent = false;
+  let edition: ClientType | null = null;
 
   if (user) {
+    // The account's client_type rides on the same query, through account_id,
+    // so the edition costs no second round trip.
     const { data: clientUser } = await supabase
       .from('client_users')
-      .select('id, status')
+      .select('id, status, client_accounts(client_type)')
       .eq('id', user.id)
       .maybeSingle();
 
     isSubscriber = clientUser?.status === 'active';
+    const clientType = clientUser?.client_accounts?.client_type;
+    edition = clientType === 'corporate' || clientType === 'smsf' ? clientType : null;
 
     if (isSubscriber) {
       // The active Service Statement is the document the gate is about, and a
@@ -94,6 +101,7 @@ export async function middleware(request: NextRequest) {
     hasSession: user !== null,
     isSubscriber,
     disclosureCurrent,
+    edition,
   });
 
   if (decision.kind === 'redirect') {

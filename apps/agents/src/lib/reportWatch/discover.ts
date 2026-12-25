@@ -139,6 +139,15 @@ export function orderByRecency(candidates: EvaluatedCandidate[]): EvaluatedCandi
  * move — a URL that disappears from the index is itself a signal, and that is
  * only readable if `last_seen_at` is honest.
  *
+ * New and known rows go in two separate upserts. supabase-js builds one column
+ * list for a batch from the union of every row's keys and sends NULL where a
+ * row lacks one, so a single mixed batch would send `status: null` for the
+ * known rows. Postgres checks NOT NULL before it looks for the conflict, so the
+ * whole batch was refused (23502) and neither the new rows nor the known rows'
+ * `last_seen_at` were saved. Splitting keeps each batch's columns consistent:
+ * the known batch has no `status` column at all, so its insert half takes the
+ * column default and its update half leaves `status` and `skip_reason` alone.
+ *
  * Returns the number of rows that did not already exist.
  */
 async function persistCandidates(
@@ -156,7 +165,7 @@ async function persistCandidates(
   const known = new Set((existing ?? []).map((r) => r.url_hash));
 
   const now = new Date().toISOString();
-  const rows = candidates.map((c) => ({
+  const base = (c: EvaluatedCandidate) => ({
     source_id: sourceId,
     url: c.url,
     url_hash: c.urlHash,
@@ -165,21 +174,30 @@ async function persistCandidates(
     title_hint: c.titleHint,
     published_at_hint: c.publishedAtHint,
     last_seen_at: now,
-    ...(known.has(c.urlHash)
-      ? {}
-      : { status: c.skipReason ? 'skipped' : 'new', skip_reason: c.skipReason }),
-  }));
+  });
 
-  const { error } = await reportDb
-    .from('report_candidates')
-    .upsert(rows, { onConflict: 'source_id,url_hash' });
+  const fresh = candidates.filter((c) => !known.has(c.urlHash));
+  const seen = candidates.filter((c) => known.has(c.urlHash));
 
-  if (error) {
-    log.error({ err: error, sourceId }, 'candidate upsert failed');
-    return 0;
-  }
+  const upsert = async (rows: Array<Record<string, unknown>>): Promise<boolean> => {
+    if (rows.length === 0) return true;
+    const { error } = await reportDb
+      .from('report_candidates')
+      .upsert(rows, { onConflict: 'source_id,url_hash' });
+    if (error) log.error({ err: error, sourceId }, 'candidate upsert failed');
+    return !error;
+  };
 
-  return candidates.filter((c) => !known.has(c.urlHash)).length;
+  const freshSaved = await upsert(
+    fresh.map((c) => ({
+      ...base(c),
+      status: c.skipReason ? 'skipped' : 'new',
+      skip_reason: c.skipReason,
+    })),
+  );
+  await upsert(seen.map(base));
+
+  return freshSaved ? fresh.length : 0;
 }
 
 /**

@@ -1,60 +1,111 @@
-.nav {
+.bar {
   display: flex;
   align-items: center;
   gap: var(--space-6);
+  width: 100%;
+  max-width: var(--content-max-width);
+  margin: 0 auto;
   padding: var(--space-4) var(--space-6);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface);
+}
+
+.home {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.nav {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-5);
 }
 
 .links {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-5);
   list-style: none;
   margin: 0;
   padding: 0;
-  overflow-x: auto;
 }
 
+/* Plain text links, as in ReferenceNav. The transparent border holds the
+   underline's space so the current link does not shift the bar. */
 .link {
   display: block;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
+  padding: var(--space-2) 0;
+  border-bottom: 3px solid transparent;
   font-size: var(--text-sm);
   font-weight: 500;
   color: var(--color-text-secondary);
   text-decoration: none;
   white-space: nowrap;
-  transition: background var(--duration-fast) var(--ease-default);
+  transition: color var(--duration-fast) var(--ease-default);
 }
 
 .link:hover {
-  background: var(--color-surface-hover);
   color: var(--color-text-primary);
 }
 
+/* Ink text with a bold gold line underneath, and nothing behind it. Gold as a
+   line marks a place; gold as a dot is freshness (see Freshness). */
 .current {
   color: var(--color-text-primary);
-  background: var(--color-surface-subtle);
+  font-weight: 600;
+  border-bottom-color: var(--color-accent-base);
+}
+
+/* A tapped link takes the current style straight away, before its page has
+   arrived, and the old current link lets go. `LinkPending` leaves the marker;
+   without this a tap looks ignored until the server answers. The line pulses
+   gently while the page is on its way. */
+.link:has([data-link-pending]) {
+  color: var(--color-text-primary);
+  font-weight: 600;
+  border-bottom-color: var(--color-accent-base);
+  animation: pending 1.2s var(--ease-default) infinite;
+}
+
+.nav:has([data-link-pending]) .current:not(:has([data-link-pending])) {
+  color: var(--color-text-secondary);
+  font-weight: 500;
+  border-bottom-color: transparent;
+}
+
+@keyframes pending {
+  50% {
+    border-bottom-color: var(--color-surface-subtle);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link:has([data-link-pending]) {
+    animation: none;
+  }
 }
 
 .account {
   margin-left: auto;
 }
 
+.mark {
+  display: block;
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+
+/* Phone: the lockup alone, 56px tall. The four places move to the tab bar. */
 @media (max-width: 900px) {
+  .bar {
+    min-height: 56px;
+    padding: var(--space-1) var(--space-4);
+  }
+
   .nav {
-    flex-wrap: wrap;
-    gap: var(--space-3);
-  }
-
-  .links {
-    order: 3;
-    width: 100%;
-  }
-
-  .account {
-    margin-left: auto;
+    display: none;
   }
 }

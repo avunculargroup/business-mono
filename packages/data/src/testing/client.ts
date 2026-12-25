@@ -9,14 +9,17 @@
  * adapter is expected (a fixtures one, if the client app ever gets a demo
  * surface), and a per-adapter harness would be written twice.
  *
- * Assertion 6 is deliberately not here — it is a render-layer property and
- * belongs in a component test. It is listed at the bottom so it is not
- * forgotten, which is what the bundle asks for.
+ * Assertion 6 is retired. It was a render-layer property of the Directory's
+ * card (a financial product carries no call to action), and went with the
+ * Directory in December 2026. The numbering is kept so the rest still match the
+ * bundle.
  */
 import { describe, expect, it } from 'vitest';
 import type { ReadContext } from '../context';
 import {
   CLIENT_READ_DOMAINS,
+  HEADLINE_CATEGORIES,
+  compareHeadlines,
   type ClientDataContext,
   type ClientReadDomain,
   type ClientType,
@@ -117,12 +120,13 @@ export function describeClientContract(adapter: ClientAdapterUnderTest): void {
       }
     });
 
-    it('keeps the write repository to the two writes the app is allowed', async () => {
+    it('keeps the write repository to the three writes the app is allowed', async () => {
       const ctx = await adapter.createContext('corporate');
 
       expect(methodNames(ctx.writes).sort()).toEqual([
         'acknowledgeDisclosure',
         'recordGeneration',
+        'recordVisit',
       ]);
     });
 
@@ -196,6 +200,97 @@ export function describeClientContract(adapter: ClientAdapterUnderTest): void {
       ).toEqual(available.map((one) => one.key).sort());
     });
 
+    it('finds an edition by its date, and answers null for a date with none', async () => {
+      const ctx = await adapter.createContext('corporate');
+      const read = testReadContext();
+
+      const latest = await ctx.brief.latest(read);
+      expect(latest, 'no latest brief, so the byDate assertions are vacuous').not.toBeNull();
+
+      const found = await ctx.brief.byDate(read, latest!.publishedAt.slice(0, 10));
+      expect(found?.id).toBe(latest!.id);
+
+      // An absent edition is an ordinary answer, not an error: the page turns
+      // it into a 404, and an adapter that threw would turn it into a 500.
+      expect(await ctx.brief.byDate(read, '1900-01-01')).toBeNull();
+    });
+
+    it('archives every published brief up to asOf, newest first, in pages', async () => {
+      const ctx = await adapter.createContext('corporate');
+      const read = testReadContext();
+
+      const [latest, all] = await Promise.all([
+        ctx.brief.latest(read),
+        ctx.brief.archive(read),
+      ]);
+
+      // Two at least, or the ordering and paging checks below prove nothing.
+      expect(all.items.length).toBeGreaterThan(1);
+      expect(all.total).toBe(all.items.length);
+      expect(all.items[0]?.id).toBe(latest?.id);
+
+      const dates = all.items.map((brief) => brief.publishedAt.slice(0, 10));
+      expect(dates).toEqual([...dates].sort().reverse());
+      const asOf = read.asOf.toISOString().slice(0, 10);
+      for (const date of dates) expect(date <= asOf).toBe(true);
+
+      const first = await ctx.brief.archive(read, { limit: 1 });
+      const second = await ctx.brief.archive(read, { limit: 1, offset: 1 });
+      expect(first.items).toHaveLength(1);
+      expect(first.total).toBe(all.total);
+      expect(first.hasMore).toBe(true);
+      expect(second.items[0]?.id).toBe(all.items[1]?.id);
+      expect(second.items[0]?.id).not.toBe(first.items[0]?.id);
+    });
+
+    it('serves the latest value and its change as strings, from a stated basis', async () => {
+      const ctx = await adapter.createContext('corporate');
+      const read = testReadContext();
+
+      const latest = await ctx.indicators.latest(read);
+
+      // Non-empty, and at least one change present, or the loop below proves
+      // nothing about the change at all.
+      expect(latest.length).toBeGreaterThan(0);
+      expect(
+        latest.some((one) => one.change !== null),
+        'no series carried a change, so the change assertions are vacuous',
+      ).toBe(true);
+
+      for (const one of latest) {
+        expect(typeof one.value).toBe('string');
+        if (one.change === null) continue;
+        expect(
+          typeof one.change.value,
+          `${one.key}'s change arrived as ${typeof one.change.value}. The browser does `
+            + 'no arithmetic on a served figure, and that includes the difference.',
+        ).toBe('string');
+        expect(one.change.basis).toBe('derived');
+        expect(
+          one.change.since < one.lastObservedAt,
+          `${one.key}'s change is measured from ${one.change.since}, which is not before `
+            + `its latest observation at ${one.lastObservedAt}`,
+        ).toBe(true);
+      }
+    });
+
+    it('answers latest() for exactly the keys `available()` advertised', async () => {
+      const ctx = await adapter.createContext('corporate');
+      const read = testReadContext();
+
+      const [available, latest] = await Promise.all([
+        ctx.indicators.available(read),
+        ctx.indicators.latest(read),
+      ]);
+
+      // Same claim as for series(): a catalogue must not advertise what it
+      // cannot serve, and a series missing here vanishes from the Brief in a
+      // way that looks like a quiet market.
+      expect(latest.map((one) => one.key).sort()).toEqual(
+        available.map((one) => one.key).sort(),
+      );
+    });
+
     // --------------------------------------------------------
     // 3 — an uncleared key comes back absent, not dropped
     // --------------------------------------------------------
@@ -240,6 +335,45 @@ export function describeClientContract(adapter: ClientAdapterUnderTest): void {
       if (brief.isQuietDay) {
         expect(brief.publishedAt).toBeTruthy();
       }
+    });
+
+    // --------------------------------------------------------
+    // 4b — headlines: not yet, empty and populated are different states
+    // --------------------------------------------------------
+    it('serves headlines as one of three states, never as null', async () => {
+      const ctx = await adapter.createContext('corporate');
+      const read = testReadContext();
+
+      const result = await ctx.brief.headlines(read);
+
+      expect(['populated', 'empty', 'not_yet']).toContain(result.state);
+      if (result.state === 'not_yet') return;
+      expect(result.asAt, 'an edition says when it was as at').toBeTruthy();
+      expect(result.editionDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      if (result.state === 'empty') return;
+
+      expect(
+        result.headlines.length,
+        'a populated edition with no rows is the empty state, and must say so',
+      ).toBeGreaterThan(0);
+      for (const headline of result.headlines) {
+        expect(HEADLINE_CATEGORIES).toContain(headline.category);
+        expect(headline.sourceUrl).toMatch(/^https?:\/\//);
+        expect(headline.sourceName).toBeTruthy();
+      }
+    });
+
+    it('orders headlines by category then newest first, never by the editor', async () => {
+      const ctx = await adapter.createContext('corporate');
+      const read = testReadContext();
+
+      const result = await ctx.brief.headlines(read);
+      expect(result.state, 'no populated edition, so the order assertion is vacuous').toBe('populated');
+      if (result.state !== 'populated') return;
+
+      expect(result.headlines.map((h) => h.id)).toEqual(
+        [...result.headlines].sort(compareHeadlines).map((h) => h.id),
+      );
     });
 
     // --------------------------------------------------------
@@ -292,15 +426,16 @@ export function describeClientContract(adapter: ClientAdapterUnderTest): void {
       const calls: Array<[string, () => Promise<unknown>]> = [
         ['brief.latest', () => ctx.brief.latest(read)],
         ['brief.recent', () => ctx.brief.recent(read, 7)],
+        ['brief.byDate', () => ctx.brief.byDate(read, '2026-01-01')],
+        ['brief.archive', () => ctx.brief.archive(read)],
+        ['brief.headlines', () => ctx.brief.headlines(read)],
         ['signals.list', () => ctx.signals.list(read)],
         ['signals.byEntity', () => ctx.signals.byEntity(read, 'any')],
         ['indicators.available', () => ctx.indicators.available(read)],
         ['indicators.series', () => ctx.indicators.series(read, [])],
+        ['indicators.latest', () => ctx.indicators.latest(read)],
         ['register.list', () => ctx.register.list(read)],
         ['register.bySlug', () => ctx.register.bySlug(read, 'any')],
-        ['directory.list', () => ctx.directory.list(read)],
-        ['directory.disclosures', () => ctx.directory.disclosures(read)],
-        ['directory.inclusionCriteria', () => ctx.directory.inclusionCriteria(read)],
         ['library.sections', () => ctx.library.sections(read, 'corporate')],
         ['library.entry', () => ctx.library.entry(read, 'any')],
         ['prepare.templates', () => ctx.prepare.templates(read, 'corporate')],
@@ -340,15 +475,3 @@ export function describeClientContract(adapter: ClientAdapterUnderTest): void {
     });
   });
 }
-
-/**
- * Assertion 6, which is not in this file on purpose.
- *
- * `DirectoryEntry.isFinancialProduct === true` must mean the rendered card
- * emits no anchor and no contact action. That is a property of the component,
- * not of the adapter, so it is asserted in
- * `apps/client/components/DirectoryCard.test.tsx`. It is named here because the
- * bundle asks for it to be listed where the other seven live, so that a reader
- * checking the eight off finds all eight.
- */
-export const ASSERTION_6_LIVES_IN = 'apps/client/components/DirectoryCard.test.tsx';

@@ -10,7 +10,8 @@
  *   new ──> queued ──> fetching ──┬─> acquired   (report row written)
  *                                 ├─> duplicate  (content_hash already known)
  *                                 ├─> skipped    (a deliberate no, with a reason)
- *                                 └─> failed     (three attempts exhausted)
+ *                                 └─> failed     (three attempts exhausted,
+ *                                                 or at once on a 403 block)
  *
  * `skipped` and `failed` are different on purpose: a skip is a decision we
  * would make again given the same inputs, so it is terminal and cheap to
@@ -87,6 +88,22 @@ export async function markAttemptFailed(
     last_attempt_at: new Date().toISOString(),
   });
   return status;
+}
+
+/**
+ * The site refused this crawler (HTTP 403). Settles on `failed` at once, with
+ * the retry budget marked spent, because a bot block answers the same way on
+ * every attempt: retrying it only burns the run's acquisition budget that the
+ * other sources need. The `blocked:` prefix on `last_error` is what tells it
+ * apart from a candidate that failed three times.
+ */
+export async function markBlocked(candidateId: string, message: string): Promise<void> {
+  await patch(candidateId, {
+    status: 'failed',
+    attempts: MAX_ATTEMPTS,
+    last_error: `blocked: ${message}`.slice(0, 500),
+    last_attempt_at: new Date().toISOString(),
+  });
 }
 
 export async function markAcquired(candidateId: string, reportId: string): Promise<void> {

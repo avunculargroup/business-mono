@@ -248,7 +248,11 @@ One detected change. This is a finding: deterministic payload first, enrichment 
 ```jsonc
 // release
 { "old_version": "6.3.3", "new_version": "6.3.4", "tag": "v6.3.4",
-  "published_at": "2026-07-12T02:00:00Z", "url": "https://github.com/Coldcard/firmware/releases/tag/v6.3.4" }
+  "published_at": "2026-07-12T02:00:00Z", "url": "https://github.com/Coldcard/firmware/releases/tag/v6.3.4",
+  "prerelease": false,
+  // Facts read from the release notes by releaseNotes.ts; the notes themselves are never stored.
+  // null when the release had no notes.
+  "notes": { "mentions_security": true, "mentions_breaking_change": false, "advisory_ids": ["CVE-2026-31337"] } }
 
 // advisory
 { "ghsa_id": "GHSA-xxxx-xxxx-xxxx", "cve_id": "CVE-2026-12345", "severity": "high",

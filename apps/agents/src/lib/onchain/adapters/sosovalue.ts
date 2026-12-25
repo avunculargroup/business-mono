@@ -1,18 +1,23 @@
 /**
- * SoSoValue adapter — US spot Bitcoin ETF flows and assets. Two endpoints off
- * one provider, because the two metrics are shaped differently:
+ * SoSoValue adapter — US Bitcoin ETF flows and assets, off SoSoValue's current
+ * OpenAPI (v1):
  *
- *   POST /openapi/v2/etf/historicalInflowChart  → etf_net_flow   (daily series)
- *   POST /openapi/v2/etf/currentEtfDataMetrics  → etf_net_assets (one level)
+ *   GET https://openapi.sosovalue.com/openapi/v1/etfs/summary-history
+ *       ?symbol=BTC&country_code=US&limit=300
  *
- * both with body {"type":"us-btc-spot"} and header x-soso-api-key. Needs
- * SOSOVALUE_API_KEY set (Railway), same pattern as BGEOMETRICS_API_KEY.
+ * with header x-soso-api-key. Needs SOSOVALUE_API_KEY set (Railway), same
+ * pattern as BGEOMETRICS_API_KEY.
  *
- * The flow endpoint returns the FULL history in one call (no date-range params
- * sent), so backfill and steady polls are identical — runOnchainPoll's per-day
- * supersession dedupes either way. The assets endpoint is point-in-time: one
- * observation per poll, dated by the payload's own as-at date, so that series
- * accumulates a day at a time instead of backfilling.
+ * One call carries both metrics: an array of trading days, newest first, each
+ * with `total_net_inflow` (→ etf_net_flow) and `total_net_assets`
+ * (→ etf_net_assets), raw USD, numbers possibly as strings. Non-trading days
+ * are not in the array. Backfill and steady polls are the same call — the
+ * last 300 sessions — and runOnchainPoll's per-day supersession dedupes.
+ *
+ * HISTORY: this adapter first targeted the legacy v2 API
+ * (POST api.sosovalue.xyz/openapi/v2/etf/historicalInflowChart and
+ * currentEtfDataMetrics). Keys issued for the current API get HTTP 403 there
+ * ("current key has no access to this endpoint"), so the feed never landed.
  *
  * UNITS: the API reports raw USD; the registry stores flows in USD millions and
  * assets in USD billions (the scale both the source and every write-up quote,
@@ -20,16 +25,11 @@
  * driven by the indicator's `unit` — the contract's normalisation seam, same
  * role hash rate's H/s → EH/s conversion plays in the mempool adapter.
  *
- * RESPONSE SHAPE NOT HAND-VERIFIED — no third-party network egress from the
- * environment this was written in (same situation as the bgeometrics adapter).
- * Best-documented guess: a `{ code, data, msg }` envelope wrapping either an
- * array of `{ date, totalNetInflow }` rows or an object carrying
- * `totalNetAssets` + an as-at date, with numbers possibly arriving as strings.
- * The parsers fail loudly — with the raw body attached — on anything else, so a
- * wrong guess surfaces in agent_activity/logs on the first live poll instead of
- * silently storing garbage. What they CANNOT catch is a units mismatch: if the
- * API already returns millions, the divisor below makes every figure 1e6 too
- * small and still parses. Eyeball the first poll against sosovalue.com.
+ * RESPONSE SHAPE taken from SoSoValue's published docs, not from a live call —
+ * no third-party network egress from the environment this was written in. The
+ * parser fails loudly, raw body attached, on anything else, and an HTTP error
+ * carries the start of the response body, so a mismatch shows in
+ * agent_activity on the first live poll instead of silently storing garbage.
  *
  * See docs/features/onchain-indicators/adapter-contract.md.
  */
@@ -46,8 +46,9 @@ import { createLogger } from '../../logger.js';
 
 const log = createLogger('sosovalue-adapter');
 
-const BASE_URL = 'https://api.sosovalue.xyz/openapi/v2/etf';
-const ETF_TYPE = 'us-btc-spot';
+const SUMMARY_HISTORY_URL = 'https://openapi.sosovalue.com/openapi/v1/etfs/summary-history';
+/** The endpoint's maximum page size: about 14 months of trading days. */
+const HISTORY_LIMIT = 300;
 
 export const FLOW_KEY = 'etf_net_flow';
 export const ASSETS_KEY = 'etf_net_assets';
@@ -59,19 +60,21 @@ function scaleFor(unit: string): number {
   return 1;
 }
 
-/** Unwrap the `{ code, data, msg }` envelope. A non-zero code is an API-level
- *  failure (bad key, unknown type) served with HTTP 200, so it must not be read
- *  as data. Payloads that are already bare data pass through. */
+/** Unwrap the `{ code, message, data }` envelope. A non-zero code is an
+ *  API-level failure (bad key, bad parameter), with or without a `data` field,
+ *  so it must not be read as data. Payloads that are already bare data pass
+ *  through. */
 function unwrap(payload: unknown, endpoint: string): { ok: true; data: unknown } | { ok: false; error: AdapterError } {
   if (payload == null || typeof payload !== 'object') {
     return { ok: false, error: { kind: 'parse', message: `sosovalue ${endpoint}: expected an object, got: ${JSON.stringify(payload).slice(0, 300)}` } };
   }
+  if (Array.isArray(payload)) return { ok: true, data: payload };
   const env = payload as { code?: unknown; data?: unknown; msg?: unknown; message?: unknown };
-  if (!('data' in env)) return { ok: true, data: payload };
   if (env.code != null && String(env.code) !== '0') {
     const msg = typeof env.msg === 'string' ? env.msg : typeof env.message === 'string' ? env.message : 'no message';
     return { ok: false, error: { kind: 'transport', message: `sosovalue ${endpoint}: API code ${String(env.code)} — ${msg}` } };
   }
+  if (!('data' in env)) return { ok: true, data: payload };
   return { ok: true, data: env.data };
 }
 
@@ -88,7 +91,7 @@ function pick(row: Record<string, unknown>, keys: string[]): unknown {
   return null;
 }
 
-const DATE_KEYS = ['date', 'd', 'lastUpdateDate', 'updateDate'];
+const DATE_KEYS = ['date', 'd'];
 
 /** 'YYYY-MM-DD' off a date field that may be a date string or an epoch ms number. */
 function parseDay(v: unknown): string | null {
@@ -100,69 +103,64 @@ function parseDay(v: unknown): string | null {
   return Number.isNaN(d.getTime()) ? null : utcDate(d);
 }
 
+const FIELD_FOR: Record<string, string[]> = {
+  [FLOW_KEY]: ['total_net_inflow', 'totalNetInflow'],
+  [ASSETS_KEY]: ['total_net_assets', 'totalNetAssets'],
+};
+
 /** Pure parse step — exported for fixture tests (no network). One observation
- *  per session in the history, oldest→newest. */
-export function parseFlowHistory(payload: unknown, config: OnchainIndicatorConfig): AdapterResult {
-  const unwrapped = unwrap(payload, 'historicalInflowChart');
+ *  per trading day for each requested indicator, oldest→newest. A day with no
+ *  figure for a metric is absent for that metric, NOT a zero. */
+export function parseSummaryHistory(payload: unknown, configs: OnchainIndicatorConfig[]): AdapterResult {
+  const unwrapped = unwrap(payload, 'summary-history');
   if (!unwrapped.ok) return unwrapped;
 
   const rows = unwrapped.data;
   if (!Array.isArray(rows)) {
-    return { ok: false, error: { kind: 'parse', message: `sosovalue historicalInflowChart: expected an array of sessions, got: ${JSON.stringify(rows).slice(0, 300)}` } };
+    return { ok: false, error: { kind: 'parse', message: `sosovalue summary-history: expected an array of trading days, got: ${JSON.stringify(rows).slice(0, 300)}` } };
   }
 
-  const scale = scaleFor(config.unit);
+  const wanted = configs.filter((c) => FIELD_FOR[c.key]);
   const out: RawObservation[] = [];
   for (const raw of rows as Record<string, unknown>[]) {
     if (raw == null || typeof raw !== 'object') {
-      return { ok: false, error: { kind: 'parse', message: `sosovalue historicalInflowChart: non-object row: ${JSON.stringify(raw).slice(0, 300)}` } };
+      return { ok: false, error: { kind: 'parse', message: `sosovalue summary-history: non-object row: ${JSON.stringify(raw).slice(0, 300)}` } };
     }
     const observedAt = parseDay(pick(raw, DATE_KEYS));
     if (!observedAt) {
-      return { ok: false, error: { kind: 'parse', message: `sosovalue historicalInflowChart: row missing a usable date: ${JSON.stringify(raw).slice(0, 300)}` } };
+      return { ok: false, error: { kind: 'parse', message: `sosovalue summary-history: row missing a usable date: ${JSON.stringify(raw).slice(0, 300)}` } };
     }
-    const flow = num(pick(raw, ['totalNetInflow', 'totalNetInflowUsd', 'netInflow']));
-    if (flow == null) continue; // session not settled yet — absent, not zero
-    out.push({ observedAt, key: config.key, value: flow / scale, raw });
+    for (const config of wanted) {
+      const fields = FIELD_FOR[config.key];
+      if (!fields) continue;
+      const value = num(pick(raw, fields));
+      if (value == null) continue;
+      out.push({ observedAt, key: config.key, value: value / scaleFor(config.unit), raw });
+    }
   }
 
-  out.sort((a, b) => a.observedAt.localeCompare(b.observedAt));
+  // A 200 with rows but none of the fields we read is a shape change, not "no data".
+  if (rows.length > 0 && out.length === 0) {
+    return { ok: false, error: { kind: 'parse', message: `sosovalue summary-history: no total_net_inflow / total_net_assets in: ${JSON.stringify(rows[0]).slice(0, 300)}` } };
+  }
+
+  out.sort((a, b) => a.observedAt.localeCompare(b.observedAt) || a.key.localeCompare(b.key));
   return { ok: true, observations: out };
 }
 
-/** Pure parse step — exported for fixture tests (no network). One observation:
- *  the current total net assets, dated by the payload's own as-at date (falling
- *  back to today when it carries none). */
-export function parseCurrentMetrics(payload: unknown, config: OnchainIndicatorConfig): AdapterResult {
-  const unwrapped = unwrap(payload, 'currentEtfDataMetrics');
-  if (!unwrapped.ok) return unwrapped;
+/** GET the US BTC summary history and hand back its JSON body. An HTTP error
+ *  carries the start of the response body, which names the API's own error. */
+async function getSummaryHistory(apiKey: string): Promise<{ ok: true; payload: unknown } | { ok: false; error: AdapterError }> {
+  const url = new URL(SUMMARY_HISTORY_URL);
+  url.searchParams.set('symbol', 'BTC');
+  url.searchParams.set('country_code', 'US');
+  url.searchParams.set('limit', String(HISTORY_LIMIT));
 
-  const data = unwrapped.data;
-  if (data == null || typeof data !== 'object' || Array.isArray(data)) {
-    return { ok: false, error: { kind: 'parse', message: `sosovalue currentEtfDataMetrics: expected an object, got: ${JSON.stringify(data).slice(0, 300)}` } };
-  }
-
-  const row = data as Record<string, unknown>;
-  const assets = num(pick(row, ['totalNetAssets', 'totalNetAsset', 'netAssets']));
-  if (assets == null) {
-    return { ok: false, error: { kind: 'parse', message: `sosovalue currentEtfDataMetrics: no totalNetAssets in: ${JSON.stringify(row).slice(0, 300)}` } };
-  }
-
-  const observedAt = parseDay(pick(row, DATE_KEYS)) ?? utcDate(new Date());
-  return {
-    ok: true,
-    observations: [{ observedAt, key: config.key, value: assets / scaleFor(config.unit), raw: row }],
-  };
-}
-
-/** POST {"type":"us-btc-spot"} to one endpoint and hand back its JSON body. */
-async function post(endpoint: string, apiKey: string): Promise<{ ok: true; payload: unknown } | { ok: false; error: AdapterError }> {
   let res: Response;
   try {
-    res = await fetch(`${BASE_URL}/${endpoint}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-soso-api-key': apiKey },
-      body: JSON.stringify({ type: ETF_TYPE }),
+    res = await fetch(url, {
+      method: 'GET',
+      headers: { accept: 'application/json', 'x-soso-api-key': apiKey },
       signal: AbortSignal.timeout(15_000),
     });
   } catch (err) {
@@ -170,12 +168,18 @@ async function post(endpoint: string, apiKey: string): Promise<{ ok: true; paylo
   }
   if (!res.ok) {
     const kind: AdapterError['kind'] = res.status === 429 ? 'rate_limit' : res.status === 404 ? 'not_found' : 'transport';
-    return { ok: false, error: { kind, message: `sosovalue ${endpoint} HTTP ${res.status}`, status: res.status } };
+    let body = '';
+    try {
+      body = (await res.text()).slice(0, 300);
+    } catch {
+      // body unreadable — the status alone still says what failed
+    }
+    return { ok: false, error: { kind, message: `sosovalue summary-history HTTP ${res.status}${body ? `: ${body}` : ''}`, status: res.status } };
   }
   try {
     return { ok: true, payload: await res.json() };
   } catch (err) {
-    return { ok: false, error: { kind: 'parse', message: err instanceof Error ? err.message : `sosovalue ${endpoint} JSON parse failed` } };
+    return { ok: false, error: { kind: 'parse', message: err instanceof Error ? err.message : 'sosovalue summary-history JSON parse failed' } };
   }
 }
 
@@ -183,9 +187,8 @@ export const sosovalueAdapter: OnchainAdapter = {
   provider: 'sosovalue',
 
   async fetchLatest(indicators: OnchainIndicatorConfig[]): Promise<AdapterResult> {
-    const flow = indicators.find((i) => i.key === FLOW_KEY);
-    const assets = indicators.find((i) => i.key === ASSETS_KEY);
-    if (!flow && !assets) {
+    const configs = indicators.filter((i) => i.key === FLOW_KEY || i.key === ASSETS_KEY);
+    if (configs.length === 0) {
       return { ok: false, error: { kind: 'not_found', message: 'sosovalue adapter called with no ETF indicators' } };
     }
 
@@ -194,32 +197,10 @@ export const sosovalueAdapter: OnchainAdapter = {
       return { ok: false, error: { kind: 'transport', message: 'SOSOVALUE_API_KEY is not set' } };
     }
 
-    const observations: RawObservation[] = [];
-    const errors: AdapterError[] = [];
-
-    const jobs: Array<{ endpoint: string; config: OnchainIndicatorConfig; parse: (p: unknown, c: OnchainIndicatorConfig) => AdapterResult }> = [];
-    if (flow) jobs.push({ endpoint: 'historicalInflowChart', config: flow, parse: parseFlowHistory });
-    if (assets) jobs.push({ endpoint: 'currentEtfDataMetrics', config: assets, parse: parseCurrentMetrics });
-
-    for (const job of jobs) {
-      const res = await post(job.endpoint, apiKey);
-      if (!res.ok) {
-        errors.push(res.error);
-        continue;
-      }
-      const parsed = job.parse(res.payload, job.config);
-      if (!parsed.ok) errors.push(parsed.error);
-      else observations.push(...parsed.observations);
-    }
-
-    // The two endpoints fail independently. Only a total failure is an adapter
-    // error (the poll records it against the provider); a partial one still
-    // returns what landed, so one dead endpoint can't take the other's series
-    // down with it — but it must not pass silently either.
-    if (observations.length === 0 && errors.length > 0) return { ok: false, error: errors[0] };
-    if (errors.length > 0) {
-      log.warn({ errors: errors.map((e) => `${e.kind}: ${e.message}`) }, 'sosovalue partial fetch failure');
-    }
-    return { ok: true, observations };
+    const res = await getSummaryHistory(apiKey);
+    if (!res.ok) return res;
+    const parsed = parseSummaryHistory(res.payload, configs);
+    if (!parsed.ok) log.warn({ error: `${parsed.error.kind}: ${parsed.error.message}` }, 'sosovalue parse failure');
+    return parsed;
   },
 };

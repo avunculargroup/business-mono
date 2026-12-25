@@ -89,6 +89,7 @@ A three-layer system:
 
 1. **Neutrals** — a warm, paper-toned greyscale (`#FAFAF8` → `#1A1915`). Never pure white, never pure black.
 2. **Accent (gold, singular)** — `#C9A84C` base, `#F0E4C0` light, `#9A7A2E` dark. Reads as BTS gold, *not* Bitcoin orange.
+   In Minute (`apps/client`) gold has two forms and they never swap. **A dot means freshness** and appears only in the `Freshness` component. **A line (2–3px) is the brand accent**: the current tab and nav link, the Brief's masthead rule, its section-label ticks. Never gold text (it fails contrast on the page background), never gold on a figure or a delta.
 3. **Semantic** — success `#3D7A5E`, warning `#B8860B`, destructive `#B04040`. Used for state only.
 
 All tokens in `colors_and_type.css`. **Never hard-code hex values in component code** — always go through `--color-*` CSS custom properties.
@@ -100,6 +101,8 @@ All tokens in `colors_and_type.css`. **Never hard-code hex values in component c
 | Display / H1–H2 | **Playfair Display** serif 600 | 28 / 20 px |
 | Body / UI / H3–H4 | **DM Sans** 400–600 | 11 / 13 / 14 / 15 / 16 px |
 | Data / numerics | **JetBrains Mono** 400 | 12–14 px |
+
+In Minute (`apps/client`), JetBrains Mono is for figures only: values, changes, evidence and register facts. Labels, tags, dates, freshness lines and source rails are DM Sans; uppercase captions are 600 weight with 0.08em tracking, the same as the masthead eyebrow.
 
 Display-size text (48px+) is explicitly off-brand — Playfair appears at H1–H2, never hero scale. Body stays in the sans for density at small sizes. Never mix two serifs or two sans-serifs.
 
@@ -188,7 +191,8 @@ The founders work on desktop, but every page and dialog must still be usable on 
 - **Hover is never the only way in.** Touch has no hover, so an action revealed only on hover doesn't exist on a phone.
 - **Dialog footers hold two buttons.** A third (Reset, Clear) goes in the body. Three rarely fit at 320px.
 - **Drag surfaces** use pointer events with `touch-action: none` on the surface, plus a keyboard equivalent.
-- **Check it before calling it done:** render at 375px and 320px and look for overflow and undersized targets.
+- **Tables and `white-space: nowrap` are where horizontal scroll comes from.** A table with automatic layout is as wide as its widest unbreakable cell, and a `nowrap` cell (a figure plus its unit, a freshness label like "3 weeks ago, expected every 1 days") will push the page past 320px. Below the breakpoint, give data tables `table-layout: fixed` with widths on the header row, and let text cells wrap. Keep the figure itself on one line, because "168,342.1 / 2" reads as two numbers, and let only the unit drop below it. Wrapping the table in an `overflow-x: auto` box hides the problem and is not the fix.
+- **Check it before calling it done:** render at 375px and 320px and look for overflow (`document.documentElement.scrollWidth` should equal the viewport width) and undersized targets. Check with realistic data: long labels, large formatted figures, and stale items whose labels run longest. Short, fresh fixture data has passed this check while production overflowed, more than once.
 
 ---
 

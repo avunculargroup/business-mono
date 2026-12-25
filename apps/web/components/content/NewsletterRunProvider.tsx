@@ -1,0 +1,155 @@
+'use client';
+
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createClient } from '@/lib/supabase/browser';
+import { useRealtimeSubscription } from '@/hooks/useRealtimeSubscription';
+
+// The newest newsletter run worth showing on /content, read once for the whole
+// inbox so its pinned row and the review pane agree. One subscription only:
+// the browser client shares a channel per table, so two components each
+// subscribing to newsletter_runs would share one and the first to unmount
+// would close it for both.
+
+export const ACTIVE_STATUSES = ['running', 'suspended_gate1', 'suspended_gate2', 'suspended_hold'];
+// Terminal states worth surfacing briefly so a director sees what happened.
+export const NOTICE_STATUSES = ['failed', 'no_stories'];
+const NOTICE_WINDOW_MS = 24 * 60 * 60 * 1000;
+// A run still "waiting for review" after this long is almost certainly wedged
+// (the July 2026 run sat here for three months). Stop it owning the page.
+const ACTIVE_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+
+export const GATE_STATUSES = ['suspended_gate1', 'suspended_gate2', 'suspended_hold'];
+
+export interface NewsletterRun {
+  workflow_run_id: string;
+  status: string;
+  time_range: string;
+  started_at: string;
+  gate_message: string | null;
+  gate_draft_markdown: string | null;
+  notes: string | null;
+  pending_decision: unknown;
+  shortlist: unknown;
+  publication_name: string | null;
+  mailjet_handoff: boolean | null;
+}
+
+export interface NewsletterRunState {
+  run: NewsletterRun | null;
+  /** The workflow's own word on what it is doing, while it runs. */
+  stepLabel: string | null;
+  /** A decision sent and not yet picked up by the run, or null. */
+  sentDecision: string | null;
+  /** Record a decision just sent from this page. */
+  markSent: (decision: string) => void;
+}
+
+const NewsletterRunContext = createContext<NewsletterRunState>({
+  run: null,
+  stepLabel: null,
+  sentDecision: null,
+  markSent: () => {},
+});
+
+export function useNewsletterRun(): NewsletterRunState {
+  return useContext(NewsletterRunContext);
+}
+
+export function NewsletterRunProvider({ children }: { children: React.ReactNode }) {
+  const [run, setRun] = useState<NewsletterRun | null>(null);
+  const [stepLabel, setStepLabel] = useState<string | null>(null);
+  // The decision just sent from this page, until the run's row moves on.
+  const [sent, setSent] = useState<{ runId: string; gateKey: string; decision: string } | null>(null);
+
+  const refresh = useCallback(async () => {
+    const supabase = createClient();
+    // Active runs show for two weeks; terminal notices only for a day, so
+    // neither an old failure nor a stuck gate haunts the page forever.
+    const cutoff = new Date(Date.now() - NOTICE_WINDOW_MS).toISOString();
+    const activeCutoff = new Date(Date.now() - ACTIVE_WINDOW_MS).toISOString();
+    const { data } = await supabase
+      .from('newsletter_runs')
+      .select(
+        'workflow_run_id, status, time_range, started_at, gate_message, gate_draft_markdown, notes, pending_decision, shortlist, publication_name, mailjet_handoff',
+      )
+      .or(
+        `and(status.in.(${ACTIVE_STATUSES.join(',')}),started_at.gt.${activeCutoff}),and(status.in.(${NOTICE_STATUSES.join(',')}),started_at.gt.${cutoff})`,
+      )
+      .order('started_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    setRun((data as NewsletterRun | null) ?? null);
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  useRealtimeSubscription(
+    'newsletter_runs',
+    useCallback(() => {
+      void refresh();
+    }, [refresh]),
+  );
+
+  const runId = run?.workflow_run_id;
+
+  const refreshProgress = useCallback(async () => {
+    if (!runId) {
+      setStepLabel(null);
+      return;
+    }
+    const supabase = createClient();
+    const { data } = await supabase
+      .from('workflow_progress')
+      .select('step_label')
+      .eq('workflow_run_id', runId)
+      .maybeSingle();
+    setStepLabel((data?.step_label as string | undefined) ?? null);
+  }, [runId]);
+
+  useEffect(() => {
+    void refreshProgress();
+  }, [refreshProgress]);
+
+  useRealtimeSubscription(
+    'workflow_progress',
+    useCallback(() => {
+      void refreshProgress();
+    }, [refreshProgress]),
+    runId ? `workflow_run_id=eq.${runId}` : undefined,
+  );
+
+  // Once the run is seen moving, the gate it answered is behind it: if the same
+  // gate comes back (a reworked shortlist), show it again even if it reads the same.
+  const runStatus = run?.status;
+  useEffect(() => {
+    if (runStatus === 'running') setSent((prev) => (prev && prev.gateKey ? { ...prev, gateKey: '' } : prev));
+  }, [runStatus]);
+
+  // A decision counts as sent while the row is still at the gate it answered.
+  // Once the row changes (running, the next gate, or the same gate with a new
+  // shortlist) the key no longer matches and the page follows the row again.
+  const gateKey = run ? `${run.status}:${run.gate_message ?? ''}` : '';
+  const sentHere = run && sent?.runId === run.workflow_run_id ? sent : null;
+  const sentDecision = !run
+    ? null
+    : sentHere && (sentHere.gateKey === gateKey || run.status === 'running')
+      ? sentHere.decision
+      : run.pending_decision != null
+        ? ((run.pending_decision as { decision?: string }).decision ?? 'approve')
+        : null;
+
+  const markSent = useCallback(
+    (decision: string) => {
+      if (run) setSent({ runId: run.workflow_run_id, gateKey, decision });
+    },
+    [run, gateKey],
+  );
+
+  return (
+    <NewsletterRunContext.Provider value={{ run, stepLabel, sentDecision, markSent }}>
+      {children}
+    </NewsletterRunContext.Provider>
+  );
+}

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import type { ClientDataContext } from '@platform/data';
+import { render, screen, within } from '@testing-library/react';
+import type { Brief, BriefHeadlines, ClientDataContext, Signal, SignalQuery } from '@platform/data';
 import { fakeClientRepositories, withEmptyReads } from '@/test/mocks/repositories';
 
 let repositories: ClientDataContext;
@@ -13,6 +13,7 @@ vi.mock('@/lib/repositories', async () => {
   };
 });
 
+import { CLIENT_EDITIONS } from '@/lib/client-editions';
 import BriefPage from './page';
 
 beforeEach(() => {
@@ -91,5 +92,331 @@ describe('BriefPage', () => {
     // The words matter more than the element: "no brief yet" and "nothing
     // happened today" are different claims and only one of them is true here.
     expect(document.body.textContent).not.toMatch(/nothing (happened|cleared)/i);
+  });
+});
+
+/**
+ * The Brief as an edition. The three states above are unchanged; these cover
+ * the masthead, the sections and the reads the edition adds.
+ */
+describe('BriefPage as an edition', () => {
+  const latest: Brief = {
+    id: 'now',
+    publishedAt: '2026-12-11T00:00:00Z',
+    narration: 'Narration for today.',
+    findings: [],
+    isQuietDay: false,
+  };
+  const prior: Brief = { ...latest, id: 'prior', publishedAt: '2026-12-10T00:00:00Z' };
+  const older: Brief = { ...latest, id: 'older', publishedAt: '2026-12-08T00:00:00Z' };
+
+  const signal: Signal = {
+    id: 's1',
+    entityName: 'A custody provider',
+    entityId: null,
+    changeType: 'policy_change',
+    previousState: 'Monthly',
+    currentState: 'Quarterly',
+    observedAt: '2026-12-10T12:00:00Z',
+    complianceClass: 'neutral',
+    clientNote: null,
+    provenance: { sourceName: 'Provider site', asAt: '2026-12-10', basis: 'observed' },
+    isAbsenceSignal: false,
+    release: null,
+    advisory: null,
+  };
+
+  function withBriefs(base: Brief, recent: Brief[], signals: Signal[] = []) {
+    const list = vi.fn(async (_ctx: unknown, _query?: SignalQuery) => signals);
+    repositories = withEmptyReads(fakeClientRepositories(), {
+      brief: { latest: async () => base, recent: async () => recent },
+      signals: { list },
+    });
+    return list;
+  }
+
+  it('dates the masthead in Melbourne time', async () => {
+    // 20:00 UTC on the 11th is Saturday the 12th in Melbourne.
+    withBriefs({ ...latest, publishedAt: '2026-12-11T20:00:00Z' }, []);
+    render(await BriefPage());
+
+    expect(screen.getByText('Saturday 12 December 2026')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'The Brief' })).toBeInTheDocument();
+  });
+
+  it('gives each section an id to link to', async () => {
+    render(await BriefPage());
+
+    for (const id of ['report', 'findings', 'indicators']) {
+      expect(document.getElementById(id)).not.toBeNull();
+    }
+  });
+
+  it('numbers sections as rendered, so a missing one leaves no gap', async () => {
+    withBriefs(latest, [prior]);
+    render(await BriefPage());
+
+    // No findings, so What changed is the third section, not the fourth.
+    expect(screen.getByRole('heading', { name: '01 · In the news' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '02 · Report' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '03 · What changed' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '04 · Indicators' })).toBeInTheDocument();
+  });
+
+  it('reads What changed since the previous brief, chosen by date not position', async () => {
+    // The previous brief is last in the array, and the oldest is first.
+    const list = withBriefs(latest, [older, latest, prior], [signal]);
+    render(await BriefPage());
+
+    expect(list).toHaveBeenCalledWith(expect.anything(), {
+      since: prior.publishedAt,
+      limit: 20,
+    });
+    const changes = document.getElementById('changes')!;
+    expect(within(changes).getByText('A custody provider')).toBeInTheDocument();
+    expect(within(changes).getByText('Terms changed')).toBeInTheDocument();
+    expect(within(changes).getByText(/Monthly/)).toHaveTextContent('Monthly → Quarterly');
+    expect(within(changes).getByRole('link')).toHaveAttribute('href', '/signals');
+  });
+
+  it('states an absence when nothing changed since the previous brief', async () => {
+    withBriefs(latest, [prior], []);
+    render(await BriefPage());
+
+    expect(
+      screen.getByText(CLIENT_EDITIONS.corporate.copy.notes.briefNoChanges),
+    ).toBeInTheDocument();
+  });
+
+  it('shows no What changed without a previous brief', async () => {
+    const list = withBriefs(latest, [latest]);
+    render(await BriefPage());
+
+    expect(list).not.toHaveBeenCalled();
+    expect(document.getElementById('changes')).toBeNull();
+  });
+
+  it('states the counts in the lede', async () => {
+    withBriefs(latest, [prior], [signal, { ...signal, id: 's2' }]);
+    render(await BriefPage());
+
+    expect(screen.getByText('2 register changes.')).toBeInTheDocument();
+  });
+
+  it('shows each series\' latest value and its change, in one colour and without arrows', async () => {
+    render(await BriefPage());
+
+    const table = screen.getByRole('table');
+    const headers = within(table)
+      .getAllByRole('columnheader')
+      .map((th) => th.textContent);
+    expect(headers).toEqual(['Indicator', 'Latest', 'Change', 'As at']);
+
+    const btc = within(table).getByRole('row', { name: /Bitcoin spot price/ });
+    expect(btc).toHaveTextContent('168342');
+    expect(btc).toHaveTextContent('+1,222 AUD since');
+    expect(table.textContent).not.toMatch(/[▲▼↑↓]/);
+    expect(table.innerHTML).not.toMatch(/positive|negative|gain|loss|accent|gold/i);
+
+    // One observation held: no comparison invented.
+    const rate = within(table).getByRole('row', { name: /RBA cash rate/ });
+    expect(rate).toHaveTextContent('—');
+    expect(rate.textContent).not.toMatch(/since/);
+
+    expect(screen.getByRole('link', { name: 'All indicators' })).toHaveAttribute(
+      'href',
+      '/indicators',
+    );
+  });
+
+  it('reads one row per series, not the series history', async () => {
+    const series = vi.fn(repositories.indicators.series);
+    repositories = withEmptyReads(repositories, { indicators: { series } });
+    render(await BriefPage());
+
+    expect(series).not.toHaveBeenCalled();
+  });
+
+  it('still renders the quiet day with its narration, then the rest of the edition', async () => {
+    withBriefs(
+      { ...latest, isQuietDay: true, narration: 'Nothing moved past the floor today.' },
+      [prior],
+    );
+    render(await BriefPage());
+
+    expect(screen.getByText(CLIENT_EDITIONS.corporate.copy.emptyStates.briefQuiet.headline)).toBeInTheDocument();
+    expect(screen.getByText('Nothing moved past the floor today.')).toBeInTheDocument();
+    expect(screen.getByText('A quiet day.')).toBeInTheDocument();
+    expect(document.getElementById('report')).toBeNull();
+    expect(document.getElementById('changes')).not.toBeNull();
+    expect(document.getElementById('indicators')).not.toBeNull();
+  });
+
+  it('ends the edition without promising when the next one publishes', async () => {
+    withBriefs(latest, [prior]);
+    render(await BriefPage());
+
+    expect(screen.getByText("That's the Brief for Friday 11 December.")).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open Prepare' })).toHaveAttribute('href', '/prepare');
+    expect(document.body.textContent).not.toMatch(/next edition/i);
+  });
+
+  it('links each recent day to its edition, and the end to the archive', async () => {
+    withBriefs(latest, [latest, prior, older]);
+    render(await BriefPage());
+
+    expect(screen.getByRole('link', { name: /^2026-12-10/ })).toHaveAttribute(
+      'href',
+      '/editions/2026-12-10',
+    );
+    expect(screen.getByRole('link', { name: /^2026-12-08/ })).toHaveAttribute(
+      'href',
+      '/editions/2026-12-08',
+    );
+    expect(screen.getByRole('link', { name: 'All editions' })).toHaveAttribute('href', '/editions');
+  });
+
+  it('shows indicators but no edition end when nothing has published', async () => {
+    withBriefs(latest, []);
+    repositories = withEmptyReads(repositories, {
+      brief: { latest: async () => null, recent: async () => [] },
+    });
+    render(await BriefPage());
+
+    expect(document.getElementById('indicators')).not.toBeNull();
+    expect(document.getElementById('changes')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/That's the Brief/);
+  });
+
+  it('takes its margin rail from the edition config', async () => {
+    render(await BriefPage());
+
+    const rail = CLIENT_EDITIONS.corporate.copy.briefMargin;
+    expect(screen.getByText(rail.report)).toBeInTheDocument();
+    expect(screen.getByText(rail.indicators)).toBeInTheDocument();
+  });
+});
+
+/**
+ * In the news. What other publishers reported, kept apart from what the data
+ * did: rows next to the report's cards, its own freshness, and a line in every
+ * state so the section never silently goes missing.
+ */
+describe('BriefPage, In the news', () => {
+  const rail = CLIENT_EDITIONS.corporate.copy;
+  const quietBrief: Brief = {
+    id: 'q',
+    publishedAt: '2026-12-11T00:00:00Z',
+    narration: '',
+    findings: [],
+    isQuietDay: true,
+  };
+  const reportStates: Array<[string, Brief | null]> = [
+    ['a populated report', null],
+    ['a quiet report day', quietBrief],
+    ['no report yet', null],
+  ];
+
+  function withHeadlines(headlines: BriefHeadlines, brief?: Brief | null) {
+    const base = fakeClientRepositories();
+    repositories = withEmptyReads(base, {
+      brief: {
+        headlines: async () => headlines,
+        ...(brief !== undefined ? { latest: async () => brief, recent: async () => [] } : {}),
+      },
+    });
+  }
+
+  const populated: BriefHeadlines = {
+    state: 'populated',
+    editionDate: '2026-12-24',
+    asAt: new Date().toISOString(),
+    headlines: [
+      { id: 'r1', title: 'Regulator publishes custody guidance', sourceName: 'ASIC', sourceUrl: 'https://asic.gov.au/a', category: 'regulatory', publishedAt: '2026-12-23T22:00:00Z', paywalled: false },
+      { id: 'c1', title: 'Listed miner adds to its holding', sourceName: 'CoinDesk', sourceUrl: 'https://coindesk.com/b', category: 'corporate', publishedAt: '2026-12-23T21:00:00Z', paywalled: true },
+      { id: 'm2', title: 'Later macro story', sourceName: 'Reuters', sourceUrl: 'https://reuters.com/c', category: 'macro', publishedAt: '2026-12-23T23:00:00Z', paywalled: false },
+      { id: 'm1', title: 'Earlier macro story', sourceName: 'Bloomberg', sourceUrl: 'https://bloomberg.com/d', category: 'macro', publishedAt: '2026-12-23T10:00:00Z', paywalled: false },
+    ],
+  };
+
+  it('comes first, with its margin, as the first numbered section', async () => {
+    withHeadlines(populated);
+    render(await BriefPage());
+
+    expect(screen.getByRole('heading', { name: '01 · In the news' })).toBeInTheDocument();
+    expect(screen.getByText(rail.briefMargin.news)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'In the news' })).toHaveAttribute('href', '#news');
+  });
+
+  it('groups headlines by category in a fixed order, newest first, with no numbers on rows', async () => {
+    withHeadlines(populated);
+    render(await BriefPage());
+
+    const news = document.getElementById('news')!;
+    const groups = within(news).getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+    expect(groups).toEqual(['Regulatory', 'Corporate', 'Macro']);
+    const titles = within(news)
+      .getAllByRole('link')
+      .map((a) => a.textContent ?? '');
+    const at = (title: string) => titles.findIndex((t) => t.startsWith(title));
+    expect(at('Later macro story')).toBeGreaterThan(-1);
+    expect(at('Later macro story')).toBeLessThan(at('Earlier macro story'));
+    expect(within(news).queryByText(/^\d+[.)]?$/)).toBeNull();
+  });
+
+  it('links every headline out to its publisher in a new tab', async () => {
+    withHeadlines(populated);
+    render(await BriefPage());
+
+    const link = screen.getByRole('link', { name: /Listed miner adds to its holding/ });
+    expect(link).toHaveAttribute('href', 'https://coindesk.com/b');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noreferrer noopener');
+    expect(link).toHaveAccessibleName(/Opens CoinDesk in a new tab/);
+  });
+
+  it('says which headlines link to a paywalled page', async () => {
+    withHeadlines(populated);
+    render(await BriefPage());
+
+    const news = document.getElementById('news')!;
+    expect(within(news).getAllByText('Paywall')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: /Listed miner adds to its holding, CoinDesk, behind a paywall/ })).toBeInTheDocument();
+  });
+
+  it.each(reportStates)('says when no headline met the standard, beside %s', async (_label, brief) => {
+    withHeadlines(
+      { state: 'empty', editionDate: '2026-12-24', asAt: '2026-12-23T19:20:00Z' },
+      _label === 'a populated report' ? undefined : brief,
+    );
+    render(await BriefPage());
+
+    expect(screen.getByText('No headlines met our selection standard in the 24 hours to 6:20 am on 24 December.')).toBeInTheDocument();
+  });
+
+  it.each(reportStates)('says when today\'s headlines have not published, beside %s', async (_label, brief) => {
+    withHeadlines({ state: 'not_yet' }, _label === 'a populated report' ? undefined : brief);
+    render(await BriefPage());
+
+    expect(screen.getByText(rail.notes.headlinesNotYet)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '01 · In the news' })).toBeInTheDocument();
+  });
+
+  it('sits above a quiet report day without contradicting it', async () => {
+    withHeadlines(populated, quietBrief);
+    render(await BriefPage());
+
+    expect(screen.getByText('Regulator publishes custody guidance')).toBeInTheDocument();
+    expect(screen.getByText(rail.emptyStates.briefQuiet.headline)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/nothing (happened|was reported)/i);
+  });
+
+  it('shows how old a stale edition is, and still shows it', async () => {
+    const threeDaysAgo = new Date(Date.now() - 2.5 * 86_400_000).toISOString();
+    withHeadlines({ ...populated, asAt: threeDaysAgo });
+    render(await BriefPage());
+
+    expect(screen.getByText('Later macro story')).toBeInTheDocument();
+    expect(screen.getByText(/2 days ago, expected daily/)).toBeInTheDocument();
   });
 });

@@ -14,6 +14,15 @@
   max-width: var(--content-max-width);
 }
 
+.audience {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-6);
+  padding: var(--space-6) var(--space-6) 0;
+  max-width: var(--content-max-width);
+  align-items: start;
+}
+
 @media (max-width: 1023px) {
   .grid {
     grid-template-columns: 1fr;
@@ -21,6 +30,10 @@
 
   .banner {
     grid-template-columns: repeat(2, 1fr);
+  }
+
+  .audience {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -30,7 +43,8 @@
     gap: var(--space-4);
   }
 
-  .banner {
+  .banner,
+  .audience {
     grid-template-columns: 1fr;
     padding: var(--space-4) var(--space-4) 0;
     gap: var(--space-4);
@@ -74,4 +88,16 @@
   font-size: var(--text-xs);
   text-transform: capitalize;
   color: var(--color-text-tertiary);
+}
+
+/* The loading screen waits 120 ms before it shows, so a dashboard that
+   answers quickly never flashes placeholders. The page's own fallbacks show at
+   once and look the same, so the hand-over is seamless. */
+.loading {
+  animation: appear 150ms ease 120ms both;
+}
+
+@keyframes appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }

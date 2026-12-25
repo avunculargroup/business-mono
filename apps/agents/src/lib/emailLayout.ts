@@ -186,6 +186,11 @@ export interface ShellInput {
   preheader: string;
   /** Content rows (`<tr>…</tr>`) for the single-column body table. */
   rows: string;
+  /**
+   * Optional full-width rows (`<tr>…</tr>`) across the top of the card, above
+   * the padded content: a publication's own header band.
+   */
+  banner?: string;
   company: CompanyFooter;
 }
 
@@ -204,6 +209,7 @@ ${preheaderHtml(input.preheader)}
   <tr>
     <td align="center" style="padding:24px 12px;">
       <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:${C.surface};border:1px solid ${C.border};border-radius:12px;">
+        ${input.banner ?? ''}
         <tr>
           <td style="padding:28px 28px 0 28px;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0">

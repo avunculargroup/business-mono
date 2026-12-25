@@ -20,6 +20,25 @@ describe('buildWatchConfig', () => {
     });
   });
 
+  it('keeps a tag pattern for a repo that tags several products', () => {
+    const config = buildWatchConfig('github_release', {
+      owner: 'BitBoxSwiss',
+      repo: 'bitbox02-firmware',
+      track: 'auto',
+      tag_pattern: '^firmware-btc-only/v(.+)$',
+    });
+
+    expect(config).toMatchObject({ track: 'auto', tag_pattern: '^firmware-btc-only/v(.+)$' });
+  });
+
+  it('defaults a repository watch to a year of silence', () => {
+    expect(buildWatchConfig('github_repo', { owner: 'bitcoin', repo: 'bitcoin' })).toEqual({
+      owner: 'bitcoin',
+      repo: 'bitcoin',
+      silence_days: 365,
+    });
+  });
+
   it('omits blank optional fields rather than writing empty strings', () => {
     const config = buildWatchConfig('rss', {
       feed_url: 'https://blog.example.com/rss.xml',

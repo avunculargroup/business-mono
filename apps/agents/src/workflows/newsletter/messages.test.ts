@@ -5,6 +5,9 @@ import {
   buildConfirmationMessage,
   buildNoStoriesMessage,
   editionLabel,
+  gateShortlist,
+  researchProgressLabel,
+  toEmailText,
 } from './messages.js';
 import type { StoryCandidate, ReviewedStory } from './schemas.js';
 
@@ -46,6 +49,26 @@ function reviewed(id: string, title: string, score: number, passes = true): Revi
   };
 }
 
+describe('researchProgressLabel', () => {
+  it('counts the stories in plain words', () => {
+    expect(researchProgressLabel(1)).toBe('Rex is finding more sources for 1 story…');
+    expect(researchProgressLabel(3)).toBe('Rex is finding more sources for 3 stories…');
+  });
+});
+
+describe('gateShortlist', () => {
+  it('keeps what the review pane shows and drops the working notes', () => {
+    const c = candidate('s1', 'Licensing bill', 8, true);
+    const out = gateShortlist({ candidates: [c], recommended: ['s1'], rex_editorial_note: 'note' });
+    expect(out).toEqual({
+      recommended: ['s1'],
+      candidates: [
+        { story_id: 's1', working_title: 'Licensing bill', angle: c.angle, data_completeness: 8, needs_research: true },
+      ],
+    });
+  });
+});
+
 describe('buildGate1Message', () => {
   it('numbers recommended stories and letters the alternates', () => {
     const candidates = [candidate('1', 'A'), candidate('2', 'B'), candidate('3', 'C')];
@@ -77,6 +100,27 @@ describe('buildGate2Message', () => {
     expect(msg).toContain('Story 1 "A" — 8/10');
     expect(msg).toContain('Story 2 "B" — 5/10 ⚠️');
     expect(msg).toContain('"publish"');
+  });
+
+  it('says the review is unavailable instead of showing 0/10', () => {
+    const msg = buildGate2Message({
+      stories: [reviewed('1', 'A', 0)],
+      totalWordCount: 250,
+      timeRange: 'week',
+      overLengthIds: [],
+    });
+    expect(msg).toContain('Story 1 "A" — review unavailable');
+    expect(msg).not.toContain('0/10');
+  });
+
+  it('says the draft is missing when Charlie wrote no body', () => {
+    const msg = buildGate2Message({
+      stories: [{ ...reviewed('1', 'A', 0), body: '', word_count: 0 }],
+      totalWordCount: 0,
+      timeRange: 'week',
+      overLengthIds: [],
+    });
+    expect(msg).toContain('Story 1 "A" — draft missing ⚠️');
   });
 
   it('switches the heading when held', () => {
@@ -128,5 +172,43 @@ describe('buildConfirmationMessage', () => {
     });
     expect(msg).toContain('"BTS Newsletter — May 2026" — 5 stories, 1200 words');
     expect(msg).toContain('https://hq.example/content/abc-123');
+  });
+});
+
+describe('toEmailText', () => {
+  it('swaps the gate-1 Signal reply instructions for email ones', () => {
+    const signal = buildGate1Message({
+      candidates: [candidate('a', 'Story A'), candidate('b', 'Story B')],
+      recommendedIds: ['a'],
+      timeRange: 'week',
+    });
+    const email = toEmailText(signal);
+
+    expect(email).toContain('Here are my top picks:');
+    expect(email).toContain('Approve them, or ask for a swap, in HQ.');
+    expect(email).not.toContain('Reply "go"');
+    expect(email).not.toContain('reply to approve');
+    expect(email).toContain('1. Story A');
+    expect(email).toContain('A. Story B');
+  });
+
+  it('swaps the gate-2 reply list for a line pointing to the draft and HQ', () => {
+    const signal = buildGate2Message({
+      stories: [reviewed('a', 'Story A', 8)],
+      totalWordCount: 250,
+      timeRange: 'week',
+      overLengthIds: [],
+    });
+    const email = toEmailText(signal);
+
+    expect(email).toContain('The full draft is below. In HQ you can publish it');
+    expect(email).not.toContain('Full draft attached');
+    expect(email).not.toContain('"publish"');
+    expect(email).toContain('Story 1 "Story A" — 8/10');
+  });
+
+  it('leaves a message without Signal instructions unchanged', () => {
+    const msg = buildNoStoriesMessage({ timeRange: 'week', poolSize: 0 });
+    expect(toEmailText(msg)).toBe(msg);
   });
 });

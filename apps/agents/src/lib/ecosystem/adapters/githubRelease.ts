@@ -12,6 +12,7 @@ import type {
 } from '../types.js';
 import { configBoolean, configError, configString } from '../types.js';
 import { fetchJson, githubHeaders } from '../http.js';
+import { readReleaseNotes } from '../releaseNotes.js';
 
 // One page is plenty: a watch that falls more than 30 releases behind has been
 // broken for months, and the anchor reset is the right behaviour anyway.
@@ -25,6 +26,8 @@ interface GithubRelease {
   prerelease: boolean;
   published_at: string | null;
   html_url: string;
+  /** The release notes, Markdown. Read for facts, never stored. */
+  body?: string | null;
 }
 
 interface GithubTag {
@@ -46,19 +49,62 @@ export const githubReleaseAdapter: EcosystemAdapter = {
     const repo = configString(config, 'repo');
     if (!owner || !repo) return configError('github_release needs both `owner` and `repo`');
 
+    const pattern = configString(config, 'tag_pattern');
+    let match: TagMatch;
+    try {
+      match = tagMatcher(pattern);
+    } catch {
+      return configError('github_release `tag_pattern` is not a valid regular expression');
+    }
+
+    const state = lastState as ReleaseState | null;
     const track = configString(config, 'track') ?? 'releases';
-    return track === 'tags'
-      ? detectTags(owner, repo, lastState as ReleaseState | null)
-      : detectReleases(owner, repo, configBoolean(config, 'include_prereleases'), lastState as ReleaseState | null);
+    if (track === 'tags') return detectTags(owner, repo, match, state);
+
+    const releases = await detectReleases(
+      owner,
+      repo,
+      configBoolean(config, 'include_prereleases'),
+      match,
+      state,
+    );
+    // `auto` reads Releases, and falls back to tags for a repo that publishes
+    // none — Coldcard, Trezor firmware, Jade and Electrum only push tags, and a
+    // releases watch on them stays healthy and silent forever.
+    if (track === 'auto' && releases.ok && releases.publishesNone) {
+      return detectTags(owner, repo, match, state);
+    }
+    return releases;
   },
 };
+
+/**
+ * Which tags a watch follows, and the version each one names.
+ *
+ * Monorepos tag every package (`@ledgerhq/live-desktop@2.95.0` beside
+ * `@ledgerhq/live-mobile@3.80.0`), and some firmware repos tag two editions
+ * (`firmware/v9.27.1`, `firmware-btc-only/v9.27.1`). `tag_pattern` keeps the
+ * watch to one product; a capture group, if it has one, is the version shown.
+ */
+type TagMatch = (tag: string) => string | null;
+
+function tagMatcher(pattern: string | undefined): TagMatch {
+  if (!pattern) return (tag) => tag;
+  const regex = new RegExp(pattern);
+  return (tag) => {
+    const found = regex.exec(tag);
+    if (!found) return null;
+    return found[1] ?? tag;
+  };
+}
 
 async function detectReleases(
   owner: string,
   repo: string,
   includePrereleases: boolean,
+  match: TagMatch,
   lastState: ReleaseState | null,
-): Promise<EcosystemAdapterResult> {
+): Promise<EcosystemAdapterResult & { publishesNone?: boolean }> {
   const result = await fetchJson<GithubRelease[]>(
     `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/releases?per_page=${PER_PAGE}`,
     githubHeaders(),
@@ -70,9 +116,10 @@ async function detectReleases(
 
   // Drafts are not published events. Pre-releases are opt-in: most vendors ship
   // release candidates continuously, and a feed full of RCs buries the signal.
-  const releases = result.data
-    .filter((r) => !r.draft)
-    .filter((r) => includePrereleases || !r.prerelease);
+  const published = result.data.filter((r) => !r.draft);
+  const releases = published
+    .filter((r) => includePrereleases || !r.prerelease)
+    .filter((r) => match(r.tag_name) !== null);
 
   const seenIds = new Set(lastState?.seen_ids ?? []);
   const nextState = {
@@ -81,7 +128,12 @@ async function detectReleases(
   };
 
   // First run: anchor only. Everything the vendor has ever shipped is not news.
-  if (!lastState) return { ok: true, changes: [], nextState };
+  // A state with no seen_ids was anchored on tags (an `auto` watch whose repo
+  // has started publishing Releases), so it is a first run here too, or every
+  // release on the page would arrive at once.
+  if (!Array.isArray(lastState?.seen_ids)) {
+    return { ok: true, changes: [], nextState, publishesNone: published.length === 0 };
+  }
 
   const previousTag = lastState.latest_tag ?? null;
   const fresh = releases.filter((r) => !seenIds.has(r.id));
@@ -93,25 +145,33 @@ async function detectReleases(
     payload: {
       // Only the first change in a burst can claim the previously-anchored
       // version as its predecessor; the rest follow the one before them.
-      old_version: index === 0 ? previousTag : fresh[index - 1].tag_name,
-      new_version: release.tag_name,
+      old_version: versionOf(index === 0 ? previousTag : fresh[index - 1].tag_name, match),
+      new_version: match(release.tag_name) ?? release.tag_name,
       tag: release.tag_name,
       name: release.name,
       prerelease: release.prerelease,
       published_at: release.published_at,
       url: release.html_url,
+      notes: readReleaseNotes(release.body),
     },
     dedupKey: `release:${release.id}`,
     occurredAt: release.published_at,
     externalUrl: release.html_url,
   }));
 
-  return { ok: true, changes, nextState };
+  return { ok: true, changes, nextState, publishesNone: published.length === 0 };
+}
+
+/** The version a previous tag names, or null when there was none. */
+function versionOf(tag: string | null, match: TagMatch): string | null {
+  if (!tag) return null;
+  return match(tag) ?? tag;
 }
 
 async function detectTags(
   owner: string,
   repo: string,
+  match: TagMatch,
   lastState: ReleaseState | null,
 ): Promise<EcosystemAdapterResult> {
   const result = await fetchJson<GithubTag[]>(
@@ -123,9 +183,11 @@ async function detectTags(
     return { ok: false, error: { kind: 'parse', message: 'expected an array of tags' } };
   }
 
-  const tags = result.data;
+  const tags = result.data.filter((t) => match(t.name) !== null);
   const nextState = { seen_tags: tags.map((t) => t.name), latest_tag: tags[0]?.name ?? null };
-  if (!lastState) return { ok: true, changes: [], nextState };
+  // First run, or a watch that read Releases until now (a switch to tags, or
+  // an `auto` fallback): anchor only, so the repo's whole tag history is not news.
+  if (!Array.isArray(lastState?.seen_tags)) return { ok: true, changes: [], nextState };
 
   const seenTags = new Set(lastState.seen_tags ?? []);
   const previousTag = lastState.latest_tag ?? null;
@@ -137,8 +199,8 @@ async function detectTags(
     changeType: 'release' as const,
     title: `${repo} ${tag.name}`,
     payload: {
-      old_version: index === 0 ? previousTag : fresh[index - 1].name,
-      new_version: tag.name,
+      old_version: versionOf(index === 0 ? previousTag : fresh[index - 1].name, match),
+      new_version: match(tag.name) ?? tag.name,
       tag: tag.name,
       commit: tag.commit?.sha ?? null,
       url: `https://github.com/${owner}/${repo}/releases/tag/${tag.name}`,

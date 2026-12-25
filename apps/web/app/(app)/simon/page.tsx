@@ -11,21 +11,23 @@ export type ThreadItem =
 export default async function SimonPage() {
   const supabase = await createClient();
 
-  // Fetch Simon conversations (web channel uses signal_chat_id = 'web')
-  const { data: conversations } = await supabase
-    .from('agent_conversations')
-    .select('*')
-    .eq('signal_chat_id', 'web')
-    .order('updated_at', { ascending: false })
-    .limit(1);
-
-  // Fetch Simon activity (approval cards)
-  const { data: activities } = await supabase
-    .from('agent_activity')
-    .select('*')
-    .eq('agent_name', 'simon')
-    .order('created_at', { ascending: false })
-    .limit(50);
+  // The two reads are independent, so they go together: one round trip, not two.
+  const [{ data: conversations }, { data: activities }] = await Promise.all([
+    // Simon conversations (web channel uses signal_chat_id = 'web')
+    supabase
+      .from('agent_conversations')
+      .select('*')
+      .eq('signal_chat_id', 'web')
+      .order('updated_at', { ascending: false })
+      .limit(1),
+    // Simon activity (approval cards)
+    supabase
+      .from('agent_activity')
+      .select('*')
+      .eq('agent_name', 'simon')
+      .order('created_at', { ascending: false })
+      .limit(50),
+  ]);
 
   // Build thread items
   const threadItems: ThreadItem[] = [];

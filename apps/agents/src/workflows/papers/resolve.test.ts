@@ -1,12 +1,24 @@
 import { describe, expect, it, vi } from 'vitest';
 
-// Rex is called through deps.confirmRelevance; the agent module itself must not load.
+// The relevance check builds its own Agent, so stub the class, keep what it
+// was built with, and capture the scope key handed to stepRequestContext.
 const rexGenerate = vi.fn();
-vi.mock('../../agents/researcher/index.js', () => ({ rex: { generate: rexGenerate } }));
-vi.mock('../../config/model.js', () => ({ stepRequestContext: vi.fn((key: string) => ({ key })) }));
+const agentConfigs: Array<Record<string, unknown>> = [];
+vi.mock('@mastra/core/agent', () => ({
+  Agent: class {
+    generate = rexGenerate;
+    constructor(config: Record<string, unknown>) { agentConfigs.push(config); }
+  },
+}));
+vi.mock('../../config/model.js', () => ({
+  dynamicModelFor: vi.fn((scope: string) => ({ scope })),
+  stepRequestContext: vi.fn((key: string) => ({ key })),
+}));
 
 const { resolvePaper } = await import('./resolve.js');
-const { confirmRelevance, CONFIRM_RELEVANCE_SCOPE } = await import('./confirmRelevance.js');
+const {
+  confirmRelevance, buildPrompt, CONFIRM_RELEVANCE_SCOPE, CONFIRM_RELEVANCE_INSTRUCTIONS, CONFIRM_RELEVANCE_MAX_OUTPUT_TOKENS,
+} = await import('./confirmRelevance.js');
 import type { ResolveDeps } from './resolve.js';
 import type { OpenAlexWork } from './openalex.js';
 import type { CrossrefWork } from './crossref.js';
@@ -153,6 +165,26 @@ describe('confirmRelevance', () => {
     rexGenerate.mockResolvedValueOnce({ object: VERDICT });
     expect(await confirmRelevance({ title: 't', abstract: 'a', venue: null, workType: 'article', scores })).toEqual(VERDICT);
     expect(rexGenerate.mock.calls[0][1]).toMatchObject({ requestContext: { key: CONFIRM_RELEVANCE_SCOPE } });
+  });
+
+  it('sends only the tier rules, with no research prompt and no tools, on Rex\'s model', () => {
+    expect(agentConfigs).toHaveLength(1);
+    const [config] = agentConfigs;
+    expect(config).toMatchObject({
+      instructions: CONFIRM_RELEVANCE_INSTRUCTIONS,
+      model: { scope: 'rex' },
+      defaultOptions: { modelSettings: { maxOutputTokens: CONFIRM_RELEVANCE_MAX_OUTPUT_TOKENS } },
+    });
+    expect(config).not.toHaveProperty('tools');
+    expect(CONFIRM_RELEVANCE_INSTRUCTIONS).toContain('TIERS');
+  });
+
+  it('puts only the paper in the message, not the rules sent as instructions', () => {
+    const message = buildPrompt({ title: 'Bitcoin and gold', abstract: 'An abstract.', venue: 'JRFM', workType: 'article', scores });
+    expect(message).toContain('Title: Bitcoin and gold');
+    expect(message).toContain('Abstract: An abstract.');
+    expect(message).toContain('band likely_core');
+    expect(message).not.toContain('TIERS');
   });
 
   it('asks once more after a malformed verdict, and takes the second answer', async () => {

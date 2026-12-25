@@ -102,6 +102,39 @@
   flex: 1;
 }
 
+/* A tapped item takes the active look straight away, before its page has
+   arrived, and the old active item lets go. `LinkPending` leaves the marker
+   inside the link; without this a click looked ignored until the server
+   answered. The gold edge breathes while the page is on its way. */
+.navItem:has([data-link-pending]) {
+  background: var(--color-accent-subtle);
+  color: var(--color-accent-hover);
+  border-left: 3px solid var(--color-accent);
+  padding-left: calc(var(--space-3) - 3px);
+  animation: pending 1.2s var(--ease-default) infinite;
+}
+
+.navItem:has([data-link-pending]) svg {
+  color: var(--color-accent);
+}
+
+.sidebar:has([data-link-pending]) .navItem.active:not(:has([data-link-pending])) {
+  background: transparent;
+  color: var(--color-text-secondary);
+  border-left: none;
+  padding-left: var(--space-3);
+}
+
+.sidebar:has([data-link-pending]) .navItem.active:not(:has([data-link-pending])) svg {
+  color: inherit;
+}
+
+@keyframes pending {
+  50% {
+    border-left-color: var(--color-accent-subtle);
+  }
+}
+
 .badge {
   background: var(--color-accent);
   color: white;
@@ -143,6 +176,16 @@
 .subNavItem.active {
   color: var(--color-accent-hover);
   font-weight: 600;
+}
+
+.subNavItem:has([data-link-pending]) {
+  color: var(--color-accent-hover);
+  font-weight: 600;
+}
+
+.sidebar:has([data-link-pending]) .subNavItem.active:not(:has([data-link-pending])) {
+  color: var(--color-text-secondary);
+  font-weight: 500;
 }
 
 .footer {
@@ -235,6 +278,14 @@
 
 .tabActive {
   color: var(--color-accent);
+}
+
+.tab:has([data-link-pending]) {
+  color: var(--color-accent);
+}
+
+.bottomBar:has([data-link-pending]) .tabActive:not(:has([data-link-pending])) {
+  color: var(--color-text-tertiary);
 }
 
 .tabBadge {
@@ -519,8 +570,12 @@
     justify-content: center;
     padding: var(--space-2);
   }
-  .navItem.active {
+  .navItem.active,
+  .navItem:has([data-link-pending]) {
     padding-left: calc(var(--space-2) - 3px);
+  }
+  .sidebar:has([data-link-pending]) .navItem.active:not(:has([data-link-pending])) {
+    padding-left: var(--space-2);
   }
   .subNav {
     display: none;
@@ -550,5 +605,11 @@
   .moreSheet {
     display: flex;
     flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navItem:has([data-link-pending]) {
+    animation: none;
   }
 }

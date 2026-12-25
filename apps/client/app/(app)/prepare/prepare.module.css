@@ -25,7 +25,7 @@
 }
 
 .templateMeta {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-xs);
   color: var(--color-text-tertiary);
 }
@@ -38,7 +38,7 @@
 }
 
 .reference {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-xs);
   color: var(--color-text-secondary);
   background: var(--color-surface-subtle);
@@ -81,14 +81,14 @@
 }
 
 .packMeta {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-xs);
   color: var(--color-text-tertiary);
 }
 
 /* The interview */
 .progress {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-xs);
   color: var(--color-text-secondary);
   margin-bottom: var(--space-6);
@@ -103,10 +103,11 @@
 }
 
 .enquiryLabel {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
+  font-weight: 600;
   font-size: var(--text-xs);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
   color: var(--color-text-tertiary);
   margin-bottom: var(--space-3);
 }
@@ -208,7 +209,7 @@
 }
 
 .saved {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-xs);
   color: var(--color-text-tertiary);
 }

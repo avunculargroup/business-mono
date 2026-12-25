@@ -83,8 +83,8 @@ a seeded synthetic campaign.
 
 ## Fonts are self-hosted
 
-`next/font` downloads Playfair Display, DM Sans and JetBrains Mono at build time and serves them
-from the demo's own origin, and `app/globals.css` points the `--font-*` tokens at the generated
+Playfair Display, DM Sans and JetBrains Mono are committed in `app/fonts/` (the latin subsets, with
+their OFL licences) and loaded with `next/font/local`, which serves them from the demo's own origin, and `app/globals.css` points the `--font-*` tokens at the generated
 variables. **The running app makes no external request at all** — `e2e/demo-surfaces.spec.ts`
 asserts it, with no exception list.
 
@@ -93,7 +93,11 @@ in `<head>` gates `DOMContentLoaded`, so on a machine that cannot reach fonts.go
 app was slow to become interactive rather than merely unstyled — which contradicts the claim it is
 built around. `apps/web` is internal and authed and nobody is evaluating it offline.
 
-The trade: this app needs network at build time and none at run time.
+Neither the build nor the running app needs the network. It used to be `next/font/google`, which
+fetches the faces at build time; about one CI build in four failed when Next could not parse Google's
+reply (`An error occurred in next/font. TypeError: Cannot read properties of null (reading '1')`),
+and the visual regression workflow went red with it. To change a face, replace its file in
+`app/fonts/` and keep its OFL file beside it.
 
 ## Two things that are easy to break
 

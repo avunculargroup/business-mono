@@ -1,11 +1,10 @@
 'use server';
 
 import { headers } from 'next/headers';
-import { redirect } from 'next/navigation';
 import { requireClientRepositories } from '@/lib/repositories';
 
 /**
- * Record the acknowledgement. One of exactly two writes in the whole app.
+ * Record the acknowledgement. One of exactly three writes in the whole app.
  *
  * Takes an id and a version and nothing else — there is no free-text parameter
  * here and there is no column for one to land in. That is Rule 1 expressed at
@@ -35,5 +34,7 @@ export async function acknowledgeDisclosure(formData: FormData): Promise<void> {
     ...(ipAddress ? { ipAddress } : {}),
   });
 
-  redirect('/');
+  // No redirect here. A server action's redirect keeps the scroll position, so
+  // the Brief opened partway down after a long statement. AcknowledgeForm
+  // navigates on the client instead, which starts the page at the top.
 }

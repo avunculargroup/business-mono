@@ -1,5 +1,5 @@
 -- ============================================================
--- CONTENT OWNERSHIP — the trigger in 20261205100000, as assertions
+-- CONTENT OWNERSHIP — the trigger in 20261225130000, as assertions
 --
 --   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/content_ownership.sql
 --

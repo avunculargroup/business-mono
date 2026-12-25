@@ -1,4 +1,5 @@
 import styles from './Freshness.module.css';
+import { isPastDue } from '@/lib/freshness';
 
 /**
  * How old a fact is, in words, next to a gold dot.
@@ -7,17 +8,25 @@ import styles from './Freshness.module.css';
  * reason is that gold has one job: the moment it also means "good", it means
  * neither — and a colour that means "good" next to a number is an implied view.
  *
- * Past its expected cadence it turns to the warning tone rather than a louder
+ * Past its expected cadence, allowing for publication lag (see isPastDue), it
+ * turns to the warning tone rather than a louder
  * gold, because a stale figure is a different kind of thing from a fresh one
  * and should not read as more of the same.
  */
 export function Freshness({
   asAt,
   expectedCadenceDays,
+  allowanceDays,
   now = new Date(),
 }: {
   asAt: string;
   expectedCadenceDays?: number;
+  /**
+   * Days past the cadence before the warning tone. Defaults to the publication
+   * lag a data feed allows (see isPastDue). Headlines have no release lag, so
+   * they pass 0 and warn the second day.
+   */
+  allowanceDays?: number;
   now?: Date;
 }) {
   const observed = new Date(asAt);
@@ -34,7 +43,10 @@ export function Freshness({
   }
 
   const days = Math.floor((now.getTime() - observed.getTime()) / 86_400_000);
-  const stale = expectedCadenceDays !== undefined && days > expectedCadenceDays;
+  const stale =
+    allowanceDays !== undefined && expectedCadenceDays !== undefined
+      ? days > expectedCadenceDays + allowanceDays
+      : isPastDue(days, expectedCadenceDays);
 
   return (
     <span
@@ -44,7 +56,9 @@ export function Freshness({
       <span className={styles.dot} aria-hidden="true" />
       {describeAge(days)}
       {stale && expectedCadenceDays !== undefined
-        ? `, expected every ${expectedCadenceDays} days`
+        ? expectedCadenceDays === 1
+          ? ', expected daily'
+          : `, expected every ${expectedCadenceDays} days`
         : ''}
     </span>
   );

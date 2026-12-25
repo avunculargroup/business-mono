@@ -2,7 +2,11 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PackEditor } from './PackEditor';
+import { recordPackExport } from '@/app/actions/usage';
+import { fill } from '@/lib/client-editions';
+import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
+import { noteVisit } from '@/lib/usage';
 import page from '@/components/Page.module.css';
 
 export const metadata: Metadata = { title: 'Prepare' };
@@ -26,7 +30,11 @@ export default async function PackPage({
 }) {
   const [{ slug }, { pack }] = await Promise.all([params, searchParams]);
 
-  const repositories = await requireClientRepositories();
+  const [repositories, edition] = await Promise.all([
+    requireClientRepositories(),
+    requireClientEdition(),
+  ]);
+  noteVisit(repositories, 'prepare');
   const ctx = readContext();
 
   const template = await repositories.prepare.template(ctx, slug);
@@ -47,9 +55,7 @@ export default async function PackPage({
       <header className={page.header}>
         <h1 className={page.title}>{template.title}</h1>
         <p className={page.lede}>
-          {template.sections.length} lines of enquiry. Each one is a question a board, a
-          co-trustee or an auditor will ask, with the reason it gets asked and the current
-          state of any relevant fact. What you write stays on this device.
+          {fill(edition.copy.ledes.prepareTemplate, { count: template.sections.length })}
         </p>
       </header>
 
@@ -69,6 +75,7 @@ export default async function PackPage({
             + 'person, and is not a recommendation to acquire, hold or dispose of anything.'
         }
         {...(pack ? { initialPackId: pack } : {})}
+        onExport={recordPackExport.bind(null, template.slug)}
       />
     </>
   );

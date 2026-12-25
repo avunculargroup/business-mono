@@ -5,6 +5,7 @@ import { EMBEDDING_MODEL } from '@platform/shared';
 import { z } from 'zod';
 import { getModelConfig } from './model.js';
 import { getResolvedMastraDbUrl } from '../lib/resolveDbUrl.js';
+import { MASTRA_PG_POOL_OPTIONS } from '../lib/mastraPgPool.js';
 
 const workingMemorySchema = z.object({
   directorName: z.string().describe('Name of the director'),
@@ -36,7 +37,7 @@ const resolvedDbUrl = await getResolvedMastraDbUrl();
  * is deprecated in core 1.x.
  */
 export const memory = new Memory({
-  vector: new PgVector({ id: 'mastra-vector', connectionString: resolvedDbUrl }),
+  vector: new PgVector({ id: 'mastra-vector', connectionString: resolvedDbUrl, pgPoolOptions: MASTRA_PG_POOL_OPTIONS }),
   embedder: new ModelRouterEmbeddingModel(`openai/${EMBEDDING_MODEL}`),
   options: {
     lastMessages: 40,

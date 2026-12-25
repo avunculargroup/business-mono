@@ -1,0 +1,178 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { BriefEdition, EditionReview } from './briefEdition';
+
+const publish = vi.fn();
+const reinstate = vi.fn();
+const approve = vi.fn();
+const keep = vi.fn();
+vi.mock('@/app/actions/briefHeadlines', () => ({
+  publishBriefEdition: (...a: unknown[]) => publish(...a),
+  reinstateBriefHeadline: (...a: unknown[]) => reinstate(...a),
+  approvePublisherHost: (...a: unknown[]) => approve(...a),
+  keepBriefStory: (...a: unknown[]) => keep(...a),
+  ignorePublisherHost: vi.fn(),
+  withdrawBriefEdition: vi.fn(),
+  withdrawBriefHeadline: vi.fn(),
+}));
+vi.mock('@platform/ui/ToastProvider', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }));
+
+const { BriefHeadlinesReview } = await import('./BriefHeadlinesReview');
+
+function review(id: string, overrides: Partial<EditionReview> = {}): EditionReview {
+  return {
+    id,
+    title: `Headline ${id}`,
+    sourceName: 'Example Wire',
+    url: `https://example.com/${id}`,
+    eligibility: 'eligible',
+    complianceClass: 'neutral',
+    complianceNotes: null,
+    verdict: 'neutral',
+    origin: 'curated',
+    site: null,
+    ...overrides,
+  };
+}
+
+function edition(overrides: Partial<BriefEdition> = {}): BriefEdition {
+  return {
+    id: 'ed-1',
+    editionDate: '2026-12-24',
+    status: 'pending',
+    publishedAt: null,
+    reviews: [
+      review('a'),
+      review('b'),
+      review('w', { verdict: 'withheld', complianceClass: 'valuation_adjacent', complianceNotes: 'Predicts a price' }),
+      review('d', { verdict: 'dropped', eligibility: 'unvetted_publisher', complianceClass: null }),
+    ],
+    headlines: [],
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  publish.mockReset();
+  reinstate.mockReset();
+  approve.mockReset();
+  keep.mockReset();
+});
+
+const imf = (overrides: Partial<EditionReview> = {}) =>
+  review('imf', {
+    verdict: 'withheld',
+    eligibility: 'unvetted_publisher',
+    sourceName: 'imf.org',
+    site: { host: 'imf.org', platform: false, suggestion: 'approve', name: 'IMF', reason: 'The International Monetary Fund.', keptOnItsOwn: false },
+    ...overrides,
+  });
+const linkedin = review('li', {
+  verdict: 'withheld',
+  eligibility: 'unvetted_publisher',
+  sourceName: 'LinkedIn',
+  site: { host: 'linkedin.com', platform: true, suggestion: null, name: 'LinkedIn', reason: null, keptOnItsOwn: false },
+});
+
+describe('BriefHeadlinesReview, new sites', () => {
+  it("shows a new site's story with Lex's view of the site", () => {
+    render(<BriefHeadlinesReview edition={edition({ reviews: [review('a'), imf(), linkedin] })} today="2026-12-24" />);
+
+    expect(screen.getByText('New sites to vet')).toBeInTheDocument();
+    expect(screen.getByText('Lex suggests approving IMF: The International Monetary Fund.')).toBeInTheDocument();
+    expect(screen.getByText('LinkedIn is a platform, so each story is kept on its own')).toBeInTheDocument();
+    // A platform offers no approval, only the story.
+    expect(screen.getAllByRole('button', { name: 'Approve site' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Keep this story' })).toHaveLength(2);
+  });
+
+  it('approves the site and puts the story in, in one tap', async () => {
+    approve.mockResolvedValue({ success: true, attributed: 3 });
+    reinstate.mockResolvedValue({ success: true });
+    render(<BriefHeadlinesReview edition={edition({ reviews: [review('a'), imf()] })} today="2026-12-24" />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Approve site' }));
+
+    expect(approve).toHaveBeenCalledWith('imf.org', 'IMF', 'internal_only');
+    expect(reinstate).toHaveBeenCalledWith('imf');
+    expect(await screen.findByRole('button', { name: 'Publish 2' })).toBeInTheDocument();
+    expect(screen.queryByText('New sites to vet')).toBeNull();
+  });
+
+  it('keeps a platform story on its own', async () => {
+    keep.mockResolvedValue({ success: true });
+    render(<BriefHeadlinesReview edition={edition({ reviews: [linkedin] })} today="2026-12-24" />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Keep this story' }));
+
+    expect(keep).toHaveBeenCalledWith('li');
+    expect(await screen.findByText(/Kept on its own/)).toBeInTheDocument();
+  });
+});
+
+describe('BriefHeadlinesReview', () => {
+  it('holds a pending edition for a founder, with what Lex withheld and why', () => {
+    render(<BriefHeadlinesReview edition={edition()} today="2026-12-24" />);
+
+    expect(screen.getByText('Waiting for you')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Publish 2' })).toBeInTheDocument();
+    expect(screen.getByText('Talks about price or valuation')).toBeInTheDocument();
+    expect(screen.getByText('Predicts a price')).toBeInTheDocument();
+    expect(screen.getByText('1 not eligible')).toBeInTheDocument();
+    expect(screen.getByText('Publisher not vetted yet')).toBeInTheDocument();
+  });
+
+  it('shows the edition as live once published', async () => {
+    publish.mockResolvedValue({ success: true, status: 'published', headlines: 2 });
+    render(<BriefHeadlinesReview edition={edition()} today="2026-12-24" />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Publish 2' }));
+
+    expect(publish).toHaveBeenCalledWith('ed-1');
+    expect(await screen.findByText('Live in Minute', { selector: 'span' })).toBeInTheDocument();
+  });
+
+  it('marks a reinstated title, which then counts towards publishing', async () => {
+    reinstate.mockResolvedValue({ success: true });
+    render(<BriefHeadlinesReview edition={edition()} today="2026-12-24" />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Reinstate' }));
+
+    expect(reinstate).toHaveBeenCalledWith('w');
+    expect(await screen.findByRole('button', { name: 'Publish 3' })).toBeInTheDocument();
+  });
+
+  it('offers to publish a quiet day when nothing passed', () => {
+    render(<BriefHeadlinesReview edition={edition({ reviews: [] })} today="2026-12-24" />);
+    expect(screen.getByRole('button', { name: 'Publish as a quiet day' })).toBeInTheDocument();
+  });
+
+  it('marks a live headline that links to a paywalled page', () => {
+    render(
+      <BriefHeadlinesReview
+        edition={edition({
+          status: 'published',
+          headlines: [
+            {
+              id: 'h1',
+              title: 'A locked story',
+              sourceName: 'Example Wire',
+              sourceUrl: 'https://example.com/p',
+              category: 'macro',
+              paywalled: true,
+              withdrawn: false,
+            },
+          ],
+        })}
+        today="2026-12-24"
+      />,
+    );
+    expect(screen.getByText(/· Paywall/)).toBeInTheDocument();
+  });
+
+  it('says when there is no edition yet', () => {
+    render(<BriefHeadlinesReview edition={null} today="2026-12-24" />);
+    expect(screen.getByText(/No edition yet/)).toBeInTheDocument();
+  });
+});

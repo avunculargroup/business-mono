@@ -267,3 +267,107 @@ describe('client indicator repository', () => {
     ).rejects.toThrow();
   });
 });
+
+/**
+ * `latest()` — one row per series from the two views, the change formatted
+ * once on the way out. The arithmetic is the view's; these cases check the
+ * translation: the sign, the unit of a change, and that an absent previous
+ * observation stays absent.
+ */
+describe('client indicator repository: latest()', () => {
+  const ONCHAIN_LATEST = [
+    {
+      key: 'btc_price_aud', name: 'Bitcoin price (AUD)', short_label: 'BTC/AUD', unit: 'aud',
+      decimals: 0, provider: 'coinmetrics', poll_frequency: 'daily',
+      latest_at: '2026-09-10', latest_value: 168342.5,
+      previous_at: '2026-09-09', previous_value: 167120, change: 1222.5,
+    },
+    {
+      key: 'hash_rate', name: 'Hash rate', short_label: null, unit: 'eh_s',
+      decimals: 1, provider: 'coinmetrics', poll_frequency: 'daily',
+      latest_at: '2026-09-10', latest_value: 712.4,
+      previous_at: '2026-09-09', previous_value: 712.4, change: 0,
+    },
+  ];
+
+  const MACRO_LATEST = [
+    {
+      short_label: 'RBA Cash Rate', name: 'RBA Cash Rate Target', unit: 'percent', decimals: 2,
+      provider: 'rba', period_granularity: 'monthly',
+      latest_at: '2026-08-01', latest_value: 3.6,
+      previous_at: '2026-07-01', previous_value: 3.85, change: -0.25,
+    },
+    {
+      short_label: 'US M2', name: 'US M2 Money Supply', unit: 'usd_billion', decimals: 1,
+      provider: 'fred', period_granularity: 'monthly',
+      latest_at: '2026-07-01', latest_value: 22014.3,
+      previous_at: null, previous_value: null, change: null,
+    },
+  ];
+
+  function seedLatest(client: FakeSupabaseClient): void {
+    seed(client);
+    client.__setResponse('v_client_onchain_latest', { data: ONCHAIN_LATEST, error: null });
+    client.__setResponse('v_client_indicator_latest', { data: MACRO_LATEST, error: null });
+  }
+
+  async function latest() {
+    const client = createFakeSupabase();
+    seedLatest(client);
+    const rows = await repository(client).latest(readContext);
+    return { client, rows: Object.fromEntries(rows.map((row) => [row.key, row])) };
+  }
+
+  it('reads the two views, never the observation tables', async () => {
+    const { client } = await latest();
+
+    expect(client.__buildersFor('v_client_onchain_latest')).toHaveLength(1);
+    expect(client.__buildersFor('v_client_indicator_latest')).toHaveLength(1);
+    expect(client.__buildersFor('onchain_indicators')).toHaveLength(0);
+    expect(client.__buildersFor('economic_indicators')).toHaveLength(0);
+  });
+
+  it('formats the value and a signed change with the series decimals', async () => {
+    const { rows } = await latest();
+
+    expect(rows['btc_price_aud']).toMatchObject({
+      value: '168,343',
+      lastObservedAt: '2026-09-10',
+      change: { value: '+1,223', unit: 'aud', since: '2026-09-09', basis: 'derived' },
+    });
+  });
+
+  it('states a fall with a minus sign, in percentage points for a percent series', async () => {
+    const { rows } = await latest();
+
+    expect(rows['macro:rba_cash_rate']?.change).toEqual({
+      value: '-0.25',
+      unit: 'pp',
+      since: '2026-07-01',
+      basis: 'derived',
+    });
+  });
+
+  it('serves no change, rather than a zero, when only one observation is held', async () => {
+    const { rows } = await latest();
+
+    expect(rows['macro:us_m2']?.change).toBeNull();
+  });
+
+  it('serves an unchanged reading as an unsigned zero', async () => {
+    const { rows } = await latest();
+
+    expect(rows['hash_rate']?.change?.value).toBe('0.0');
+    expect(rows['hash_rate']?.label).toBe('Hash rate');
+  });
+
+  it('keys macro rows by the platform metric key and uses the period granularity', async () => {
+    const { rows } = await latest();
+
+    expect(rows['macro:rba_cash_rate']).toMatchObject({
+      label: 'RBA Cash Rate',
+      expectedCadenceDays: 31,
+      sourceName: 'rba',
+    });
+  });
+});

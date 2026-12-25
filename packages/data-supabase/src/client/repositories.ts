@@ -1,9 +1,15 @@
+import {
+  HEADLINE_CATEGORIES,
+  HEADLINES_STALE_AFTER_DAYS,
+  compareHeadlines,
+} from '@platform/data';
 import type {
   Brief,
+  BriefHeadline,
+  BriefHeadlines,
   ClientAccountRepository,
   ClientBriefRepository,
   ClientComplianceRepository,
-  ClientDirectoryRepository,
   ClientIndicatorRepository,
   ClientLibraryRepository,
   ClientPrepareRepository,
@@ -14,16 +20,22 @@ import type {
   ClientSignalRepository,
   ClientSubscription,
   ClientType,
-  CommercialDisclosure,
   ComplianceClass,
   CompanyProfile,
   ComplianceDocument,
-  DirectoryEntry,
+  HeadlineCategory,
+  IndicatorChange,
+  IndicatorReading,
   IndicatorSeries,
   LibrarySection,
   PrepareTemplate,
+  Paginated,
+  QueryOptions,
   ReadContext,
   Signal,
+  SignalAdvisory,
+  SignalRelease,
+  SignalReleaseNotes,
 } from '@platform/data';
 import { macroMetricKey, parseTemplate } from '@platform/shared';
 import {
@@ -207,8 +219,125 @@ export function createClientBriefRepository(
 
       return (data ?? []).map((row) => toBrief(row as MarketReportRow, catalog));
     },
+
+    async byDate(ctx: ReadContext, date: string): Promise<Brief | null> {
+      await requireDisclosure(adapter);
+
+      // A date out of the URL. Anything that is not a calendar date, or is
+      // after asOf, has no edition, and saying so costs no query.
+      if (!ISO_DATE.test(date) || date > ctx.asOf.toISOString().slice(0, 10)) return null;
+
+      const [{ data }, catalog] = await Promise.all([
+        adapter.client
+          .from('market_reports')
+          .select(BRIEF_COLUMNS)
+          .eq('status', 'published')
+          .eq('as_of', date)
+          .maybeSingle(),
+        catalogue(),
+      ]);
+
+      return data ? toBrief(data as MarketReportRow, catalog) : null;
+    },
+
+    async headlines(ctx: ReadContext): Promise<BriefHeadlines> {
+      await requireDisclosure(adapter);
+
+      // RLS serves only published and empty editions, and only the headlines
+      // of a published one that were not withdrawn. The status filter here
+      // says the same thing in the query, so a policy change shows up as a
+      // test failure, not as a pending edition on the page.
+      const oldest = new Date(ctx.asOf.getTime() - HEADLINES_STALE_AFTER_DAYS * 86_400_000);
+      const { data: edition } = await adapter.client
+        .from('brief_headline_editions')
+        .select('id, edition_date, status, window_end')
+        .in('status', ['published', 'empty'])
+        .lte('window_end', ctx.asOf.toISOString())
+        .gte('window_end', oldest.toISOString())
+        .order('edition_date', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (!edition) return { state: 'not_yet' };
+
+      const row = edition as HeadlineEditionRow;
+      const base = { editionDate: row.edition_date, asAt: row.window_end };
+      if (row.status === 'empty') return { state: 'empty', ...base };
+
+      const { data } = await adapter.client
+        .from('brief_headlines')
+        .select('id, title, source_name, source_url, category, published_at, paywalled')
+        .eq('edition_id', row.id)
+        .is('withdrawn_at', null);
+
+      const headlines = ((data ?? []) as HeadlineRow[])
+        .filter((h) => (HEADLINE_CATEGORIES as readonly string[]).includes(h.category))
+        .map(toHeadline)
+        .sort(compareHeadlines);
+
+      // Every row withdrawn reads as a quiet day: the edition published and
+      // nothing in it stands.
+      if (headlines.length === 0) return { state: 'empty', ...base };
+      return { state: 'populated', ...base, headlines };
+    },
+
+    async archive(ctx: ReadContext, opts?: QueryOptions): Promise<Paginated<Brief>> {
+      await requireDisclosure(adapter);
+
+      const offset = opts?.offset ?? 0;
+      // Without a limit, PostgREST's own row cap applies; asking for it
+      // explicitly keeps `hasMore` honest if the archive ever outgrows it.
+      const limit = opts?.limit ?? ARCHIVE_MAX_ROWS;
+
+      const [{ data, count }, catalog] = await Promise.all([
+        adapter.client
+          .from('market_reports')
+          .select(BRIEF_COLUMNS, { count: 'exact' })
+          .eq('status', 'published')
+          .lte('as_of', ctx.asOf.toISOString().slice(0, 10))
+          .order('as_of', { ascending: false })
+          .range(offset, offset + limit - 1),
+        catalogue(),
+      ]);
+
+      const items = (data ?? []).map((row) => toBrief(row as MarketReportRow, catalog));
+      const total = count ?? offset + items.length;
+      return { items, total, hasMore: offset + items.length < total };
+    },
   };
 }
+
+type HeadlineEditionRow = {
+  id: string;
+  edition_date: string;
+  status: string;
+  window_end: string;
+};
+
+type HeadlineRow = {
+  id: string;
+  title: string;
+  source_name: string;
+  source_url: string;
+  category: string;
+  published_at: string | null;
+  paywalled: boolean | null;
+};
+
+function toHeadline(row: HeadlineRow): BriefHeadline {
+  return {
+    id: row.id,
+    title: row.title,
+    sourceName: row.source_name,
+    sourceUrl: row.source_url,
+    category: row.category as HeadlineCategory,
+    publishedAt: row.published_at,
+    paywalled: row.paywalled === true,
+  };
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const ARCHIVE_MAX_ROWS = 1000;
 
 // ============================================================
 // Signals
@@ -253,8 +382,14 @@ const SIGNAL_COLUMNS =
 
 function toSignal(row: SignalRow): Signal {
   const payload = (row.payload ?? {}) as Record<string, unknown>;
-  const previous = payload['previous_state'] ?? payload['previous'] ?? payload['from'];
-  const current = payload['current_state'] ?? payload['current'] ?? payload['to'];
+  // A release payload names its versions old_version/new_version; the other
+  // change types use the state names.
+  const previous =
+    payload['previous_state'] ?? payload['previous'] ?? payload['from'] ?? payload['old_version'];
+  // An advisory is named by its CVE where it has one, else its GHSA id.
+  const current =
+    payload['current_state'] ?? payload['current'] ?? payload['to'] ?? payload['new_version']
+    ?? (row.change_type === 'advisory' ? (payload['cve_id'] ?? payload['ghsa_id']) : undefined);
   const observedAt = row.occurred_at ?? row.detected_at ?? '';
 
   return {
@@ -276,7 +411,48 @@ function toSignal(row: SignalRow): Signal {
       basis: 'observed',
     },
     isAbsenceSignal: isAbsence(row.change_type),
+    release: row.change_type === 'release' ? toRelease(payload) : null,
+    advisory: row.change_type === 'advisory' ? toAdvisory(payload) : null,
   };
+}
+
+function shortText(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() !== '' && value.length <= 80 ? value.trim() : null;
+}
+
+/** The published fields of an advisory payload; anything not a short string reads as absent. */
+function toAdvisory(payload: Record<string, unknown>): SignalAdvisory {
+  return {
+    severity: shortText(payload['severity']),
+    affectedRange: shortText(payload['affected_range']),
+    patchedVersions: shortText(payload['patched_versions']),
+  };
+}
+
+/**
+ * The release facts in a release payload. Strict about shape: a field that is
+ * not exactly what the adapter writes is treated as absent, because a
+ * subscriber should never be told the notes mention security on a guess.
+ */
+function toRelease(payload: Record<string, unknown>): SignalRelease {
+  const notes = payload['notes'];
+  let read: SignalReleaseNotes | null = null;
+
+  if (notes && typeof notes === 'object' && !Array.isArray(notes)) {
+    const facts = notes as Record<string, unknown>;
+    const ids = Array.isArray(facts['advisory_ids'])
+      ? facts['advisory_ids'].filter(
+          (id): id is string => typeof id === 'string' && /^(CVE-\d{4}-\d{4,7}|GHSA(-[a-z0-9]{4}){3})$/.test(id),
+        )
+      : [];
+    read = {
+      mentionsSecurity: facts['mentions_security'] === true,
+      mentionsBreakingChange: facts['mentions_breaking_change'] === true,
+      advisoryIds: ids,
+    };
+  }
+
+  return { prerelease: payload['prerelease'] === true, notes: read };
 }
 
 export function createClientSignalRepository(
@@ -405,10 +581,94 @@ function formatPoint(value: number, decimals: number): string {
   }).format(value);
 }
 
+/**
+ * Formats a change computed by the view. Signed for anything but zero, so the
+ * direction is stated as a fact; the page adds no colour and no arrow.
+ */
+function formatChange(value: number, decimals: number): string {
+  return new Intl.NumberFormat('en-AU', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+    signDisplay: 'exceptZero',
+  }).format(value);
+}
+
+/**
+ * The unit a change is in. A change in a percentage is percentage points: "+0.25
+ * percent" would read as a relative move, which is a different figure.
+ */
+function changeUnit(unit: string | null): string | undefined {
+  if (!unit) return undefined;
+  return unit === 'percent' ? 'pp' : unit;
+}
+
+function toChange(
+  change: number | null,
+  since: string | null,
+  decimals: number,
+  unit: string | null,
+): IndicatorChange | null {
+  if (change === null || since === null) return null;
+  const changeIn = changeUnit(unit);
+  return {
+    value: formatChange(change, decimals),
+    ...(changeIn ? { unit: changeIn } : {}),
+    since,
+    basis: 'derived',
+  };
+}
+
 export function createClientIndicatorRepository(
   adapter: ClientAdapterContext,
 ): ClientIndicatorRepository {
   return {
+    async latest(_ctx: ReadContext): Promise<IndicatorReading[]> {
+      await requireDisclosure(adapter);
+
+      // Two views, one row per series, the change computed in Postgres. The
+      // views carry the same is_active / is_displayed gates as `available()`,
+      // so the two answer the same keys.
+      const [onchain, macro] = await Promise.all([
+        adapter.client.from('v_client_onchain_latest').select('*').order('key'),
+        adapter.client.from('v_client_indicator_latest').select('*').order('short_label'),
+      ]);
+
+      const out: IndicatorReading[] = [];
+
+      for (const row of onchain.data ?? []) {
+        if (!row.key || row.latest_value === null || row.latest_at === null) continue;
+        const digits = row.decimals ?? 2;
+        out.push({
+          key: row.key,
+          label: row.short_label ?? row.name ?? row.key,
+          ...(row.unit ? { unit: row.unit } : {}),
+          sourceName: row.provider ?? 'Unattributed',
+          expectedCadenceDays: cadenceDays(row.poll_frequency),
+          lastObservedAt: row.latest_at,
+          value: formatPoint(row.latest_value, digits),
+          change: toChange(row.change, row.previous_at, digits, row.unit),
+        });
+      }
+
+      for (const row of macro.data ?? []) {
+        if (!row.short_label || row.latest_value === null || row.latest_at === null) continue;
+        const digits = row.decimals ?? 2;
+        out.push({
+          key: macroMetricKey(row.short_label),
+          label: row.short_label,
+          ...(row.unit ? { unit: row.unit } : {}),
+          sourceName: row.provider ?? 'Unattributed',
+          // `period_granularity`, never `poll_frequency`: see series() below.
+          expectedCadenceDays: cadenceDays(row.period_granularity),
+          lastObservedAt: row.latest_at,
+          value: formatPoint(row.latest_value, digits),
+          change: toChange(row.change, row.previous_at, digits, row.unit),
+        });
+      }
+
+      return out;
+    },
+
     async available(_ctx: ReadContext): Promise<Array<{ key: string; label: string }>> {
       await requireDisclosure(adapter);
 
@@ -719,129 +979,6 @@ export function createClientRegisterRepository(
       ]);
 
       return data ? toRegisterEntry(data as RegisterRow, implementationKeys) : null;
-    },
-  };
-}
-
-// ============================================================
-// Directory
-// ============================================================
-
-/**
- * The published inclusion criteria.
- *
- * On the page, not in a help doc — the spec is explicit about that, and the
- * reason is that criteria nobody can see are indistinguishable from no criteria.
- * Held here rather than in a table because they are not data: changing who gets
- * listed changes what the directory is, and a code review is where a change
- * like that should surface.
- *
- * Still an open question in the spec bundle: objective and published is the
- * requirement, and what they actually say is undecided.
- */
-const INCLUSION_CRITERIA: readonly string[] = Object.freeze([
-  'Operating in Australia and serving Australian clients.',
-  'Registered with AUSTRAC where the service requires it.',
-  'Holding a current AFSL, or having lodged an application, where the service requires one.',
-  'A verifiable Australian support channel.',
-  'Listing is free. No entity pays to be included, and none can pay for placement.',
-]);
-
-export function createClientDirectoryRepository(
-  adapter: ClientAdapterContext,
-): ClientDirectoryRepository {
-  async function disclosureByEntity(): Promise<Map<string, string>> {
-    const { data } = await adapter.client
-      .from('commercial_relationships')
-      .select('entity_id, disclosure_text')
-      .eq('is_active', true);
-
-    return new Map((data ?? []).map((row) => [row.entity_id, row.disclosure_text]));
-  }
-
-  return {
-    async list(_ctx: ReadContext): Promise<DirectoryEntry[]> {
-      await requireDisclosure(adapter);
-
-      const [{ data }, disclosures] = await Promise.all([
-        adapter.client
-          .from('products_services')
-          .select('id, name, category, australian_owned, is_financial_product')
-          // An unassessed row is invisible. Also the RLS predicate; both on
-          // purpose, for the same reason as the signals filter.
-          .not('is_financial_product', 'is', null)
-          .order('category')
-          .order('name'),
-        disclosureByEntity(),
-      ]);
-
-      return (data ?? []).map((row) => ({
-        id: row.id,
-        name: row.name ?? 'Unnamed',
-        category: row.category ?? 'Uncategorised',
-        australianOwned: row.australian_owned ?? false,
-        isFinancialProduct: row.is_financial_product ?? true,
-        // The regulatory_register watch is an ecosystem_watches watch_type, and
-        // no view joins its current state to a product yet. Null renders as
-        // "status not currently tracked", which is an honest statement and a
-        // better one than a stale status — see the spec: under the transition
-        // arrangements a stale status is worse than none.
-        regulatoryStatus: null,
-        // null means BTS has no relationship. The card renders that
-        // affirmatively rather than leaving a blank.
-        disclosure: disclosures.get(row.id) ?? null,
-      }));
-    },
-
-    async inclusionCriteria(_ctx: ReadContext): Promise<string[]> {
-      await requireDisclosure(adapter);
-      return [...INCLUSION_CRITERIA];
-    },
-
-    async disclosures(_ctx: ReadContext): Promise<CommercialDisclosure[]> {
-      await requireDisclosure(adapter);
-
-      const { data } = await adapter.client
-        .from('commercial_relationships')
-        .select(
-          'entity_id, entity_type, relationship_type, direction, fee_basis, disclosure_text, started_at',
-        )
-        .eq('is_active', true)
-        .order('started_at', { ascending: false, nullsFirst: false });
-
-      const productIds = (data ?? [])
-        .filter((r) => r.entity_type === 'product_service')
-        .map((r) => r.entity_id);
-      const advisorIds = (data ?? [])
-        .filter((r) => r.entity_type === 'advisor_partner')
-        .map((r) => r.entity_id);
-
-      const [products, advisors] = await Promise.all([
-        productIds.length
-          ? adapter.client.from('products_services').select('id, name').in('id', productIds)
-          : Promise.resolve({ data: [] as Array<{ id: string; name: string | null }> }),
-        advisorIds.length
-          ? adapter.client.from('advisors_partners').select('id, name').in('id', advisorIds)
-          : Promise.resolve({ data: [] as Array<{ id: string; name: string | null }> }),
-      ]);
-
-      const names = new Map<string, string>();
-      for (const row of products.data ?? []) names.set(row.id, row.name ?? 'Unnamed');
-      for (const row of advisors.data ?? []) names.set(row.id, row.name ?? 'Unnamed');
-
-      return (data ?? []).map((row) => ({
-        entityName: names.get(row.entity_id) ?? 'Unnamed entity',
-        relationshipType: row.relationship_type,
-        direction: row.direction,
-        // `no_fees_mvp` makes this the only value the column can hold. The cast
-        // is the type system agreeing with the constraint rather than trusting
-        // the row.
-        feeBasis: 'none',
-        // Verbatim. Not generated, not templated — the whole point of the
-        // column is that a person wrote the sentence being published.
-        disclosureText: row.disclosure_text,
-        startedAt: row.started_at,
-      }));
     },
   };
 }

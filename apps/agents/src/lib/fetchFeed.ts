@@ -72,15 +72,60 @@ export async function fetchText(
 // blocks the direct request can't. The XML is handed to rss-parser via
 // parseString. X-Return-Format: html keeps Jina's response as raw markup so the
 // feed XML survives for the parser.
-async function fetchFeedXml(feedUrl: string): Promise<string> {
+// One pause before retrying a direct fetch that failed below HTTP.
+const NETWORK_RETRY_DELAY_MS = 1_000;
+
+// A direct fetch that never got an HTTP response ("fetch failed": a reset,
+// DNS or TLS blip) is retried once before Jina. Bitcoin Magazine's anchor.fm
+// feed failed that way on 3 days in 8 in Dec 2026, and Jina then refused it
+// with a 422, so the source was lost for the day. An HTTP status is a real
+// answer from the server and goes straight to Jina as before.
+async function fetchDirect(feedUrl: string): Promise<string> {
+  const headers = { 'User-Agent': BROWSER_UA, Accept: FEED_ACCEPT };
   try {
-    return await fetchText(feedUrl, { 'User-Agent': BROWSER_UA, Accept: FEED_ACCEPT });
+    return await fetchText(feedUrl, headers);
+  } catch (err) {
+    if (err instanceof Error && err.message.startsWith('HTTP ')) throw err;
+    await new Promise((resolve) => setTimeout(resolve, NETWORK_RETRY_DELAY_MS));
+    return await fetchText(feedUrl, headers);
+  }
+}
+
+// A fetch that "succeeds" can still hand back a web page rather than a feed:
+// a site's 404 page, a "trial expired" notice, or Jina's render of the page
+// the direct fetch was refused with. rss-parser then fails with a bare sax
+// error ("Unexpected close tag, Line: 11") that says nothing about why. In
+// Dec 2026 six sources had failed this way since they were added: four feed
+// addresses had moved or died, one rss.app trial had expired, one YouTube
+// channel id no longer existed. Checking for a feed root element first turns
+// those into "not a feed" with the response's opening text, and a direct
+// response that isn't a feed still gets the Jina retry.
+const FEED_ROOT_RE = /<(?:rss|feed|rdf:RDF)[\s>]/i;
+const RESPONSE_START_CHARS = 160;
+
+export function responseStart(text: string): string {
+  return text.replace(/\s+/g, ' ').trim().slice(0, RESPONSE_START_CHARS);
+}
+
+function assertFeedDocument(text: string): string {
+  if (!FEED_ROOT_RE.test(text)) {
+    throw new Error(`not a feed, starts: "${responseStart(text)}"`);
+  }
+  return text;
+}
+
+type FeedXml = { xml: string; via: 'direct' | 'jina' };
+
+async function fetchFeedXml(feedUrl: string): Promise<FeedXml> {
+  try {
+    return { xml: assertFeedDocument(await fetchDirect(feedUrl)), via: 'direct' };
   } catch (directErr) {
     try {
-      return await fetchText(`https://r.jina.ai/${encodeURIComponent(feedUrl)}`, {
+      const xml = await fetchText(`https://r.jina.ai/${encodeURIComponent(feedUrl)}`, {
         'User-Agent': 'Mozilla/5.0 (compatible; BTSResearcher/1.0)',
         'X-Return-Format': 'html',
       });
+      return { xml: assertFeedDocument(xml), via: 'jina' };
     } catch (proxyErr) {
       const direct = directErr instanceof Error ? directErr.message : String(directErr);
       const proxy = proxyErr instanceof Error ? proxyErr.message : String(proxyErr);
@@ -89,8 +134,40 @@ async function fetchFeedXml(feedUrl: string): Promise<string> {
   }
 }
 
+// A bare "&" in text (an unescaped query string or "S&P") is the one
+// malformation real feeds commonly ship, and strict XML rejects the whole
+// document for it. Escape it outside CDATA sections, where "&" is literal.
+const BARE_AMP_RE = /&(?![A-Za-z][A-Za-z0-9]*;|#\d+;|#x[0-9A-Fa-f]+;)/g;
+
+export function escapeBareAmpersands(xml: string): string {
+  return xml
+    .split(/(<!\[CDATA\[[\s\S]*?\]\]>)/)
+    .map((part, i) => (i % 2 === 1 ? part : part.replace(BARE_AMP_RE, '&amp;')))
+    .join('');
+}
+
+// Parse, retrying once with bare ampersands escaped. A failure names the path
+// that delivered the document and its opening text, so the stored last_error
+// shows what came back rather than only the parser's line and column.
+async function parseFeedXml<R>(parse: (xml: string) => Promise<R>, { xml, via }: FeedXml): Promise<R> {
+  try {
+    return await parse(xml);
+  } catch (err) {
+    const repaired = escapeBareAmpersands(xml);
+    if (repaired !== xml) {
+      try {
+        return await parse(repaired);
+      } catch {
+        // Fall through to report the original parse error.
+      }
+    }
+    const reason = (err instanceof Error ? err.message : String(err)).replace(/\s+/g, ' ').trim();
+    throw new Error(`feed did not parse via ${via} (${reason}), starts: "${responseStart(xml)}"`);
+  }
+}
+
 export async function fetchFeed(feedUrl: string): Promise<Parser.Output<Record<string, unknown>>> {
-  return parser.parseString(await fetchFeedXml(feedUrl));
+  return parseFeedXml((xml) => parser.parseString(xml), await fetchFeedXml(feedUrl));
 }
 
 // Podcast feeds carry tags the default parser drops: the Podcasting 2.0
@@ -120,5 +197,5 @@ const podcastParser = new Parser<
 export async function fetchPodcastFeed(
   feedUrl: string,
 ): Promise<Parser.Output<Record<string, unknown>>> {
-  return podcastParser.parseString(await fetchFeedXml(feedUrl));
+  return parseFeedXml((xml) => podcastParser.parseString(xml), await fetchFeedXml(feedUrl));
 }

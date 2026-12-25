@@ -65,6 +65,22 @@ describe('resolveTitle', () => {
     expect(resolveTitle(input({ titleHint: 'Scraped' }))).toBe('Scraped');
     expect(resolveTitle(input())).toBe('adoption 2026');
   });
+
+  it("puts a feed item's own title first, ahead of the page's heading", () => {
+    expect(
+      resolveTitle(
+        input({
+          extraction: extraction({ titleHint: 'Coin Metrics State of the Network', body: '# Coin Metrics' }),
+          titleHint: 'Forecasting the Fed',
+          discoveryMethod: 'rss',
+        }),
+      ),
+    ).toBe('Forecasting the Fed');
+    // Index-page link text is not trusted that far.
+    expect(
+      resolveTitle(input({ extraction: extraction({ titleHint: 'From page' }), titleHint: 'Read more', discoveryMethod: 'index_page' })),
+    ).toBe('From page');
+  });
 });
 
 describe('resolvePublishedAt', () => {

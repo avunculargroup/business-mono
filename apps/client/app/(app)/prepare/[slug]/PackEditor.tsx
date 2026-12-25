@@ -15,13 +15,16 @@ import {
   getSnapshot,
   importWorkingCopy,
   listCitations,
+  listFindingCitations,
   listResponses,
   removeCitation,
+  removeFindingCitation,
   responseKey,
   savePack,
   saveResponse,
   saveSnapshot,
   type StoredCitation,
+  type StoredFindingCitation,
   type StoredPack,
   type StoredResponse,
   type WorkingCopy,
@@ -41,6 +44,11 @@ import styles from '../prepare.module.css';
  * nowhere else. There is no save button, no unsaved-changes modal, and no
  * network call in this file — `lib/prepare/prose.test.ts` asserts the last of
  * those over the source.
+ *
+ * The one thing that leaves is `onExport`, a server action the page binds to
+ * the template slug before handing it down. It is called with no arguments, so
+ * an export tells the server *that* a pack went out and nothing about what it
+ * said. `lib/usage.test.ts` asserts the call carries nothing.
  */
 export function PackEditor({
   template,
@@ -50,6 +58,7 @@ export function PackEditor({
   identity,
   informationNotice,
   initialPackId,
+  onExport,
 }: {
   template: PrepareTemplate;
   facts: Fact[];
@@ -58,10 +67,12 @@ export function PackEditor({
   identity: CompanyIdentity | null;
   informationNotice: string;
   initialPackId?: string;
+  onExport?: () => Promise<void>;
 }) {
   const [pack, setPack] = useState<StoredPack | null>(null);
   const [responses, setResponses] = useState<Map<string, StoredResponse>>(new Map());
   const [citations, setCitations] = useState<StoredCitation[]>([]);
+  const [findingCitations, setFindingCitations] = useState<StoredFindingCitation[]>([]);
   const [savedAt, setSavedAt] = useState<string | null>(null);
 
   // Open the named pack, or start one. Creating on open rather than on first
@@ -75,7 +86,8 @@ export function PackEditor({
       const existing = initialPackId ? await getPack(initialPackId) : undefined;
 
       const now = new Date().toISOString();
-      const opened: StoredPack = existing ?? {
+      const acceptsFindings = template.sections.some((section) => section.acceptsFindings);
+      let opened: StoredPack = existing ?? {
         id,
         templateSlug: template.slug,
         templateVersion: template.version,
@@ -85,15 +97,24 @@ export function PackEditor({
         // Copied from the template so /register can offer this pack — or not —
         // without loading templates.
         acceptsCitations: template.sections.some((section) => section.acceptsCitations),
+        acceptsFindings,
         createdAt: now,
         updatedAt: now,
       };
 
       if (!existing) await savePack(opened);
+      // Refreshed on every open rather than only at creation, so a pack started
+      // before its template gained a findings section is offered on the Brief
+      // once it is next opened.
+      else if (Boolean(existing.acceptsFindings) !== acceptsFindings) {
+        opened = { ...existing, acceptsFindings };
+        await savePack(opened);
+      }
 
       const stored = await listResponses(opened.id);
       const snapshot = await getSnapshot(opened.id);
       const cited = await listCitations(opened.id);
+      const citedFindings = await listFindingCitations(opened.id);
 
       // Snapshot the facts the first time a pack is opened, so a refresh later
       // has something to diff against. Facts refresh; prose persists.
@@ -105,6 +126,7 @@ export function PackEditor({
       setPack(opened);
       setResponses(new Map(stored.map((response) => [response.sectionId, response])));
       setCitations(cited);
+      setFindingCitations(citedFindings);
     }
 
     open().catch(() => {
@@ -170,11 +192,17 @@ export function PackEditor({
           // Every citation lands in the one section that declared
           // accepts_citations. The validator guarantees there is at most one.
           citations={section.acceptsCitations ? citations : []}
+          // Likewise the one section that declared accepts_findings.
+          findingCitations={section.acceptsFindings ? findingCitations : []}
           response={responses.get(section.id)}
           onPersist={persist}
           onUncite={async (id) => {
             await removeCitation(id);
             setCitations((current) => current.filter((citation) => citation.id !== id));
+          }}
+          onUnciteFinding={async (id) => {
+            await removeFindingCitation(id);
+            setFindingCitations((current) => current.filter((citation) => citation.id !== id));
           }}
         />
       ))}
@@ -189,6 +217,8 @@ export function PackEditor({
         identity={identity}
         informationNotice={informationNotice}
         citations={citations}
+        findingCitations={findingCitations}
+        {...(onExport ? { onExport } : {})}
       />
     </>
   );
@@ -199,17 +229,21 @@ function Enquiry({
   facts,
   absent,
   citations,
+  findingCitations,
   response,
   onPersist,
   onUncite,
+  onUnciteFinding,
 }: {
   section: TemplateSection;
   facts: Fact[];
   absent: AbsentFact[];
   citations: StoredCitation[];
+  findingCitations: StoredFindingCitation[];
   response: StoredResponse | undefined;
   onPersist: (sectionId: string, body: string, skipped: boolean) => Promise<void>;
   onUncite: (id: string) => Promise<void>;
+  onUnciteFinding: (id: string) => Promise<void>;
 }) {
   const [body, setBody] = useState(response?.body ?? '');
   const [skipped, setSkipped] = useState(response?.skipped ?? false);
@@ -309,6 +343,35 @@ function Enquiry({
         </div>
       ) : null}
 
+      {section.acceptsFindings ? (
+        <div className={styles.citations}>
+          <p className={styles.enquiryLabel}>
+            Findings cited from the Brief ({findingCitations.length})
+          </p>
+          {findingCitations.length === 0 ? (
+            <p className={styles.citationsEmpty}>
+              Nothing cited yet. On the Brief or a past edition, use <strong>Cite in a pack</strong>{' '}
+              on a finding to bring it here with its figures and source attached.
+            </p>
+          ) : (
+            findingCitations.map((citation) => (
+              <div key={citation.id} className={styles.factRow}>
+                <span className={styles.factLabel}>{citation.finding.headline}</span>
+                <span className={styles.factLabel}>Brief of {citation.briefDate}</span>
+                <button
+                  type="button"
+                  className={styles.skip}
+                  onClick={() => void onUnciteFinding(citation.id)}
+                  aria-label={`Remove ${citation.finding.headline}`}
+                >
+                  Remove
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+      ) : null}
+
       {/* The prompt above is the label, so the field carries it via aria-label
           rather than being wrapped in a second, visually-empty one. */}
       <textarea
@@ -352,6 +415,8 @@ function Toolbar({
   identity,
   informationNotice,
   citations,
+  findingCitations,
+  onExport,
 }: {
   pack: StoredPack;
   template: PrepareTemplate;
@@ -362,7 +427,15 @@ function Toolbar({
   identity: CompanyIdentity | null;
   informationNotice: string;
   citations: StoredCitation[];
+  findingCitations: StoredFindingCitation[];
+  onExport?: () => Promise<void>;
 }) {
+  // Counted, never described: no argument goes with it. A count that fails is
+  // a missing row; it must not interrupt an export.
+  function countExport() {
+    onExport?.().catch(() => {});
+  }
+
   function download(filename: string, contents: string, type: string) {
     // A blob and an object URL. The bytes never leave the browser — there is
     // no upload step and no server round trip, which is the point.
@@ -385,10 +458,12 @@ function Toolbar({
       informationNotice,
       factsFetchedAt,
       citations,
+      findingCitations,
       now: new Date(),
     });
 
     download(`${pack.templateSlug}-${pack.id.slice(0, 8)}.md`, markdown, 'text/markdown');
+    countExport();
   }
 
   async function downloadWorkingCopy() {
@@ -416,7 +491,10 @@ function Toolbar({
       <button
         type="button"
         className={`${styles.action} ${styles.secondary}`}
-        onClick={() => window.print()}
+        onClick={() => {
+          window.print();
+          countExport();
+        }}
       >
         Print or save as PDF
       </button>

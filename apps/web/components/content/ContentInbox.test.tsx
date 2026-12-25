@@ -12,7 +12,10 @@ import { fakeContentCard } from '@/test/mocks/repositories';
 vi.mock('@/app/actions/content', () => ({
   updateContentStatus: vi.fn(async () => ({ success: true })),
 }));
-vi.mock('./NewsletterRunStatus', () => ({ NewsletterRunStatus: () => null }));
+vi.mock('./NewsletterInboxRow', () => ({ NewsletterInboxRow: () => null }));
+vi.mock('./NewsletterRunProvider', () => ({
+  NewsletterRunProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock('./RunNewsletterModal', () => ({ RunNewsletterModal: () => null }));
 vi.mock('./ContentForm', () => ({ ContentForm: () => null }));
 

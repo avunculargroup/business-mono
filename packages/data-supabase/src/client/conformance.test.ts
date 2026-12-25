@@ -13,6 +13,18 @@ const principal: Extract<Principal, { kind: 'client' }> = {
 
 const SERVICE_STATEMENT = { version: '2.1' };
 
+/**
+ * The newest day of `v_btc_trend`, where 90-day realised volatility is derived.
+ *
+ * This fixture used to carry an onchain indicator keyed `realised_vol_90d` with
+ * its own observations. No such indicator exists in the database, and the fake
+ * agreeing with the registry about it is how the fact resolved here and on no
+ * pack in production.
+ */
+const TREND_ROWS = [
+  { observed_at: '2026-09-10', close: 112480.1, realized_vol_30d: 38.412, realized_vol_90d: 41.268 },
+];
+
 const ONCHAIN_ROWS = [
   {
     key: 'btc_price_aud',
@@ -28,18 +40,6 @@ const ONCHAIN_ROWS = [
       { value: 168342.5, observed_at: '2026-09-10', is_current: true },
       { value: 167120.0, observed_at: '2026-09-09', is_current: false },
     ],
-  },
-  {
-    key: 'realised_vol_90d',
-    name: 'Realised volatility, 90 day',
-    short_label: 'RV 90d',
-    unit: '%',
-    decimals: 1,
-    provider: 'Coin Metrics',
-    poll_frequency: 'daily',
-    is_active: true,
-    is_displayed: true,
-    onchain_observations: [{ value: 41.27, observed_at: '2026-09-10', is_current: true }],
   },
 ];
 
@@ -72,6 +72,35 @@ const MACRO_ROWS = [
     period_granularity: 'monthly',
     is_active: true,
     indicator_observations: [{ value: 3.85, period_date: '2026-08-01', is_current: true }],
+  },
+];
+
+/**
+ * The two latest-reading views, as Postgres would compute them from the rows
+ * above: one row per series, the previous current observation and the change.
+ * BTC/AUD's second observation is not current, so it has no previous.
+ */
+const ONCHAIN_LATEST_ROWS = [
+  {
+    key: 'btc_price_aud', name: 'Bitcoin price (AUD)', short_label: 'BTC/AUD', unit: 'AUD',
+    decimals: 0, provider: 'Coin Metrics', poll_frequency: 'daily',
+    latest_at: '2026-09-10', latest_value: 168342.5,
+    previous_at: null, previous_value: null, change: null,
+  },
+];
+
+const MACRO_LATEST_ROWS = [
+  {
+    short_label: 'AU CPI', name: 'AU CPI (All Groups)', unit: 'index', decimals: 1,
+    provider: 'abs', period_granularity: 'monthly',
+    latest_at: '2026-06-01', latest_value: 3.2,
+    previous_at: null, previous_value: null, change: null,
+  },
+  {
+    short_label: 'RBA Cash Rate', name: 'RBA Cash Rate Target', unit: 'percent', decimals: 2,
+    provider: 'rba', period_granularity: 'monthly',
+    latest_at: '2026-08-01', latest_value: 3.85,
+    previous_at: '2026-07-01', previous_value: 3.6, change: 0.25,
   },
 ];
 
@@ -164,6 +193,57 @@ const TEMPLATE_ROWS = [
 ];
 
 /**
+ * Three reports, stored out of date order so the adapter's `order` is what puts
+ * them newest first, and one of them held, so its `status` filter is what
+ * keeps a report nobody approved out of the archive.
+ */
+const REPORT_ROWS: Record<string, unknown>[] = [
+  {
+    id: 'report-quiet',
+    as_of: '2025-12-30',
+    status: 'published',
+    report_mode: 'quiet',
+    narration_markdown: 'Nothing cleared the materiality floor today.',
+    findings: [],
+  },
+  {
+    id: 'report-held',
+    as_of: '2025-12-29',
+    status: 'held',
+    report_mode: 'normal',
+    narration_markdown: 'Held for review.',
+    findings: [],
+  },
+  {
+    id: 'report-latest',
+    as_of: '2025-12-31',
+    status: 'published',
+    report_mode: 'normal',
+    narration_markdown: 'Two custody providers updated their attestation pages.',
+    findings: [],
+  },
+];
+
+
+/**
+ * A pending edition newer than the published one, so the adapter's status
+ * filter is what keeps it off the page. Headlines are stored out of display
+ * order, one is withdrawn, and one belongs to another edition.
+ */
+const EDITION_ROWS: Record<string, unknown>[] = [
+  { id: 'edition-pending', edition_date: '2025-12-31', status: 'pending', window_end: '2025-12-30T19:20:00Z' },
+  { id: 'edition-published', edition_date: '2025-12-30', status: 'published', window_end: '2025-12-29T19:20:00Z' },
+];
+
+const HEADLINE_ROWS: Record<string, unknown>[] = [
+  { id: 'h-macro-old', edition_id: 'edition-published', title: 'Older macro', source_name: 'FT Markets', source_url: 'https://ft.com/a', category: 'macro', published_at: '2025-12-28T22:00:00Z', paywalled: true, withdrawn_at: null },
+  { id: 'h-corporate', edition_id: 'edition-published', title: 'Corporate story', source_name: 'The Block', source_url: 'https://theblock.co/b', category: 'corporate', published_at: '2025-12-29T01:00:00Z', withdrawn_at: null },
+  { id: 'h-macro-new', edition_id: 'edition-published', title: 'Newer macro', source_name: 'Bloomberg Markets', source_url: 'https://bloomberg.com/c', category: 'macro', published_at: '2025-12-29T10:00:00Z', withdrawn_at: null },
+  { id: 'h-withdrawn', edition_id: 'edition-published', title: 'Withdrawn story', source_name: 'Coindesk', source_url: 'https://coindesk.com/d', category: 'regulatory', published_at: '2025-12-29T11:00:00Z', withdrawn_at: '2025-12-29T21:00:00Z' },
+  { id: 'h-pending', edition_id: 'edition-pending', title: 'Not yet reviewed', source_name: 'Coindesk', source_url: 'https://coindesk.com/e', category: 'regulatory', published_at: '2025-12-30T11:00:00Z', withdrawn_at: null },
+];
+
+/**
  * `clientType` shapes what the templates table returns, because the canned-
  * response fake cannot honour the adapter's own `.in('client_type', …)`.
  *
@@ -186,7 +266,12 @@ function seed(
 
   client.__setResponse('onchain_indicators', { data: ONCHAIN_ROWS, error: null });
   client.__setResponse('economic_indicators', { data: MACRO_ROWS, error: null });
-  client.__setResponse('market_reports', { data: null, error: null });
+  client.__setResponse('v_client_onchain_latest', { data: ONCHAIN_LATEST_ROWS, error: null });
+  client.__setResponse('v_btc_trend', { data: TREND_ROWS, error: null });
+  client.__setResponse('v_client_indicator_latest', { data: MACRO_LATEST_ROWS, error: null });
+  client.__setDataset('market_reports', REPORT_ROWS);
+  client.__setDataset('brief_headline_editions', EDITION_ROWS);
+  client.__setDataset('brief_headlines', HEADLINE_ROWS);
   client.__setResponse('ecosystem_changes', {
     // The adapter's own `.eq('client_relevant', true)` is not honoured by the
     // canned-response fake, so the unpromoted row is handed back here
@@ -203,9 +288,6 @@ function seed(
     })),
     error: null,
   });
-  client.__setResponse('products_services', { data: [], error: null });
-  client.__setResponse('advisors_partners', { data: [], error: null });
-  client.__setResponse('commercial_relationships', { data: [], error: null });
   client.__setResponse('client_library_sections', { data: [], error: null });
   client.__setResponse('client_library_entries', { data: [], error: null });
   client.__setResponse('prepare_templates', {
@@ -303,6 +385,102 @@ describe('the client adapter beyond the conformance suite', () => {
     expect(byKey.get('btc_spot_usd')).toBe('source_unavailable');
   });
 
+  async function signalFrom(row: Record<string, unknown>) {
+    const client = createFakeSupabase();
+    seed(client, true);
+    client.__setResponse('ecosystem_changes', { data: [{ ...SIGNAL_ROWS[0], ...row }], error: null });
+    const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
+    const [signal] = await repos.signals.list(ctx);
+    return signal!;
+  }
+
+  it('shows a release as old version to new version, not its internal title', async () => {
+    const signal = await signalFrom({
+      change_type: 'release',
+      title: 'sparrow 2.5.7',
+      payload: { old_version: '2.5.6', new_version: '2.5.7', prerelease: false },
+    });
+
+    expect(signal.previousState).toBe('2.5.6');
+    expect(signal.currentState).toBe('2.5.7');
+    expect(signal.release).toEqual({ prerelease: false, notes: null });
+  });
+
+  it('carries the release-note facts and the pre-release flag', async () => {
+    const signal = await signalFrom({
+      change_type: 'release',
+      payload: {
+        old_version: 'v6.3.3',
+        new_version: 'v6.3.4-rc1',
+        prerelease: true,
+        notes: { mentions_security: true, mentions_breaking_change: false, advisory_ids: ['CVE-2026-31337'] },
+      },
+    });
+
+    expect(signal.release).toEqual({
+      prerelease: true,
+      notes: { mentionsSecurity: true, mentionsBreakingChange: false, advisoryIds: ['CVE-2026-31337'] },
+    });
+  });
+
+  it('treats a malformed notes field as saying nothing', async () => {
+    const signal = await signalFrom({
+      change_type: 'release',
+      payload: {
+        new_version: '1.0',
+        notes: { mentions_security: 'yes', advisory_ids: ['CVE-2026-1', 'see <a href>', 42] },
+      },
+    });
+
+    expect(signal.release!.notes).toEqual({
+      mentionsSecurity: false,
+      mentionsBreakingChange: false,
+      advisoryIds: [],
+    });
+  });
+
+  it('names an advisory by its CVE and carries the fields it publishes', async () => {
+    const signal = await signalFrom({
+      change_type: 'advisory',
+      title: 'firmware advisory GHSA-cfgh-23f4-mpqr',
+      payload: {
+        ghsa_id: 'GHSA-cfgh-23f4-mpqr',
+        cve_id: 'CVE-2026-31337',
+        severity: 'high',
+        affected_range: '< 5.6.0',
+        patched_versions: '5.6.0',
+      },
+    });
+
+    expect(signal.currentState).toBe('CVE-2026-31337');
+    expect(signal.advisory).toEqual({ severity: 'high', affectedRange: '< 5.6.0', patchedVersions: '5.6.0' });
+    expect(signal.release).toBeNull();
+  });
+
+  it('falls back to the GHSA id for an advisory with no CVE', async () => {
+    const signal = await signalFrom({
+      change_type: 'advisory',
+      payload: { ghsa_id: 'GHSA-wxvr-2345-6789', cve_id: null, severity: 'low' },
+    });
+
+    expect(signal.currentState).toBe('GHSA-wxvr-2345-6789');
+    expect(signal.advisory).toEqual({ severity: 'low', affectedRange: null, patchedVersions: null });
+  });
+
+  it('shows a licence change as old licence to new', async () => {
+    const signal = await signalFrom({
+      change_type: 'policy_change',
+      payload: { content_kind: 'licence', previous_state: 'MIT', current_state: 'GPL-3.0' },
+    });
+
+    expect([signal.previousState, signal.currentState]).toEqual(['MIT', 'GPL-3.0']);
+    expect(signal.advisory).toBeNull();
+  });
+
+  it('gives every other change type no release facts', async () => {
+    expect((await signalFrom({ change_type: 'regulatory_change' })).release).toBeNull();
+  });
+
   it('treats an unrecognised compliance class as the most gated one', async () => {
     const client = createFakeSupabase();
     seed(client, true);
@@ -319,19 +497,40 @@ describe('the client adapter beyond the conformance suite', () => {
     expect(signal!.complianceClass).toBe('solvency_adjacent');
   });
 
+  it('keeps a held report out of the archive and out of byDate', async () => {
+    // The fixture adapter has no held briefs, so the contract cannot ask this;
+    // RLS also enforces it, but the adapter must not lean on that alone.
+    const client = createFakeSupabase();
+    seed(client, true);
+    const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
+
+    const archive = await repos.brief.archive(ctx);
+    expect(archive.items.map((brief) => brief.id)).not.toContain('report-held');
+    expect(archive.total).toBe(2);
+    expect(await repos.brief.byDate(ctx, '2025-12-29')).toBeNull();
+  });
+
+  it('answers a malformed or future date without querying', async () => {
+    const client = createFakeSupabase();
+    seed(client, true);
+    const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
+
+    expect(await repos.brief.byDate(ctx, 'not-a-date')).toBeNull();
+    expect(await repos.brief.byDate(ctx, '2099-01-01')).toBeNull();
+    expect(client.__buildersFor('market_reports')).toHaveLength(0);
+  });
+
   it('reads a quiet day from report_mode rather than from an empty findings array', async () => {
     const client = createFakeSupabase();
     seed(client, true);
-    client.__setResponse('market_reports', {
-      data: {
-        id: 'r-1',
-        as_of: '2026-09-10',
-        report_mode: 'quiet',
-        narration_markdown: 'Nothing cleared the materiality floor today.',
-        findings: [],
-      },
-      error: null,
-    });
+    client.__setDataset('market_reports', [{
+      id: 'r-1',
+      as_of: '2025-12-31',
+      status: 'published',
+      report_mode: 'quiet',
+      narration_markdown: 'Nothing cleared the materiality floor today.',
+      findings: [],
+    }]);
     const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
 
     const brief = await repos.brief.latest(ctx);
@@ -344,16 +543,14 @@ describe('the client adapter beyond the conformance suite', () => {
   it('does not call a populated brief quiet just because it has no findings', async () => {
     const client = createFakeSupabase();
     seed(client, true);
-    client.__setResponse('market_reports', {
-      data: {
-        id: 'r-2',
-        as_of: '2026-09-10',
-        report_mode: 'normal',
-        narration_markdown: 'Narration.',
-        findings: [],
-      },
-      error: null,
-    });
+    client.__setDataset('market_reports', [{
+      id: 'r-2',
+      as_of: '2025-12-31',
+      status: 'published',
+      report_mode: 'normal',
+      narration_markdown: 'Narration.',
+      findings: [],
+    }]);
     const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
 
     expect((await repos.brief.latest(ctx))!.isQuietDay).toBe(false);
@@ -522,6 +719,61 @@ describe('the client adapter beyond the conformance suite', () => {
 
     const builder = client.__buildersFor('field_source_minimums').at(0)!;
     expect(builder.eq).toHaveBeenCalledWith('client_fact_class', 'implementation');
+  });
+
+  it('serves the published edition, skipping a newer pending one and withdrawn rows', async () => {
+    const { ctx: repos } = context(true);
+    const result = await repos.brief.headlines(ctx);
+
+    expect(result.state).toBe('populated');
+    if (result.state !== 'populated') return;
+    expect(result.editionDate).toBe('2025-12-30');
+    expect(result.asAt).toBe('2025-12-29T19:20:00Z');
+    expect(result.headlines.map((h) => h.id)).toEqual(['h-corporate', 'h-macro-new', 'h-macro-old']);
+    // The paywall flag comes through; a row without it reads as open.
+    expect(result.headlines.map((h) => h.paywalled)).toEqual([false, false, true]);
+  });
+
+  it('reads an empty edition as the empty state, not as not yet', async () => {
+    const client = createFakeSupabase();
+    seed(client, true);
+    client.__setDataset('brief_headline_editions', [
+      { id: 'edition-empty', edition_date: '2025-12-30', status: 'empty', window_end: '2025-12-29T19:20:00Z' },
+    ]);
+    const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
+
+    expect(await repos.brief.headlines(ctx)).toEqual({
+      state: 'empty',
+      editionDate: '2025-12-30',
+      asAt: '2025-12-29T19:20:00Z',
+    });
+  });
+
+  it('reads an edition whose headlines were all withdrawn as empty', async () => {
+    const client = createFakeSupabase();
+    seed(client, true);
+    client.__setDataset('brief_headlines', [HEADLINE_ROWS[3]!]);
+    const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
+
+    expect((await repos.brief.headlines(ctx)).state).toBe('empty');
+  });
+
+  it('says not yet when no edition is within the stale window', async () => {
+    const client = createFakeSupabase();
+    seed(client, true);
+    client.__setDataset('brief_headline_editions', []);
+    const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
+
+    expect(await repos.brief.headlines(ctx)).toEqual({ state: 'not_yet' });
+  });
+
+  it('bounds the edition read by asOf and the stale window', async () => {
+    const { client, ctx: repos } = context(true);
+    await repos.brief.headlines(ctx);
+
+    const builder = client.__buildersFor('brief_headline_editions').at(0)!;
+    expect(builder.lte).toHaveBeenCalledWith('window_end', ctx.asOf.toISOString());
+    expect(builder.gte).toHaveBeenCalledWith('window_end', '2025-12-29T00:00:00.000Z');
   });
 
   it('asks the disclosure question once per bundle however many surfaces read', async () => {

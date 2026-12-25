@@ -14,11 +14,27 @@ const EMPTY_BASELINE = { mean: 0, sd: 0, p05: 0, p50: 0, p95: 0 };
 // Friday's, and a long weekend pushes that to four days.
 const SESSION_CADENCE_KEYS = new Set(['etf_net_flow', 'etf_net_assets', 'etf_flow_streak']);
 
-function toleranceDays(series: MetricSeries): number {
-  if (series.granularity === 'quarterly') return 120;
-  if (series.granularity === 'monthly') return 45;
+// Daily-valued series whose source publishes once a week. FRED's broad dollar
+// index (H.10) lands each Monday afternoon US time with the prior week's values,
+// so the newest point is up to ~11 days old just before the next release.
+const WEEKLY_PUBLISHED_KEYS = new Set(['macro:dxy']);
+
+// Monthly and quarterly prints are dated by period start and published weeks
+// later (US M2 for October lands at the end of November). Judge them by when a
+// new print last arrived — one release gap plus two weeks of slack, which also
+// covers indicators polled weekly. Without a release date, fall back to the
+// period date with room for the publication lag.
+function freshnessBasis(series: MetricSeries): { date: string | null; tolerance: number } {
+  const periodic = series.granularity === 'monthly' || series.granularity === 'quarterly';
+  if (periodic && series.latestReleasedAt) {
+    return { date: series.latestReleasedAt, tolerance: series.granularity === 'quarterly' ? 120 : 45 };
+  }
+  if (series.granularity === 'quarterly') return { date: series.latestObservedAt, tolerance: 220 };
+  if (series.granularity === 'monthly') return { date: series.latestObservedAt, tolerance: 100 };
+  if (WEEKLY_PUBLISHED_KEYS.has(series.key)) return { date: series.latestObservedAt, tolerance: 12 };
   // Daily macro series (FRED) skip weekends and holidays; so do ETF sessions.
-  return series.key.startsWith('macro:') || SESSION_CADENCE_KEYS.has(series.key) ? 5 : 2;
+  const tolerance = series.key.startsWith('macro:') || SESSION_CADENCE_KEYS.has(series.key) ? 5 : 2;
+  return { date: series.latestObservedAt, tolerance };
 }
 
 function ageDays(asOf: string, latest: string): number {
@@ -31,9 +47,9 @@ export function computeStaleness(bundle: ObservationBundle, _config: FindingConf
   const findings: Finding[] = [];
 
   for (const series of Object.values(bundle.series)) {
-    const tolerance = toleranceDays(series);
+    const { date, tolerance } = freshnessBasis(series);
     // A series with no stored points at all is the ultimate stale feed.
-    const age = series.latestObservedAt ? ageDays(bundle.asOf, series.latestObservedAt) : Infinity;
+    const age = date ? ageDays(bundle.asOf, date) : Infinity;
     if (age <= tolerance) continue;
 
     const observed = Number.isFinite(age) ? age : -1; // -1 = never observed

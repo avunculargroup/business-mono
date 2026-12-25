@@ -94,8 +94,25 @@ byline is an author credit on an article, and using that word here causes confus
 2. **Horizontal** — nav bar. Product name at 34px, 1px `#E8E6E0` divider, company in DM Sans
    400 at 13px sentence case.
 3. **Gold rule** — cover pages and `/prepare` exports. Stacked, with the rule above.
-4. **Standalone** — favicon, app tile, browser tab. Playfair 500 at large sizes; the heavier
-   600 starts to read as a magazine masthead above ~48px.
+4. **Standalone** — large single-word use where context already supplies the rest. Playfair 500 at large sizes; the
+   heavier 600 starts to read as a magazine masthead above ~48px. The browser tab and home-screen
+   icon are not this variant: a word does not survive 16px, so they use the BTS mark (see below).
+
+### In the app bar
+
+Minute's top bar puts the BTS mark (`assets/bts-logo.svg`, 28px) before the horizontal lockup,
+12px apart. At phone width the endorsement line is hidden for space and the mark carries the
+parent brand on its own. The mark is decorative there: the link around it is named "Minute, by
+Bitcoin Treasury Solutions". This is the app bar only; the four variants above are unchanged
+and none of them includes the mark.
+
+### On the sign-in page and in the browser tab
+
+The sign-in page sets the mark at 40px above the stacked lockup, left-aligned with it, 20px
+apart, and decorative for the same reason as in the app bar. Minute's favicon (`app/icon.svg`,
+`app/favicon.ico`) and home-screen icon (`app/apple-icon.png`, the mark on `--color-bg`) are the
+BTS mark too. `app/icon.svg` is a byte copy of `assets/bts-logo.svg`, guarded by
+`apps/client/lib/brandMark.test.ts`; the two raster files are rendered from it.
 
 ### Endorsement line rules
 

@@ -1,11 +1,5 @@
-import { PageHeader } from '@/components/app-shell/PageHeader';
-import { PageSkeleton } from '@platform/ui/PageSkeleton';
+import { PageLoading } from '@/components/app-shell/PageLoading';
 
-export default function FilesLoading() {
-  return (
-    <>
-      <PageHeader title="Files" />
-      <PageSkeleton variant="cards" hasToolbar={false} />
-    </>
-  );
+export default function Loading() {
+  return <PageLoading title="Files" variant="cards" />;
 }

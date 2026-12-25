@@ -2,7 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { siteOrigin } from '@/lib/siteUrl';
+import { confirmUrl } from '@/lib/authLinks';
 
 /**
  * Sign-in by magic link. There is no password and no sign-up form.
@@ -15,13 +15,17 @@ import { siteOrigin } from '@/lib/siteUrl';
  * `emailRedirectTo` is passed for the same reason the invite path passes it:
  * without it the link points at the Supabase project's Site URL, which is
  * localhost until somebody changes it, and the subscriber gets a link their
- * machine cannot resolve. The callback derives *its* origin from the request,
- * but by then the mail has already been addressed.
+ * machine cannot resolve. The origin is decided when the mail is sent, so the
+ * request that later lands cannot supply it.
+ *
+ * The email carries a code as well as the link, so the address is returned to
+ * the form for the code field. It is the visitor's own input, so echoing it
+ * reveals nothing about whether the account exists.
  */
 export async function requestSignInLink(
   _previous: { message: string } | null,
   formData: FormData,
-): Promise<{ message: string }> {
+): Promise<{ message: string; email?: string }> {
   const email = String(formData.get('email') ?? '').trim();
 
   if (!email) return { message: 'Enter the email address your invitation was sent to.' };
@@ -31,7 +35,7 @@ export async function requestSignInLink(
     email,
     options: {
       shouldCreateUser: false,
-      emailRedirectTo: `${siteOrigin()}/auth/callback`,
+      emailRedirectTo: confirmUrl(),
     },
   });
 
@@ -40,8 +44,9 @@ export async function requestSignInLink(
   // and the membership list is the client list.
   return {
     message:
-      'If that address has a Minute account, a sign-in link is on its way. The link expires '
-      + 'shortly, so use it from this device.',
+      'If that address has a Minute account, a sign-in link and code are on their way. Open '
+      + 'the link, or enter the code below. Both expire in an hour.',
+    email,
   };
 }
 

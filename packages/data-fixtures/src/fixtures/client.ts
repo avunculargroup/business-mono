@@ -1,12 +1,12 @@
 import type {
   Brief,
+  BriefHeadline,
   ClientRegisterEntry,
   ClientSubscription,
-  CommercialDisclosure,
   ComplianceDocument,
   CompanyIdentity,
   CompanyProfile,
-  DirectoryEntry,
+  IndicatorReading,
   IndicatorSeries,
   LibrarySection,
   Signal,
@@ -190,6 +190,60 @@ export function briefs(anchor: Date): Brief[] {
  * repository. That is what lets assertion 5 test a filter rather than a fixture
  * that was authored pre-filtered.
  */
+/**
+ * The latest headlines edition: published within the last day, with its rows
+ * stored out of display order on purpose. The editor's order is the order
+ * they are listed here, and the adapter must not keep it.
+ */
+export function headlineEdition(anchor: Date): {
+  editionDate: string;
+  asAt: string;
+  headlines: BriefHeadline[];
+} {
+  return {
+    editionDate: onDate(anchor, -0.5),
+    asAt: at(anchor, -0.5),
+    headlines: [
+      {
+        id: 'headline-macro-older',
+        title: 'Private credit market doubles in three years',
+        sourceName: 'Example Markets',
+        sourceUrl: 'https://example.invalid/markets/private-credit',
+        category: 'macro',
+        publishedAt: at(anchor, -1.5),
+        paywalled: true,
+      },
+      {
+        id: 'headline-corporate',
+        title: 'A listed miner adds bitcoin to its treasury policy',
+        sourceName: 'Example Wire',
+        sourceUrl: 'https://example.invalid/wire/treasury-policy',
+        category: 'corporate',
+        publishedAt: at(anchor, -1),
+        paywalled: false,
+      },
+      {
+        id: 'headline-macro-newer',
+        title: 'Central bank holds the cash rate',
+        sourceName: 'Example Markets',
+        sourceUrl: 'https://example.invalid/markets/cash-rate',
+        category: 'macro',
+        publishedAt: at(anchor, -0.8),
+        paywalled: false,
+      },
+      {
+        id: 'headline-regulatory',
+        title: 'Regulator publishes guidance on digital asset platforms',
+        sourceName: 'Example Regulator',
+        sourceUrl: 'https://example.invalid/regulator/guidance',
+        category: 'regulatory',
+        publishedAt: at(anchor, -1.2),
+        paywalled: false,
+      },
+    ],
+  };
+}
+
 export function signalRows(anchor: Date): Array<Signal & { promoted: boolean }> {
   return [
     {
@@ -209,6 +263,8 @@ export function signalRows(anchor: Date): Array<Signal & { promoted: boolean }> 
         basis: 'observed',
       },
       isAbsenceSignal: false,
+      release: null,
+      advisory: null,
       promoted: true,
     },
     {
@@ -229,6 +285,8 @@ export function signalRows(anchor: Date): Array<Signal & { promoted: boolean }> 
       },
       // Frequently the most useful item on the page.
       isAbsenceSignal: true,
+      release: null,
+      advisory: null,
       promoted: true,
     },
     {
@@ -247,6 +305,8 @@ export function signalRows(anchor: Date): Array<Signal & { promoted: boolean }> 
         basis: 'observed',
       },
       isAbsenceSignal: false,
+      release: null,
+      advisory: null,
       promoted: false,
     },
   ];
@@ -277,6 +337,29 @@ export function indicatorSeries(anchor: Date): IndicatorSeries[] {
       points: [{ at: onDate(anchor, -20), value: '3.60' }],
     },
   ];
+}
+
+/**
+ * The latest observation of each series in `indicatorSeries`, with its change.
+ *
+ * Authored rather than computed from the points above: the live change comes
+ * from a view, and a fixture that did its own subtraction would be a second
+ * implementation of the derivation with nothing checking the two agree. The
+ * figures match the points by hand. The cash rate holds one observation, so it
+ * carries no change, which is the case the page must render as an absence.
+ */
+export function indicatorLatest(anchor: Date): IndicatorReading[] {
+  return indicatorSeries(anchor).map(({ points, ...series }) => {
+    const last = points.at(-1)!;
+    return {
+      ...series,
+      value: last.value,
+      change:
+        series.key === 'btc_spot_aud'
+          ? { value: '+1,222', unit: 'AUD', since: onDate(anchor, -2), basis: 'derived' }
+          : null,
+    };
+  });
 }
 
 export function registerEntries(anchor: Date): ClientRegisterEntry[] {
@@ -327,57 +410,6 @@ export function registerEntries(anchor: Date): ClientRegisterEntry[] {
     },
   ];
 }
-
-export function directoryEntries(anchor: Date): DirectoryEntry[] {
-  return [
-    {
-      id: 'dir-custodian',
-      name: 'A custody provider',
-      category: 'treasury_management',
-      australianOwned: true,
-      // The card renders with no anchor at all. Assertion 6 lives in the
-      // component test, and this is the row it needs.
-      isFinancialProduct: true,
-      regulatoryStatus: {
-        status: 'Registered, transition arrangements apply',
-        asAt: onDate(anchor, -10),
-        sourceName: 'ASIC register',
-        sourceUrl: 'https://example.invalid/asic',
-      },
-      disclosure: null,
-    },
-    {
-      id: 'dir-hardware',
-      name: 'A hardware wallet maker',
-      category: 'wallet_hardware',
-      australianOwned: false,
-      isFinancialProduct: false,
-      regulatoryStatus: null,
-      disclosure: 'BTS refers subscribers to this provider. No fee is paid either way.',
-    },
-  ];
-}
-
-export function commercialDisclosures(anchor: Date): CommercialDisclosure[] {
-  return [
-    {
-      entityName: 'A hardware wallet maker',
-      relationshipType: 'reciprocal_referral',
-      direction: 'mutual',
-      // Widened only with legal advice behind it. `no_fees_mvp` enforces it in
-      // the database; the type enforces it here.
-      feeBasis: 'none',
-      disclosureText: 'BTS refers subscribers to this provider. No fee is paid either way.',
-      startedAt: onDate(anchor, -200),
-    },
-  ];
-}
-
-export const INCLUSION_CRITERIA = [
-  'Listed because BTS has assessed the provider, not because it asked to be.',
-  'No provider pays to appear, and none can.',
-  'A provider that is a financial product carries no call to action.',
-];
 
 export function librarySections(anchor: Date): Array<LibrarySection & { clientType: string }> {
   return [

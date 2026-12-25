@@ -6,9 +6,9 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
-## 2026-12-05 — Content lifecycle: draft until scheduled, and per-owner edit rights
+## 2026-12-25 — Content lifecycle: draft until scheduled, and per-owner edit rights
 
-`20261205100000_content_lifecycle_ownership.sql` does three things.
+`20261225130000_content_lifecycle_ownership.sql` does three things.
 
 - **Lifecycle.** Moves every `content_items` row in `review` or `approved` to `draft` (one of each
   on 5 December, both founder-owned LinkedIn posts with no `approved_by`), keeping any
@@ -36,6 +36,248 @@ button never set `approved_by`, so nothing approved there could be scheduled. Ei
 still read everything; only a post's owner can edit or sign it off. The web actions check the same
 rule (`apps/web/lib/content/ownership.ts`); the trigger is the structural gate behind them.
 `supabase/tests/content_ownership.sql` asserts it against a database.
+
+## 2026-12-25 — GitHub repository status watch
+
+`20261225110000_ecosystem_github_repo_watch.sql` adds `github_repo` to the `ecosystem_watches.watch_type`
+CHECK. The new adapter reads the repository itself, not its releases: it reports when the repo is
+archived (`discontinuity`), when the licence GitHub detects changes (`policy_change`), and when no new
+version has appeared for longer than the watch's `silence_days` (`staleness`). All three change types
+were already allowed, so `ecosystem_changes` is unchanged.
+
+---
+
+## 2026-12-25 — A drafted register summary can be cleared as it stands
+
+`20261225100000_allow_clearing_drafted_summary.sql` drops the `refuse_unedited_summary_draft`
+trigger from `research_companies`, and `setRegisterClearance` drops its matching check. Making a
+record visible to subscribers was refused whenever the summary still matched Rex's draft, so a
+draft that was already right could only be cleared after a token edit, which proved nothing about
+whether it had been read. Clearing still needs an internal record and a non-blank summary
+(`client_clearance_needs_review`) and still records who cleared it and when. The draft is still
+filtered for prohibited words and restricted metrics before it is stored, and
+`research_summary_drafts` stays team-only.
+
+---
+
+## 2026-12-25 — News vector search judges undated items by when they were saved
+
+`20261225050000_vector_search_news_undated_window.sql` changes the date window in
+`vector_search_news`: an item with no `published_at` now counts only if its `fetched_at` falls
+inside the window. Before, every undated item passed (about 1,700 rows), so the 25 Dec Treasury Note
+draft cited pages saved months earlier, one from October 2025, as this week's news. Dated items and
+calls with no window are unchanged. The ingest dedup checks use the same function, so they now
+compare only against undated items saved in their own lookback.
+
+---
+
+## 2026-12-24 — Faster news vector search
+
+`20261224090000_vector_search_news_fast.sql` rewrites `vector_search_news` in plpgsql with the same
+signature and results. The old SQL version's `filter_days IS NULL OR published_at >= …` filter
+couldn't use the `published_at` index when called through the API, so each call scored all ~20,000
+`news_items` embeddings: 7.8s warm, 15.6s cold, past the 8s API statement timeout. The newsletter's
+retrieve step failed on it on 24 Dec. Now a windowed call narrows by `published_at` first and scores
+only those rows (about 70ms for the newsletter's 7-day call), and a call with no window walks the
+HNSW index.
+
+---
+
+## 2026-12-24 — Publishing and vetting for headlines in the Brief
+
+`20261224070000_brief_headline_actions.sql` adds a `title` column to `brief_headline_reviews`, a
+`paywalled` flag to `brief_headlines` (copied from `news_items.paywalled` at publish, so Minute can
+mark a paywalled link as the team digest does), and
+the functions HQ uses to run each day's edition: `publish_brief_headline_edition`,
+`reinstate_brief_headline`, and the publisher vetting trio `approve_publisher_host`,
+`map_host_to_publisher` and `ignore_publisher_host` (with `assert_host_unclaimed` and
+`backfill_host_publisher` behind them). All are SECURITY INVOKER, so RLS keeps them to team
+members, and EXECUTE is revoked from anon. It also sets
+`action_config.brief_headlines = {enabled: true, review_mode: true, min_items: 3, max_items: 6,
+vet_notify_ids: [Chris]}` on the news curation routine, unless a founder has already set it. Each run
+emails those team members once when the day's picks include a site with no vetted publisher.
+
+It also widens vetting so good stories from new sites aren't missed (in 30 days, 29 of 49 strong
+search-found stories came from sites seen only once, such as the IMF and Brookings):
+`publishers.status` gains `platform` for sites anyone can post on, whose stories are vetted one
+at a time; a curated story from an unvetted site now reaches the morning review withheld, with
+Lex's suggestion about the site (`site_*` columns on `brief_headline_reviews`); `keep_brief_story`
+keeps one such story without approving the site, and the gate accepts it; and a starter list of
+about 65 known quality sites is approved from day one, which also maps `reuters.com` to Reuters
+Finance.
+
+Why: publishing copies reviews into `brief_headlines` in one transaction, so the gate trigger
+sees every row and a half-published edition can't happen. Review mode holds each edition as
+`pending` until a founder publishes it on /news/daily; nothing reaches subscribers before then.
+Vetting goes through functions so a host can belong to only one publisher and its recent items
+are attributed in the same step. The generated types gain these by hand until
+`pnpm db:generate-types` runs.
+
+---
+
+## 2026-12-24 — Publishers and headlines in the Brief
+
+Two migrations, the data layer of "Headlines in the Brief" (Minute):
+
+- `20261224060000_publishers.sql` adds `publishers` and `publisher_domains` (team-only), a
+  `publisher_id` on `news_sources` and `news_items`, and a stored `news_items.url_host`. A trigger
+  stamps every new item's publisher whichever path ingested it, and puts an approved publisher's
+  name in `source_name`. It seeds one approved publisher per distinct source name (The Block and
+  The Bitcoin Layer each get one publisher over two sources), their observed article hosts
+  (hosts seen under two publishers, such as `federalreserve.gov`, are left for a founder to map),
+  and backfills the last 90 days.
+- `20261224060100_brief_headlines.sql` adds `brief_headline_editions`, `brief_headlines` and
+  `brief_headline_reviews`, the gate trigger, subscriber read policies on the first two, and
+  `v_publisher_queue`.
+
+Why: the news curation routine overwrites `routines.last_result` daily, so headlines need dated
+editions of their own, and a headline needs a publisher a founder has approved before it can
+appear under BTS's name. The gate is in the database so application code cannot skip it. Links
+followed out of newsletters already reach `news_items` unwrapped (`lib/urlClean.ts`, since
+October), so they take the linked page's publisher from their own URL; the spec's separate link
+resolver isn't needed. The generated types gain these tables by hand until
+`pnpm db:generate-types` runs after the migration applies. Acceptance:
+`supabase/tests/brief_headlines_acceptance.sql`.
+
+---
+
+## 2026-12-23 — Citadel Dispatch points at its RSS feed
+
+`20261223090000_citadel_dispatch_feed_url.sql` is data only: it changes one `news_sources` row's
+`feed_url` from the show's Podhome page to its Podhome RSS address, guarded on the old URL. No
+columns, constraints or types change, so `schema.sql` and the generated types are untouched.
+
+Why: the source was added with the show page as its feed URL, so every podcast ingest parsed HTML
+and failed ("Attribute without value"), and no episode was ever stored. The show page lists the
+RSS address under "Show RSS Feed".
+
+---
+
+## 2026-12-23 — `minute_usage_summary()` for HQ's dashboard
+
+`20261223060000_minute_usage_summary.sql` adds one function, `minute_usage_summary()`: a
+`SECURITY DEFINER` read that returns a single row of counts — active Minute seats, how many
+signed in within 7 and 30 days, the latest sign-in time, accounts by status, unexpired invites
+and `/prepare` generations in the last 30 days. It raises `42501` for anyone who isn't a team
+member, is revoked from `anon` and `PUBLIC`, and returns no names or emails. The generated types
+gain its row shape by hand until `pnpm db:generate-types` runs after the migration applies.
+
+Why: HQ's dashboard now has a Minute card, and the only honest usage signal is each seat's last
+sign-in in `auth.users`, which the authenticated role can't read. `client_users.last_seen_at`
+was meant for this but nothing writes it, so it is null on every seat. A definer function that
+hands back counts gives HQ the number without a key that reads auth directly. Magic-link
+sessions last, so sign-ins undercount visits; the card says "signed in", not "visited".
+
+---
+
+## 2026-12-20 — 90-day realised volatility on `v_btc_trend`
+
+`20261220200000_btc_trend_realised_vol_90d.sql` redefines `v_btc_trend` with one new column,
+`realized_vol_90d`, appended after the existing ones: the sample standard deviation of 90 daily
+log returns of the BTC/USD close × √365 × 100, NULL until 90 returns exist. Same method as
+`realized_vol_30d`. The existing columns are unchanged, so the dependent views
+(`v_btc_trend_metrics`, `v_onchain_dashboard`) stay as they are; `security_invoker` is restated.
+`schema.sql` and the `v_btc_trend` row type in the generated types are updated to match.
+
+Why: the `/prepare` fact `btc_realised_vol_90d`, bound by the board paper, trustee minute and
+investment strategy addendum templates, pointed at an onchain indicator `realised_vol_90d` that
+was never created. Every pack built from those templates listed realised volatility as "not
+available". The fact registry now reads the 90-day figure from this view. No indicator row is
+added, because nothing would store observations for it.
+
+---
+
+## 2026-12-20 — Newsletter runs hand off to Mailjet
+
+`20261220150000_newsletter_mailjet_handoff.sql` adds six columns to `newsletter_runs`:
+`mailjet_handoff` (default false), `publication_name`, `tagline`, `from_bts`, `mailjet_draft_id`
+and `mailjet_handed_off_at`. It also sets `mailjet_handoff: true` on The Treasury Note's routine,
+which stays inactive.
+
+Why: a saved issue of The Treasury Note now becomes a Mailjet draft campaign. The hand-off runs
+after the final gate, often days after launch, when the launch input is gone, so the run keeps
+what it needs on its row. `mailjet_draft_id` makes the hand-off happen once per run. Only runs
+that hand off write the new columns.
+
+---
+
+## 2026-12-15 — US CPI, US M2 and Philly Fed poll daily
+
+`20261215000000_daily_poll_us_monthly_macro.sql` is data only: it sets `poll_frequency = 'daily'`
+on the three FRED monthly series (`CPIAUCSL`, `M2SL`, `GACDFSA066MSFRBPHI`). No columns,
+constraints or types change, so `schema.sql` and the generated types are untouched.
+
+Why: `weekly` polls only on Mondays (`isDue` in `runIndicatorPoll.ts`), so a new monthly print
+could sit up to six days before it landed. FRED requests cost nothing, and the ABS monthly
+series already poll daily for the same reason. AU Broad Money stays weekly.
+
+---
+
+## 2026-12-14 — Minute usage counts
+
+`20261214100000_client_usage_counts.sql` adds `client_section_visits` (seat, account, a
+`section` from a closed list, `visited_on`, unique per seat, section and day), a
+`SECURITY DEFINER` trigger `touch_client_last_seen()` that sets `client_users.last_seen_at` on
+insert (revoked from anon and authenticated), a nullable `prepare_generations.client_user_id`
+with the subscriber insert policy now also requiring `client_user_id = auth.uid()`, and two
+`security_invoker` views: `v_client_usage` (per seat) and `v_client_brief_weekly` (per ISO week
+and edition).
+
+Why: the Minute go/no-go review needs last seen, sections opened and packs exported per
+subscriber. Counts only: no column holds a URL or anything a subscriber typed. Subscribers
+insert their own visit rows and read none; team members read everything via `is_team_member()`.
+See [`features/client-app/build-progress.md`](./features/client-app/build-progress.md#2026-12-14--usage-counts-for-the-gono-go-review).
+
+---
+
+## 2026-12-14 — Subscribers lose the Directory's tables
+
+`20261214090000_remove_directory_client_reads.sql` drops `products_services_client_read`,
+`advisors_partners_client_disclosure_read` and `commercial_relationships_client_read`. Team
+policies, columns and `no_fees_mvp` are unchanged.
+
+Why: the Directory left Minute, and How we make money no longer lists arrangements, so nothing
+in `apps/client` reads these tables. A grant that outlives its reader is the shape
+`apps/client/lib/boundary.test.ts` guards against. Signals keeps `ecosystem_changes_client_read`
+and needs none of the three, because it reads `entity_name` from the change row.
+
+---
+
+## 2026-12-13 — The Register is corporate-only
+
+`20261213000000_register_corporate_only.sql` adds `current_client_type()`, a `SECURITY DEFINER`
+function mirroring `current_client_account_id()`: the active subscriber's
+`client_accounts.client_type`, or `NULL` for staff, a disabled seat and anon. The subscriber
+policies on the four Register tables (`research_companies`, `research_company_facts`,
+`treasury_events`, `company_listings`) gain `AND current_client_type() = 'corporate'` and are
+otherwise restated as they were.
+
+Why: Minute's SMSF edition has no Register. The nav hides it and the middleware refuses the
+route; this keeps the rows out even if a page forgets, the same way the Library policy filters on
+`client_type`. The function stays callable by anon, as `current_client_account_id()` does,
+because policies call it; it is on `ANON_CALLABLE` in `packages/db/src/migrations.test.ts`. Spec:
+[`features/client-app/client-edition-config-spec.md`](./features/client-app/client-edition-config-spec.md).
+
+---
+
+## 2026-12-12 — Minute's latest-reading views
+
+`20261212040000_client_indicator_latest_views.sql` adds `v_client_onchain_latest` and
+`v_client_indicator_latest`, both `security_invoker`. Each returns one row per indicator that
+Minute serves (on-chain: active and displayed; macro: active) with its latest current
+observation, the current observation immediately before it, and `change = latest - previous`,
+null when only one observation is held.
+
+Why: Minute now shows each series' change since its previous observation, and the browser does
+no arithmetic on a served figure, so the difference is computed here. The views also let the
+Brief and `/indicators` read one row per series instead of each series' history. No new policy:
+subscribers read them through the `*_client_read` policies on the four underlying tables.
+
+HQ's `v_indicator_latest` already carries a `change_since_prior` for macro series, with the same
+meaning of "prior". Minute does not read it: that view also computes YoY and cadence, which
+Minute does not serve, and keeping Minute's read surface separate lets HQ change its view
+without changing what a subscriber can reach. Spec:
+[`features/client-app/indicator-change-spec.md`](./features/client-app/indicator-change-spec.md).
 
 ---
 

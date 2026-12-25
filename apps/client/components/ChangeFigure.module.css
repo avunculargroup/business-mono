@@ -1,0 +1,25 @@
+/* Neutral throughout: the figure is in the primary text colour whichever way
+   it moved. No green, no red, no accent, no gold. */
+.change {
+  color: var(--color-text-primary);
+}
+
+.figure {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.unit,
+.since {
+  color: var(--color-text-secondary);
+}
+
+.since {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+}
+
+.absent {
+  color: var(--color-text-secondary);
+}

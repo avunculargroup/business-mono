@@ -39,6 +39,7 @@ const WATCH_TYPES: EcosystemWatchType[] = [
   'regulatory_register',
   'github_release',
   'github_advisory',
+  'github_repo',
   'rss',
   'newsletter',
   'status_page',
@@ -121,7 +122,7 @@ export function EcosystemWatchForm({
         </>
       )}
 
-      {(watchType === 'github_release' || watchType === 'github_advisory') && (
+      {(watchType === 'github_release' || watchType === 'github_advisory' || watchType === 'github_repo') && (
         <FormRow>
           <FormField label="Owner" name="owner" required placeholder="e.g. Coldcard" />
           <FormField label="Repository" name="repo" required placeholder="e.g. firmware" />
@@ -133,6 +134,7 @@ export function EcosystemWatchForm({
           <FormSelect label="Track" name="track" defaultValue="releases">
             <option value="releases">Releases</option>
             <option value="tags">Tags</option>
+            <option value="auto">Releases, or tags if none</option>
           </FormSelect>
           <div className={styles.field} style={{ justifyContent: 'flex-end', paddingBottom: 'var(--space-2)' }}>
             <label style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', cursor: 'pointer' }}>
@@ -141,6 +143,23 @@ export function EcosystemWatchForm({
             </label>
           </div>
         </FormRow>
+      )}
+
+      {watchType === 'github_repo' && (
+        <FormField
+          label="Days without a release before it is reported"
+          name="silence_days"
+          type="number"
+          defaultValue="365"
+        />
+      )}
+
+      {watchType === 'github_release' && (
+        <FormField
+          label="Tag pattern"
+          name="tag_pattern"
+          placeholder="e.g. ^firmware-btc-only/v(.+)$"
+        />
       )}
 
       {watchType === 'rss' && (
