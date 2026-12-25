@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useClientEdition } from '@/lib/client-editions/context';
 import { PRIMARY, primaryFor, shownIn } from '@/lib/navigation';
+import { LinkPending } from './LinkPending';
+import { startAtTop } from './StartAtTop';
 import { Lockup } from './Lockup';
 import styles from './Nav.module.css';
 
@@ -31,7 +33,12 @@ export function Nav() {
 
   return (
     <div className={styles.bar}>
-      <Link href="/" className={styles.home} aria-label="Minute, by Bitcoin Treasury Solutions">
+      <Link
+        href="/"
+        className={styles.home}
+        aria-label="Minute, by Bitcoin Treasury Solutions"
+        onNavigate={() => startAtTop('/')}
+      >
         {/* The BTS mark carries the parent brand at phone width, where the
             lockup's endorsement line is hidden. Decorative: the link is named.
             Plain <img> as in apps/web, because next/image does not optimise SVG. */}
@@ -46,10 +53,12 @@ export function Nav() {
             <li key={place.key}>
               <Link
                 href={place.href}
+                onNavigate={() => startAtTop(place.href)}
                 className={`${styles.link} ${current === place.key ? styles.current : ''}`}
                 aria-current={current === place.key ? 'page' : undefined}
               >
                 {place.label}
+                <LinkPending />
               </Link>
             </li>
           ))}
@@ -58,10 +67,12 @@ export function Nav() {
         {account ? (
           <Link
             href={account.href}
+            onNavigate={() => startAtTop(account.href)}
             className={`${styles.link} ${styles.account} ${current === 'account' ? styles.current : ''}`}
             aria-current={current === 'account' ? 'page' : undefined}
           >
             {account.label}
+            <LinkPending />
           </Link>
         ) : null}
       </nav>

@@ -1,0 +1,137 @@
+/**
+ * Mailjet campaign drafts, for The Treasury Note's hand-off.
+ *
+ * This module only ever creates a *draft* campaign and fills in its content.
+ * It never sends, schedules or tests a campaign: sending stays a person's
+ * press of Send in Mailjet, after they've looked at the draft. Keep it that
+ * way — there is deliberately no function here that calls /send, /schedule or
+ * /test, and the tests assert the only endpoints hit are the two below.
+ *
+ * Env (all on the agents service in Railway):
+ *   MAILJET_API_KEY       Public API key (Mailjet → Account settings → API keys)
+ *   MAILJET_SECRET_KEY    Its secret key
+ *   MAILJET_LIST_ID       The contact list the newsletter goes to (numeric id)
+ *   MAILJET_SENDER_EMAIL  A sender address validated in Mailjet (default news@btreasury.com.au)
+ *   MAILJET_SENDER_NAME   Shown as the From name (default: the publication's name)
+ *   MAILJET_LOCALE        Campaign locale (default en_US)
+ */
+
+const API = 'https://api.mailjet.com/v3/REST';
+
+export interface MailjetConfig {
+  apiKey: string;
+  secretKey: string;
+  listId: number;
+  senderEmail: string;
+  senderName?: string;
+  locale: string;
+}
+
+/** The Mailjet settings, or null while any required one is missing. */
+export function mailjetConfigFromEnv(env: NodeJS.ProcessEnv = process.env): MailjetConfig | null {
+  const apiKey = env['MAILJET_API_KEY']?.trim();
+  const secretKey = env['MAILJET_SECRET_KEY']?.trim();
+  const listId = Number(env['MAILJET_LIST_ID']?.trim());
+  if (!apiKey || !secretKey || !Number.isInteger(listId) || listId <= 0) return null;
+  return {
+    apiKey,
+    secretKey,
+    listId,
+    senderEmail: env['MAILJET_SENDER_EMAIL']?.trim() || 'news@btreasury.com.au',
+    senderName: env['MAILJET_SENDER_NAME']?.trim() || undefined,
+    locale: env['MAILJET_LOCALE']?.trim() || 'en_US',
+  };
+}
+
+/** Which Mailjet settings are missing, by env name, for the "not set up yet" email. */
+export function missingMailjetSettings(env: NodeJS.ProcessEnv = process.env): string[] {
+  const missing: string[] = [];
+  if (!env['MAILJET_API_KEY']?.trim()) missing.push('MAILJET_API_KEY');
+  if (!env['MAILJET_SECRET_KEY']?.trim()) missing.push('MAILJET_SECRET_KEY');
+  const listId = Number(env['MAILJET_LIST_ID']?.trim());
+  if (!Number.isInteger(listId) || listId <= 0) missing.push('MAILJET_LIST_ID');
+  return missing;
+}
+
+export interface CampaignDraftInput {
+  /** Internal name in Mailjet's campaign list. */
+  title: string;
+  subject: string;
+  /** Fallback From name when MAILJET_SENDER_NAME isn't set. */
+  senderName: string;
+  html: string;
+  text: string;
+}
+
+export class MailjetError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = 'MailjetError';
+  }
+}
+
+type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
+
+async function call(
+  cfg: MailjetConfig,
+  path: string,
+  body: unknown,
+  fetchImpl: FetchLike,
+): Promise<unknown> {
+  const auth = Buffer.from(`${cfg.apiKey}:${cfg.secretKey}`).toString('base64');
+  const res = await fetchImpl(`${API}${path}`, {
+    method: 'POST',
+    headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const raw = await res.text();
+  if (!res.ok) {
+    let detail = raw.slice(0, 300);
+    try {
+      const parsed = JSON.parse(raw) as { ErrorMessage?: string };
+      if (parsed.ErrorMessage) detail = parsed.ErrorMessage;
+    } catch {
+      // not JSON; keep the raw snippet
+    }
+    throw new MailjetError(`Mailjet ${path} returned ${res.status}: ${detail}`, res.status);
+  }
+  return raw ? JSON.parse(raw) : {};
+}
+
+/**
+ * Create a draft campaign addressed to the configured list and fill in its
+ * HTML and text. Returns the draft's id. Sends nothing.
+ */
+export async function createCampaignDraft(
+  cfg: MailjetConfig,
+  input: CampaignDraftInput,
+  fetchImpl: FetchLike = fetch,
+): Promise<{ id: number }> {
+  const created = (await call(
+    cfg,
+    '/campaigndraft',
+    {
+      Locale: cfg.locale,
+      Sender: cfg.senderName ?? input.senderName,
+      SenderName: cfg.senderName ?? input.senderName,
+      SenderEmail: cfg.senderEmail,
+      Subject: input.subject,
+      ContactsListID: cfg.listId,
+      Title: input.title,
+    },
+    fetchImpl,
+  )) as { Data?: Array<{ ID?: number }> };
+  const id = created.Data?.[0]?.ID;
+  if (!id) throw new MailjetError('Mailjet created the draft but returned no id', 200);
+
+  await call(
+    cfg,
+    `/campaigndraft/${id}/detailcontent`,
+    { Headers: {}, 'Html-part': input.html, 'Text-part': input.text, MJMLContent: '' },
+    fetchImpl,
+  );
+  return { id };
+}

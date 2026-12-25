@@ -143,11 +143,7 @@ export async function runWatches(opts: WatchRunOptions, deps: WatchDeps = defaul
         const doi = normaliseDoi(work.doi);
         const held = Boolean((oa && known.has(oa)) || (doi && known.has(doi)));
         if (held && !opts.refresh) continue;
-        // Only a work new to the register counts toward the watch's yield.
-        if (!held) {
-          hits += 1;
-          result.new_works += 1;
-        }
+        if (!held) result.new_works += 1;
         if (budget <= 0) {
           complete = false;
           outOfBudget = true;
@@ -159,7 +155,12 @@ export async function runWatches(opts: WatchRunOptions, deps: WatchDeps = defaul
           const r = await deps.resolve({ work, discoveredVia: watch.id });
           if (r.status === 'committed') {
             result.resolved += 1;
-            if (!held && (r.relevanceTier === 'core' || r.relevanceTier === 'substantial')) promoted += 1;
+            // Only a work new to the register counts toward the watch's yield, and only
+            // once it lands: a deferred or failed work is found again on the next run.
+            if (!held) {
+              hits += 1;
+              if (r.relevanceTier === 'core' || r.relevanceTier === 'substantial') promoted += 1;
+            }
           }
         } catch (err) {
           result.failed += 1;

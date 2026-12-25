@@ -1155,6 +1155,36 @@ so the hand-added view types matched. The check against HQ still needs a subscri
 - **Components.** The masthead, numbered section, finding card and their styles moved to
   `components/edition/`, so a past edition and today's Brief render a finding the same way.
 
+### 2026-12-12 — cite a finding into a pack
+
+[The cite-finding spec](./cite-finding-spec.md), Phase 2 item 4 of the edition spec. A sourced
+finding on the Brief or a past edition can be cited into a pack in progress, and lands in the
+template section that declares the new key `accepts_findings: true`.
+
+- **Template format.** `accepts_findings` is parsed in `packages/shared/src/prepare.ts` and
+  carried on `TemplateSection.acceptsFindings`. The validator rejects more than one per
+  template. It is separate from `accepts_citations` because a market finding is not precedent.
+- **No template changes in this release.** No published template carries the key yet, so every
+  finding shows "No pack to cite into" until a template version with it is active.
+- **Store.** IndexedDB version 3 adds a `finding_citations` store. A citation is keyed by pack,
+  brief and finding, so the same finding in two editions counts as two citations. Working copies
+  go to format 3 and still import 1 and 2. A pack refreshes `acceptsFindings` from its template
+  each time it opens. Deleting a pack deletes its cited findings. The store now has tests, run
+  against `fake-indexeddb` (a dev dependency), including the upgrade from a version 2 database.
+- **Export.** The section shows headline, evidence, as-at and source, but not the finding's
+  detail sentence. The appendix gains "Cited from the Brief", with basis, edition date and cited
+  date.
+- **Checks.** Broke the cite action three ways (offering packs without findings sections;
+  ignoring the brief id; offering a finding with no source) and each went red. The second break
+  first passed: the component set the pack list before reading existing citations, so "Cite in
+  a pack" showed briefly for an already-cited finding and the test caught that moment. Both now
+  set together.
+- **Seen, not fixed.** The register's `CiteInAPack` has the same brief flicker. `deletePack`
+  leaves register citations behind. Its cite button is shorter than 44px.
+
+After merge: cut board paper 1.1 in `/compliance` with `accepts_findings: true` on
+`market-context`, put it through Lex review and publish it.
+
 ### 2026-12-13 — the client edition config
 
 [The client edition config spec](./client-edition-config-spec.md), all seven steps.
@@ -1202,18 +1232,11 @@ materiality floors, series) and defended it; the new copy says what the reader g
   make money and the PackEditor's controls were not touched: the first two carry the
   not-advice position and wait on the adviser, the third is its own task.
 
-### 2026-12-14 — the copy lint test, and the digital assets dates
+### 2026-12-14 — the digital assets dates
 
-- **`apps/client/lib/copy.test.ts`** fails the build on the two lexical copy rules: no "not X
-  but Y", "rather than" or "nothing here is", and no narrators, materiality floors or series.
-  It walks the syntax tree, so it reads JSX text and any string or template literal with a
-  space in it, joins `+`-wrapped literals, and never sees comments, keys or class names. A
-  legitimate use goes on its `EXEMPT` list with a reason; an entry goes red once its text no
-  longer exists. The one entry today is the information-only notice, which waits on the
-  adviser.
-- **What it caught.** The Brief's indicator table header and the Reference count said
-  "series" (now "Indicator" and "N indicators"), and the `/prepare` export's cited-facts note
-  had a "rather than". How we make money also had three, which its rewrite in #463 removed.
+The copy lint test first drafted alongside this landed separately; see
+[2026-12-21 — the copy lint](#2026-12-21--the-copy-lint).
+
 - **Dates.** The Digital Assets Framework Act received assent on **8 April 2026** and
   **commences on 8 April 2027**, so DAPs and TCPs are financial products from commencement,
   not from assent. `assumptions.md` now gives both dates. The MVP spec ("since the April 2026
@@ -1288,6 +1311,134 @@ The launch plan's "Remove the Directory" and "How we make money" tasks. The page
   `copy.howWeMakeMoney`, shared by both editions): subscriptions, BTS's workshops, facilitation
   and coaching, and no referral fees or paid placement. The arrangements table, which read
   `commercial_relationships` (no rows live), is gone with the grant.
+
+### 2026-12-14 — usage counts for the go/no-go review
+
+The launch plan's go/no-go asks whether half of trustees open the Brief weekly, and nothing could
+answer it: `last_seen_at` sat on every seat and nothing wrote it, and `recordGeneration` had an
+`'exported'` event that no code called.
+
+- **A third write, `recordVisit(section)`.** The write surface's own comment said a third method
+  is the moment to check the boundary is still architectural. It is: the only argument is a
+  member of `CLIENT_SECTIONS`, a closed list mirrored by a CHECK constraint, and
+  `client_section_visits` has no other text column. `lib/usage.test.ts` reads the migration and
+  fails if the list drifts, if a second text column appears, or if a gated page stops counting.
+  The contract suite now expects three writes.
+- **One row per seat, section and UTC day.** A repeat the same day hits the unique index and is
+  dropped, so the table counts days a section was opened, which is the unit the metric needs.
+  Recorded in each page's server component inside `after()`, never in middleware, which also
+  sees `<Link>` prefetches. Best-effort: a failed count is swallowed rather than breaking a page.
+- **`last_seen_at` is set by a definer trigger** on the visit insert. Subscribers get no UPDATE
+  on `client_users`, which would let a seat change its own status.
+- **Pack exports reuse `prepare_generations`.** The page binds `recordPackExport` to the template
+  slug and `PackEditor` calls it with no arguments, on markdown export and on print. The server
+  re-resolves the template and facts. A nullable `client_user_id` makes it per seat; the insert
+  policy now pins it to `auth.uid()`.
+- **Read it from** `v_client_usage` (per seat, 28 days) and `v_client_brief_weekly` (per ISO
+  week and edition; filter `client_type = 'smsf'` for trustees). Both are team-only in practice.
+  `active_seats` in the weekly view is today's count, because seat history is not kept.
+
+### 2026-12-19 — the Brief opens at the top after the Service Statement
+
+Found in the invite phone test. The statement's button sits at the foot of a long page, and
+`acknowledgeDisclosure` ended in `redirect('/')`. Next 15.5's server-action reducer applies that
+redirect without any scroll flag, so the Brief opened at the statement's scroll position. The
+action now records and returns, and `app/disclosure/AcknowledgeForm.tsx` calls it and then
+`router.push('/')`, which scrolls to the top. The write itself is unchanged.
+
+### 2026-12-14 — sign-in links that work on a phone
+
+The redirect was already right in production (auth logs showed magic-link sign-ins completing
+through `/auth/callback`), but the link was PKCE, which only works in the browser that asked for
+it. Phone mail apps open links in a browser of their own, and Microsoft 365's Safe Links fetches
+a link before the reader does, which spends a one-time token.
+
+- **`/auth/confirm`** replaces `/auth/callback` for new links. The email carries a `token_hash`;
+  the page renders a button and verifies nothing until it is pressed (`app/actions/confirm.ts`),
+  then redeems an invitation if one rode along. Every redirect is to a fixed relative path.
+- **A typed code** on `/login` and `/invite/[token]` covers "asked on the laptop, read on the
+  phone". On the invite page the address still comes from the invitation, never the form.
+- **`/login?error=link`** now says what happened. It used to show a blank form.
+- **Branded templates** in `supabase/templates/` (Magic Link for sign-in, Confirm signup for
+  invitations), checked by `lib/authEmails.test.ts`. They are pasted into the hosted project by
+  hand, after this deploys, and the redirect allow-list becomes `…/auth/**`. Both steps are in
+  the README.
+- **Kept:** `/auth/callback`, for links sent before the template change. Remove it once the
+  auth logs show no `grant_type: pkce` for a week.
+
+### 2026-12-19 — one layout for every email a subscriber gets
+
+`packages/shared/src/minuteEmail/` renders every email Minute sends a subscriber, on one layout:
+the BTS mark, gold rule and stacked lockup, a 560px card, and a footer with the trading name,
+ABN, contact address and privacy link, which the Spam Act asks of every message, factual ones
+included.
+
+- **Sent today:** the two Supabase auth emails. `supabase/templates/*.html` are now this
+  package's output, kept in step by `lib/authEmails.test.ts`. Same copy and same link as before.
+- **Not sent yet:** the invitation (hq shows its link once and a founder sends it by hand), the
+  weekly summary and the opt-in daily alert from the Minute email strategy (16 Dec), and the
+  Service Statement notice. The weekly and the alert carry the information-only notice verbatim,
+  an unsubscribe link and RFC 8058 one-click headers, and tag every Minute link `?from=weekly`
+  or `?from=alert` in place of open tracking. The alert refuses to render a quiet day.
+- **Still to build before any of them go out:** a send path for subscribers, somewhere to store
+  each person's email choices, and an unsubscribe page that needs no sign-in.
+
+### 2026-12-21 — the copy lint
+
+The launch plan's copy lint task: a test that fails the build on the constructions the 12-14
+rewrite took out. `lib/copy.test.ts` reads every string literal, template literal and piece of
+JSX text under `app/`, `components/` and `lib/` (tests excluded, comments never read), and
+fails on "not X but Y", "rather than", "nothing here is", and talk of narrators, materiality
+floors or series. Neighbouring literals in one array or call are also read joined, so a phrase
+split across two lines of a pack appendix is still caught. It runs in `pnpm test`, so CI fails
+on a hit and names the file, the line and the phrase.
+
+- **Fixed on the first run.** The Brief's indicator table header ("Series" is now
+  "Indicator"), the Reference hub's indicator count ("2 series" is now "2 indicators"), and
+  both cited-evidence notes in the pack appendix, which said "rather than bound by the
+  template".
+- **Kept, as the one listed exception.** The information-only notice's "nothing here is a
+  recommendation". It carries the not-advice position and changes with the adviser. An
+  exception that stops matching fails the build too, so the entry goes when the line does.
+- **Not covered:** copy held in the database (the Brief's narration, the Service Statement,
+  Prepare templates, Library entries).
+
+### 2026-12-24 — figures stay in mono, the words around them move to DM Sans
+
+JetBrains Mono read as cold to Minute's readers. It was not mostly the figures: of the 40
+rules that set it, 31 were labels, tags, dates, freshness lines and source rails. Five
+options were mocked up side by side, heading and body fonts unchanged, and option C was
+picked: figures keep the mono, everything else around them is DM Sans.
+
+- **Still mono:** `.value`/`.mono`, `ChangeFigure`, evidence values, indicator values, signal
+  transitions, register and pack fact values, the Library's entry counts.
+- **Now DM Sans:** section labels, type and change-type chips, tier and month labels, freshness
+  and as-at lines, dates in lists and the register, tickers, source rails, Prepare meta and
+  progress, account values. Uppercase captions take the masthead eyebrow's 600 weight and
+  0.08em tracking, because DM Sans at the mono's 500/0.04em reads cramped.
+- **Why not DM Sans for the figures too:** the Google build Minute loads has proportional
+  digits only and no `tnum`, so columns of figures would not line up. That rules out a
+  one-font Minute without a second numeric face.
+- **Not changed:** the tokens. HQ (`apps/web`) still uses the mono as before; this is Minute's
+  CSS only.
+
+### 2026-12-24 — In the news, at the top of the Brief
+
+The launch plan's "Headlines in the Brief", brought forward from 20 Feb (spec: the Claude Doc
+"Feature Spec — Headlines in The Brief (Minute)"), in three stacked PRs: #498 the publishers,
+dated editions and gate; #499 the daily run, HQ review and publisher vetting; #500 this
+section. Audience tagging was deferred, so both editions get the same headlines.
+
+- **Section 01, always shown.** Grouped by category in a fixed order with a grey Lucide icon
+  each, newest first within a group, no numbers on rows. The whole title links out in a new
+  tab; a paywalled link says "Paywall" beside its publisher.
+- **States.** Populated; stale (Freshness in the warning tone from the second day, through
+  its new `allowanceDays` prop, since headlines have no release lag); a quiet news day with
+  the window's end time; and not yet, which also covers a pending or withdrawn edition.
+- **Spec copy not taken.** The spec's revised lede and quiet-day lines predate the 12-14
+  rewrite and use words the copy lint bans. The current quiet-day line already speaks only of
+  the figures Minute tracks, so it sits under headlines without contradicting them. The
+  report keeps its "Report" label.
 
 ## Open, and deliberately so
 

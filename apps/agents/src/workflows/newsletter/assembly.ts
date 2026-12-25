@@ -1,4 +1,4 @@
-import type { ReviewedStory } from './schemas.js';
+import type { ReviewedStory, SourceLink } from './schemas.js';
 
 // Deterministic newsletter assembly. Pure + side-effect free so the template,
 // placeholder resolution, and word-count flagging are unit-testable. Company
@@ -45,6 +45,19 @@ export interface AssembleArgs {
   outro: string;
   stories: ReviewedStory[]; // already in display order
   company: CompanyVars;
+  /** Further reading links per story_id, shown under each story. */
+  links?: Record<string, SourceLink[]>;
+  /** A publication's own tagline; replaces the company tagline in the footer. */
+  tagline?: string | null;
+}
+
+/** "Further reading: [A](url) · [B](url)", or '' when a story has no links. */
+export function furtherReading(links: SourceLink[] | undefined): string {
+  if (!links || links.length === 0) return '';
+  const safe = links.filter((l) => /^https?:\/\//i.test(l.url));
+  if (safe.length === 0) return '';
+  const label = (t: string) => t.replace(/[\[\]]/g, '');
+  return `Further reading: ${safe.map((l) => `[${label(l.title)}](${l.url})`).join(' · ')}`;
 }
 
 function companyName(company: CompanyVars): string {
@@ -62,10 +75,15 @@ export function assembleNewsletter(args: AssembleArgs): string {
   const name = companyName(company);
 
   const storyBlocks = stories
-    .map((s) => `## ${s.title}\n\n${s.body.trim()}`)
+    .map((s) => {
+      const reading = furtherReading(args.links?.[s.story_id]);
+      return `## ${s.title}\n\n${s.body.trim()}${reading ? `\n\n${reading}` : ''}`;
+    })
     .join('\n\n---\n\n');
 
-  const footerTagline = company['tagline']
+  const footerTagline = args.tagline?.trim()
+    ? `*${args.tagline.trim()}*\n`
+    : company['tagline']
     ? `*${company['tagline']}*\n`
     : `*${name} helps Australian corporates navigate bitcoin treasury strategy.*\n`;
   const abn = company['abn'] ? `ABN ${company['abn']}` : '';

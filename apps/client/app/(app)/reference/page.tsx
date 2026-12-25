@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import { REFERENCE_GROUPS, REFERENCE_SECTIONS, shownIn } from '@/lib/navigation';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
+import { noteVisit } from '@/lib/usage';
 import page from '@/components/Page.module.css';
 import styles from './reference.module.css';
 
@@ -28,6 +29,7 @@ export default async function ReferencePage() {
     requireClientRepositories(),
     requireClientEdition(),
   ]);
+  noteVisit(repositories, 'reference');
   const ctx = readContext();
   const weekAgo = new Date(new Date(ctx.asOf ?? Date.now()).getTime() - 7 * 86_400_000).toISOString();
 
@@ -49,7 +51,9 @@ export default async function ReferencePage() {
 
   const meta: Record<string, string | null> = {
     '/editions': editions ? `${editions} ${editions === 1 ? 'edition' : 'editions'}` : null,
-    '/indicators': indicators ? `${indicators} ${indicators === 1 ? 'indicator' : 'indicators'}` : null,
+    '/indicators': indicators
+      ? `${indicators} ${indicators === 1 ? 'indicator' : 'indicators'}`
+      : null,
     '/signals': signals ? `${signals} this week` : null,
     '/register': register ? `${register} ${register === 1 ? 'record' : 'records'}` : null,
   };

@@ -2,7 +2,7 @@ import type { Platform, FormatConfigCtx } from '../variant/schemas.js';
 import { platformFormatRules } from '../variant/prompts.js';
 import type { StoryCandidate } from './select.js';
 import { SOCIAL_POST_FORMS, type SocialPostForm } from './forms.js';
-import { buildRepetitionBlock } from './history.js';
+import { buildRepetitionBlock, type CoveredStory } from './history.js';
 
 /** How hard to lean on brevity today — a soft nudge, varied per run. Platform
  *  hard limits (char ceiling) always win regardless. */
@@ -62,6 +62,8 @@ export function buildEditorSelectionPrompt(
   founderName: string,
   recentForms: SocialPostForm[] = [],
   guidelines: string[] = [],
+  coveredStories: CoveredStory[] = [],
+  blockedForm: SocialPostForm | null = null,
 ): string {
   const lines = candidates.map((c, i) => candidateLine(c, i)).join('\n\n');
   const formOptions = Object.entries(SOCIAL_POST_FORMS)
@@ -72,6 +74,14 @@ export function buildEditorSelectionPrompt(
         ', ',
       )}. Prefer variety — bias away from these unless a different form would clearly serve this story worse. Humans post shapes, not templates.`
     : '';
+  const noRepeatForm = blockedForm
+    ? `\n\nDo NOT choose **${blockedForm}** today: it was the form of each of the last few posts.`
+    : '';
+  const alreadyCovered = coveredStories.length
+    ? `\n\n## Already posted about recently
+${founderName} has already posted about the stories below. Do NOT pick a candidate about the same event or subject, even from a different outlet or with a new angle — readers see it as the same post again. Pick a different subject.
+${coveredStories.map((c) => `- ${c.title}`).join('\n')}`
+    : '';
   const standingFeedback = guidelines.length
     ? `\n\n## Standing feedback from ${founderName}
 ${founderName} has given this standing feedback on past drafts — weigh it when picking the story and form:
@@ -80,15 +90,44 @@ ${guidelines.map((g) => `- ${g}`).join('\n')}`
   return `You are choosing one Bitcoin/treasury news story for ${founderName} to post about today, and the form their post should take.
 
 Pick the SINGLE story from the candidates below that best fits ${founderName}'s individual voice and the topics they are credible on — not simply the highest-ranked story. Then choose the post form:
-${formOptions}${rotation}
+${formOptions}${rotation}${noRepeatForm}
 
 Return the verbatim candidate index, the form, and a one-line rationale.
 
 ## ${founderName}'s voice (the fit signal)
-${voiceBlock}${standingFeedback}
+${voiceBlock}${standingFeedback}${alreadyCovered}
 
 ## Candidates
 ${lines}`;
+}
+
+/**
+ * The founder's standing writing rules for social posts (LinkedIn best practice,
+ * applied to X where they fit). They sit after the platform notes and above the
+ * brand voice, and win over both where they disagree: the shared campaign
+ * platform rules (1,200–2,500 characters, hashtags at the end) and the
+ * platform_specs hashtag guidance were written before these rules.
+ */
+export function writingRules(platform: Platform, founderName: string): string {
+  const common = [
+    `- Hook: the first two lines carry the most surprising true fact in the story. Never announce the form ("here's my contrarian take", "hot take", "unpopular opinion"); just say the thing.`,
+    `- One clear idea per post, with a practical lesson a CFO, treasurer or board member could act on.`,
+    `- Show expertise by explaining why it happened and what it means, not by claiming credentials.`,
+    `- Check every figure, date and quote against the story above, and say what the source says. Never imply the source said something it didn't.`,
+    `- Bring bitcoin in only when the story is actually about bitcoin. Do not bolt a bitcoin angle onto a story that has none.`,
+    `- No engagement bait: no "Agree?", "Comment YES", "Tag someone", asks to like, share or repost, and no closing question asked only to get comments.`,
+    `- No hype words (revolutionary, game-changing, unprecedented, skyrocketing, massive, to the moon) and no em-dashes or en-dashes. Use full stops and commas.`,
+    `- Hashtags: 3 at most, or none.`,
+    `- Put the source link on its own line at the very end, never in the middle of the post.`,
+  ];
+  const linkedin = [
+    `- Short paragraphs of one to three sentences. About 200 words at most; this beats the character aim in the formatting notes above.`,
+    `- Bullets only for 2 to 4 parallel takeaways. Otherwise write prose.`,
+  ];
+  const lines = platform === 'linkedin' ? [...common, ...linkedin] : common;
+  return `## Writing rules (${founderName}'s, for every post)
+These win over the formatting notes above and the brand voice below wherever they disagree.
+${lines.join('\n')}`;
 }
 
 /**
@@ -107,6 +146,8 @@ export function buildSocialPostPrompt(params: {
   founderName: string;
   /** Openers used on recent drafts for this account — Charlie must not reuse them. */
   recentOpenings?: string[];
+  /** Phrases recent drafts for this account kept reusing — Charlie must avoid them. */
+  repeatedPhrases?: string[];
   /** Soft brevity nudge for the day; platform hard limits still win. */
   lengthTarget?: LengthTarget;
   /** Retrieved opener/closer exemplars — how this founder tends to open and close. */
@@ -125,6 +166,7 @@ export function buildSocialPostPrompt(params: {
     formatConfig,
     founderName,
     recentOpenings = [],
+    repeatedPhrases = [],
     lengthTarget = 'standard',
     cadenceBlock = '',
     guidelinesBlock = '',
@@ -134,7 +176,7 @@ export function buildSocialPostPrompt(params: {
   const allowThread = platform === 'twitter_x' && formatConfig?.thread_style !== 'single-only';
 
   const formBlock = SOCIAL_POST_FORMS[form].generateInstruction;
-  const repetitionBlock = buildRepetitionBlock(recentOpenings);
+  const repetitionBlock = buildRepetitionBlock(recentOpenings, repeatedPhrases);
   const lengthNudge = LENGTH_NUDGE[lengthTarget];
 
   const formatBlock = allowThread
@@ -181,10 +223,12 @@ ${hookBlock}
 ${groundingBlock}
 
 ## Sourcing
-- It is fine to reference or link the source story; write the post as ${founderName}'s own, not a news report.
+- Write the post as ${founderName}'s own, not a news report. Name the source where you use its facts.
+
+${writingRules(platform, founderName)}
 
 ${rewriteBlock}## Brand voice — authoritative for this post
-The brand voice below is ${founderName}'s voice for this account and governs persona, tone, vocabulary (use and avoid), signature devices, format and length, topic policy, and the Bitcoin capitalisation rule. Follow it exactly. Where it conflicts with the platform notes above, the voice wins on style; the platform's hard limits (char ceiling, fold) still stand.
+The brand voice below is ${founderName}'s voice for this account and governs persona, tone, vocabulary (use and avoid), signature devices, format and length, topic policy, and the Bitcoin capitalisation rule. Follow it exactly. Where it conflicts with the platform notes above, the voice wins on style; the platform's hard limits (char ceiling, fold) still stand. The writing rules above win over both wherever they disagree.
 
 ${voiceBlock}
 ${cadenceBlock ? `\n${cadenceBlock}\n` : ''}

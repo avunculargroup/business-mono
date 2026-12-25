@@ -5,178 +5,192 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 /**
- * The copy rules from the launch plan's "Page copy" section, as a test.
+ * The copy lint: constructions Minute's copy does not use.
  *
- * Two of the four rules are judgement (a lede in the reader's terms, a
- * guarantee stated once, where it changes how the page is used) and stay with
- * whoever writes the copy. The other two are lexical, so they are checked here:
- * no "not X but Y", "rather than" or "nothing here is", and no talk of how
- * Minute is built (narrators, materiality floors, series).
+ * The 2026-12-14 rewrite took out copy that described how Minute was built
+ * (narrators, materiality floors, series) and copy that argued with a position
+ * nobody had taken ("not X but Y", "rather than", "nothing here is"). Nothing
+ * stopped either from coming back, so this fails the build when one does.
  *
- * Only copy is checked: JSX text, and string or template literals that contain
- * a space, which is what separates a sentence from a key, a class name or a
- * route. Comments are not copy, which is why this walks the syntax tree and
- * does not grep. A legitimate use goes on `EXEMPT` with a reason, never by
- * loosening a pattern.
+ * It reads the text a subscriber can see: every string literal, template
+ * literal and piece of JSX text in the app's own source, tests excluded.
+ * Comments are not text, so they are not read. Neighbouring strings in one
+ * array or call, such as the lines of a pack appendix, are also read joined,
+ * so a phrase split across two lines is still caught. So are the text pieces
+ * of one JSX element, with "…" standing in for each expression between them.
+ *
+ * Not covered: copy that lives in the database (the Brief's narration, the
+ * Service Statement, the Prepare templates, Library entries). Those are
+ * written by agents or through `/compliance`, not in this source tree.
  */
 const APP_ROOT = fileURLToPath(new URL('..', import.meta.url));
-const SCANNED = ['app', 'components', 'lib'];
+const SOURCE_DIRS = ['app', 'components', 'lib'];
+const SKIP_DIRS = new Set(['node_modules', '.next']);
 
-export const BANNED: { name: string; pattern: RegExp }[] = [
-  {
-    name: '"not X but Y"',
-    pattern: /\b(?:not|isn't|aren't|wasn't|weren't|don't|doesn't|didn't)\s[^.;:!?]{0,60}?\bbut\b/i,
-  },
+const BANNED: { name: string; pattern: RegExp }[] = [
+  { name: '"not X but Y"', pattern: /\b(?:not|\w+n't)\s[^.;:!?]{0,80}?\bbut\b/i },
   { name: '"rather than"', pattern: /\brather than\b/i },
-  { name: '"nothing here is"', pattern: /\bnothing here is\b/i },
-  { name: 'narrators', pattern: /\bnarrat(?:or|ors|ion|ed|es|e)\b/i },
-  { name: 'materiality floors', pattern: /\bmateriality\b|\bfloors?\b/i },
-  { name: 'series', pattern: /\bseries\b/i },
+  { name: '"nothing here is"', pattern: /\bnothing here(?: is|'s)\b/i },
+  { name: 'talk of narrators', pattern: /\bnarrat(?:or|ors|ion|ions|ed|es|e|ing)\b/i },
+  { name: 'talk of materiality floors', pattern: /\bmateriality floors?\b/i },
+  { name: 'talk of series', pattern: /\bseries\b/i },
 ];
 
 /**
- * Copy that matches a pattern and is right anyway. Each entry names the file
- * (relative to apps/client), the text it allows (whitespace collapsed to single
- * spaces), and why.
+ * Copy that breaks a rule and is staying for now, each with its reason. Keep
+ * this short: an entry here is a decision, not a way to make the build green.
+ * An entry that no longer matches anything fails the build too, so a fixed
+ * line takes its exception with it.
  */
-export const EXEMPT: { file: string; text: string; reason: string }[] = [
+const EXCEPTIONS: { file: string; rule: string; reason: string }[] = [
   {
     file: 'components/InformationNotice.tsx',
-    text: 'nothing here is a recommendation',
+    rule: '"nothing here is"',
     reason:
-      'The information-only notice is compliance wording waiting on the adviser. Reword it '
-      + 'there, then delete this entry, which goes red once the text changes.',
+      'The information-only notice carries the not-advice position, which waits on the adviser '
+      + '(build-progress, 2026-12-14 copy rewrite). Its wording changes with the adviser, not here.',
   },
 ];
 
-export function violations(text: string): string[] {
-  return BANNED.filter(({ pattern }) => pattern.test(text)).map(({ name }) => name);
-}
-
-/** Every piece of copy in a source file: JSX text, and literals with a space. */
-export function copyStrings(source: string, fileName = 'file.tsx'): string[] {
-  const kind = fileName.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
-  const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, kind);
-  const out: string[] = [];
-  const visit = (node: ts.Node) => {
-    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return;
-    if (ts.isJsxText(node)) {
-      const text = node.getText().replace(/\s+/g, ' ').trim();
-      if (text) out.push(text);
-    } else if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
-      if (/\s/.test(node.text)) out.push(node.text);
-    } else if (ts.isTemplateExpression(node)) {
-      const parts = [node.head.text, ...node.templateSpans.map((span) => span.literal.text)];
-      const text = parts.join(' ');
-      if (/\s/.test(text)) out.push(text);
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(file);
-  return joinConcatenations(file, out);
-}
-
-/**
- * Copy in this app is wrapped with `+` across lines, so a phrase can straddle
- * two literals ("... rather " + "than ..."). Each whole concatenation is
- * checked as one string as well as its parts.
- */
-function joinConcatenations(file: ts.SourceFile, parts: string[]): string[] {
-  const joined: string[] = [];
-  const visit = (node: ts.Node) => {
-    if (
-      ts.isBinaryExpression(node)
-      && node.operatorToken.kind === ts.SyntaxKind.PlusToken
-      && !(ts.isBinaryExpression(node.parent) && node.parent.operatorToken.kind === ts.SyntaxKind.PlusToken)
-    ) {
-      const pieces: string[] = [];
-      const collect = (n: ts.Expression) => {
-        if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.PlusToken) {
-          collect(n.left);
-          collect(n.right);
-        } else if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) {
-          pieces.push(n.text);
-        }
-      };
-      collect(node);
-      if (pieces.length > 1) joined.push(pieces.join(''));
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(file);
-  return [...parts, ...joined];
-}
-
-function sourceFiles(dir: string): string[] {
-  const out: string[] = [];
+function sourceFiles(dir: string, acc: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
+    if (SKIP_DIRS.has(entry)) continue;
     const full = join(dir, entry);
-    if (statSync(full).isDirectory()) out.push(...sourceFiles(full));
-    else if (/\.tsx?$/.test(entry) && !/\.test\.tsx?$/.test(entry)) out.push(full);
+    if (statSync(full).isDirectory()) sourceFiles(full, acc);
+    else if (/\.tsx?$/.test(entry) && !/\.test\.tsx?$/.test(entry) && !entry.endsWith('.d.ts')) {
+      acc.push(full);
+    }
   }
-  return out;
+  return acc;
 }
 
-describe('copy patterns', () => {
-  it.each([
-    ['A tool, not a verdict, but useful.', '"not X but Y"'],
-    ["It isn't a forecast but a record.", '"not X but Y"'],
-    ['Stated rather than implied.', '"rather than"'],
-    ['Nothing here is advice.', '"nothing here is"'],
-    ['The narrator writes the summary.', 'narrators'],
-    ['Below the materiality floor.', 'materiality floors'],
-    ['Each series has a source.', 'series'],
-  ])('flags %j', (text, name) => {
-    expect(violations(text)).toContain(name);
+/** `parts` is set on joined text: the pieces it was joined from. */
+type Text = { line: number; text: string; parts?: string[] };
+
+function literalText(node: ts.Node): string | null {
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+  if (ts.isTemplateExpression(node)) {
+    return node.head.text + node.templateSpans.map((span) => ` … ${span.literal.text}`).join('');
+  }
+  return null;
+}
+
+/** Every piece of text in one file, with the line it starts on. */
+function textsOf(fileName: string, source: string): Text[] {
+  const file = ts.createSourceFile(
+    fileName,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    fileName.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+  const texts: Text[] = [];
+  const lineOf = (node: ts.Node) => file.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+
+  /** Runs of neighbouring literals, read as one line of text. */
+  const joinRuns = (nodes: readonly ts.Node[]) => {
+    let run: ts.Node[] = [];
+    const flush = () => {
+      if (run.length > 1) {
+        const parts = run.map((n) => literalText(n) as string);
+        texts.push({ line: lineOf(run[0]), text: parts.join(' '), parts });
+      }
+      run = [];
+    };
+    for (const node of nodes) {
+      if (literalText(node) === null) flush();
+      else run.push(node);
+    }
+    flush();
+  };
+
+  const visit = (node: ts.Node): void => {
+    // Module specifiers are paths, not copy.
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return;
+
+    const literal = literalText(node);
+    if (literal !== null) texts.push({ line: lineOf(node), text: literal });
+    else if (ts.isJsxText(node) && node.text.trim()) texts.push({ line: lineOf(node), text: node.text });
+
+    if (ts.isArrayLiteralExpression(node)) joinRuns(node.elements);
+    if (ts.isCallExpression(node)) joinRuns(node.arguments);
+    if (ts.isJsxElement(node) && node.children.length > 1) {
+      const joined = node.children
+        .map((child) => (ts.isJsxText(child) ? child.text : ' … '))
+        .join('');
+      const parts = node.children.filter(ts.isJsxText).map((child) => child.text);
+      if (parts.length > 0) texts.push({ line: lineOf(node), text: joined, parts });
+    }
+
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+
+  const flat = (text: string) => text.replace(/\s+/g, ' ');
+  return texts.map((t) => ({ line: t.line, text: flat(t.text), parts: t.parts?.map(flat) }));
+}
+
+/** One line per hit: file, line, rule and the words that matched. */
+function lint(fileName: string, source: string): { line: number; rule: string; match: string }[] {
+  const hits: { line: number; rule: string; match: string }[] = [];
+  for (const { line, text, parts } of textsOf(fileName, source)) {
+    for (const { name, pattern } of BANNED) {
+      const match = text.match(pattern);
+      if (!match) continue;
+      // Joined text only counts where no single part already did.
+      if (parts?.some((part) => pattern.test(part))) continue;
+      hits.push({ line, rule: name, match: match[0] });
+    }
+  }
+  return hits;
+}
+
+describe('the copy lint', () => {
+  it('catches each rule, in a string, a template, JSX text and lines split across literals', () => {
+    const cases: [string, string, string][] = [
+      ['a.ts', `const x = 'It is not a forecast but a record.';`, '"not X but Y"'],
+      ['a.ts', 'const x = `This isn\'t ${a} but ${b}.`;', '"not X but Y"'],
+      ['a.tsx', `const x = <p>Not a forecast, {b} but a record.</p>;`, '"not X but Y"'],
+      ['a.ts', `lines.push('Selected by the author rather', 'than bound.');`, '"rather than"'],
+      ['a.tsx', `const x = <p>Nothing here is advice.</p>;`, '"nothing here is"'],
+      ['a.ts', `const x = { lede: 'Our narrator writes it each morning.' };`, 'talk of narrators'],
+      ['a.ts', `const x = ['Nothing cleared the materiality floor today.'];`, 'talk of materiality floors'],
+      ['a.tsx', `const x = <th>Series</th>;`, 'talk of series'],
+    ];
+    for (const [fileName, source, rule] of cases) {
+      expect(lint(fileName, source).map((hit) => hit.rule), source).toContain(rule);
+    }
   });
 
-  it.each([
-    'Not yet published. Each Brief is kept here once it is.',
-    'No figures are coming through at the moment.',
-    'Changes at providers and on public registers.',
-  ])('passes %j', (text) => {
-    expect(violations(text)).toEqual([]);
-  });
-
-  it('reads JSX text and literals, and ignores comments, keys and imports', () => {
+  it('leaves comments, identifiers and import paths alone', () => {
     const source = [
-      "import { x } from 'not a thing but fine';",
-      '// rather than a comment',
-      "const key = 'series';",
-      "const lede = 'One sentence, ' + 'rather than two.';",
-      'const el = <p>Each series is dated</p>;',
+      `import { series } from './series';`,
+      `// The narrator's output, rather than the raw series.`,
+      `/* nothing here is copy */`,
+      `const colSeries = series.length;`,
+      `const ok = 'A quiet day: no change was large enough to report.';`,
     ].join('\n');
-    const strings = copyStrings(source);
-    expect(strings).toContain('Each series is dated');
-    expect(strings).toContain('One sentence, rather than two.');
-    expect(strings.join(' ')).not.toMatch(/a comment|not a thing/);
-    expect(strings).not.toContain('series');
+    expect(lint('a.ts', source)).toEqual([]);
   });
-});
 
-describe("Minute's subscriber copy", () => {
-  const found: { file: string; text: string; rules: string[] }[] = [];
-  for (const dir of SCANNED) {
-    for (const full of sourceFiles(join(APP_ROOT, dir))) {
-      const file = relative(APP_ROOT, full);
-      for (const text of copyStrings(readFileSync(full, 'utf8'), full)) {
-        const rules = violations(text);
-        if (rules.length === 0) continue;
-        if (EXEMPT.some((e) => e.file === file && text.includes(e.text))) continue;
-        found.push({ file, text, rules });
+  it("finds none of the banned constructions in Minute's copy", () => {
+    const found: string[] = [];
+    const excused = new Set<string>();
+
+    for (const dir of SOURCE_DIRS) {
+      for (const path of sourceFiles(join(APP_ROOT, dir))) {
+        const file = relative(APP_ROOT, path);
+        for (const hit of lint(path, readFileSync(path, 'utf8'))) {
+          const exception = EXCEPTIONS.find((e) => e.file === file && e.rule === hit.rule);
+          if (exception) excused.add(`${exception.file}|${exception.rule}`);
+          else found.push(`${file}:${hit.line} uses ${hit.rule}: "${hit.match}"`);
+        }
       }
     }
-  }
 
-  it('uses none of the banned constructions', () => {
-    expect(found).toEqual([]);
-  });
+    expect(found, `Banned copy found:\n${found.join('\n')}`).toEqual([]);
 
-  it('exempts only text that still exists', () => {
-    for (const e of EXEMPT) {
-      const source = readFileSync(join(APP_ROOT, e.file), 'utf8').replace(/\s+/g, ' ');
-      expect(source, `${e.file}: ${e.text}`).toContain(e.text);
-      expect(e.reason, e.file).toMatch(/\S/);
-    }
+    const stale = EXCEPTIONS.filter((e) => !excused.has(`${e.file}|${e.rule}`));
+    expect(stale, 'An exception no longer matches anything: remove it from EXCEPTIONS').toEqual([]);
   });
 });

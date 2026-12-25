@@ -87,7 +87,8 @@ Outside the authenticated shell, because neither gate applies yet:
 |---|---|
 | `/login` | Magic link. No password, no sign-up form |
 | `/invite/[token]` | Accepting an invitation |
-| `/auth/callback` | Where a magic link lands; redeems an invitation if one rode along |
+| `/auth/confirm` | Where an emailed link lands. Renders a button; only the press verifies the token and redeems an invitation, so a mail scanner fetching the link spends nothing |
+| `/auth/callback` | The old PKCE landing, kept for links sent before the template change. Remove once auth logs show no `grant_type: pkce` for a week |
 | `/disclosure` | The blocking gate. Serves the Service Statement |
 | `/no-access` | Signed in, but not an active seat |
 | `/logout` | Reachable from the gate — a gate with no exit is a trap |
@@ -96,12 +97,13 @@ Outside the authenticated shell, because neither gate applies yet:
 
 ## The three things that are not obvious
 
-### The write surface is two methods, and that is the control
+### The write surface is three methods, and that is the control
 
 Minute never captures a subscriber's personal circumstances — not fund balance, not age, not
 member details, not risk tolerance, not holdings. This is enforced by there being **no columns
-to put them in**, and by `ClientWriteRepository` having exactly two methods, neither of which
-accepts free text: acknowledging a disclosure, and recording that a pack was generated.
+to put them in**, and by `ClientWriteRepository` having exactly three methods, none of which
+accepts free text: acknowledging a disclosure, recording that a pack was generated or exported,
+and recording that a section was opened (a member of a closed list, for the usage counts).
 
 Personal circumstances are the ingredient that turns information into advice. A service that
 cannot receive them cannot give it, and "we have no facility for you to tell us" is a true
@@ -246,7 +248,12 @@ So a working deployment needs both, under **Authentication → URL Configuration
 | Setting       | Value                                             |
 | ------------- | ------------------------------------------------- |
 | Site URL      | `https://minute.btreasury.com.au`                 |
-| Redirect URLs | `https://minute.btreasury.com.au/auth/callback`   |
+| Redirect URLs | `https://minute.btreasury.com.au/auth/**`         |
+
+`/auth/**` rather than an exact path, because links land on `/auth/confirm?next=%2F` or
+`/auth/confirm?invite=…` and an exact entry does not match a query string. The project is
+shared with `hq.btreasury.com.au`, which signs in with a password and sends no auth email, so
+it needs no entry and does not read the Site URL.
 
 No trailing slash on either. A Site URL of `https://minute.btreasury.com.au/` builds
 `…//auth/callback`, which is a different string and so is not on the list — presenting as the
@@ -255,6 +262,36 @@ whose `/auth/callback` is registered too; that is what makes local dev work, and
 [`supabase/config.toml`](../../supabase/config.toml) already registers the loopback ones for
 `supabase start`. Nothing in this repository pushes the hosted values — CI applies migrations,
 not configuration — so this is a dashboard change and stays one.
+
+### Why the link is a token hash, and the email carries a code
+
+Sign-in used PKCE: the link carried a code that only the browser which asked for it could
+exchange, because the verifier is a cookie there. On a phone, Gmail and Outlook often open
+links in a browser of their own, and the exchange fails. Microsoft 365's Safe Links also
+fetches every link before the reader sees it, which spends a one-time link outright.
+
+So the emails link to `/auth/confirm` with a `token_hash`, which carries everything the
+verification needs. The page renders a button and verifies nothing until it is pressed
+(`app/actions/confirm.ts`), so a scanner's fetch costs nothing. The email also carries the
+one-time code, which `/login` and `/invite/[token]` accept for "asked on the laptop, read on
+the phone".
+
+The templates are [`supabase/templates/magic_link.html`](../../supabase/templates/magic_link.html)
+(an existing user) and [`confirmation.html`](../../supabase/templates/confirmation.html) (a new
+one, which is every invitation). They build the link from `{{ .RedirectTo }}`, never
+`{{ .SiteURL }}`, because RedirectTo carries the invitation token. Paste both into
+**Authentication → Emails → Templates** after the code that serves `/auth/confirm` is deployed,
+never before. `lib/authEmails.test.ts` checks them.
+
+Both files are generated from the shared Minute email layout in
+[`packages/shared/src/minuteEmail/`](../../packages/shared/src/minuteEmail/), which every email a
+subscriber gets uses: the two above, the invitation, the weekly summary, the daily alert and the
+Service Statement notice. Edit the layout or `auth.ts` there, then run
+`UPDATE_EMAIL_TEMPLATES=1 pnpm --filter @platform/client test -- authEmails` to rewrite the files;
+any other run fails while a file and its source disagree. The renderers only render. Nothing in
+the repository sends the subscriber emails yet, stores an email preference or serves an
+unsubscribe page; the weekly summary and daily alert take an unsubscribe URL that the send path
+will have to provide.
 
 **There is no service-role key here and there must not be.** It bypasses RLS, and every tenancy
 guarantee this app makes is an RLS policy — one key in one server action would make the

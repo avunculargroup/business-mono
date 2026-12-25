@@ -13,6 +13,18 @@ const principal: Extract<Principal, { kind: 'client' }> = {
 
 const SERVICE_STATEMENT = { version: '2.1' };
 
+/**
+ * The newest day of `v_btc_trend`, where 90-day realised volatility is derived.
+ *
+ * This fixture used to carry an onchain indicator keyed `realised_vol_90d` with
+ * its own observations. No such indicator exists in the database, and the fake
+ * agreeing with the registry about it is how the fact resolved here and on no
+ * pack in production.
+ */
+const TREND_ROWS = [
+  { observed_at: '2026-09-10', close: 112480.1, realized_vol_30d: 38.412, realized_vol_90d: 41.268 },
+];
+
 const ONCHAIN_ROWS = [
   {
     key: 'btc_price_aud',
@@ -28,18 +40,6 @@ const ONCHAIN_ROWS = [
       { value: 168342.5, observed_at: '2026-09-10', is_current: true },
       { value: 167120.0, observed_at: '2026-09-09', is_current: false },
     ],
-  },
-  {
-    key: 'realised_vol_90d',
-    name: 'Realised volatility, 90 day',
-    short_label: 'RV 90d',
-    unit: '%',
-    decimals: 1,
-    provider: 'Coin Metrics',
-    poll_frequency: 'daily',
-    is_active: true,
-    is_displayed: true,
-    onchain_observations: [{ value: 41.27, observed_at: '2026-09-10', is_current: true }],
   },
 ];
 
@@ -85,12 +85,6 @@ const ONCHAIN_LATEST_ROWS = [
     key: 'btc_price_aud', name: 'Bitcoin price (AUD)', short_label: 'BTC/AUD', unit: 'AUD',
     decimals: 0, provider: 'Coin Metrics', poll_frequency: 'daily',
     latest_at: '2026-09-10', latest_value: 168342.5,
-    previous_at: null, previous_value: null, change: null,
-  },
-  {
-    key: 'realised_vol_90d', name: 'Realised volatility, 90 day', short_label: 'RV 90d',
-    unit: '%', decimals: 1, provider: 'Coin Metrics', poll_frequency: 'daily',
-    latest_at: '2026-09-10', latest_value: 41.27,
     previous_at: null, previous_value: null, change: null,
   },
 ];
@@ -232,6 +226,24 @@ const REPORT_ROWS: Record<string, unknown>[] = [
 
 
 /**
+ * A pending edition newer than the published one, so the adapter's status
+ * filter is what keeps it off the page. Headlines are stored out of display
+ * order, one is withdrawn, and one belongs to another edition.
+ */
+const EDITION_ROWS: Record<string, unknown>[] = [
+  { id: 'edition-pending', edition_date: '2025-12-31', status: 'pending', window_end: '2025-12-30T19:20:00Z' },
+  { id: 'edition-published', edition_date: '2025-12-30', status: 'published', window_end: '2025-12-29T19:20:00Z' },
+];
+
+const HEADLINE_ROWS: Record<string, unknown>[] = [
+  { id: 'h-macro-old', edition_id: 'edition-published', title: 'Older macro', source_name: 'FT Markets', source_url: 'https://ft.com/a', category: 'macro', published_at: '2025-12-28T22:00:00Z', paywalled: true, withdrawn_at: null },
+  { id: 'h-corporate', edition_id: 'edition-published', title: 'Corporate story', source_name: 'The Block', source_url: 'https://theblock.co/b', category: 'corporate', published_at: '2025-12-29T01:00:00Z', withdrawn_at: null },
+  { id: 'h-macro-new', edition_id: 'edition-published', title: 'Newer macro', source_name: 'Bloomberg Markets', source_url: 'https://bloomberg.com/c', category: 'macro', published_at: '2025-12-29T10:00:00Z', withdrawn_at: null },
+  { id: 'h-withdrawn', edition_id: 'edition-published', title: 'Withdrawn story', source_name: 'Coindesk', source_url: 'https://coindesk.com/d', category: 'regulatory', published_at: '2025-12-29T11:00:00Z', withdrawn_at: '2025-12-29T21:00:00Z' },
+  { id: 'h-pending', edition_id: 'edition-pending', title: 'Not yet reviewed', source_name: 'Coindesk', source_url: 'https://coindesk.com/e', category: 'regulatory', published_at: '2025-12-30T11:00:00Z', withdrawn_at: null },
+];
+
+/**
  * `clientType` shapes what the templates table returns, because the canned-
  * response fake cannot honour the adapter's own `.in('client_type', …)`.
  *
@@ -255,8 +267,11 @@ function seed(
   client.__setResponse('onchain_indicators', { data: ONCHAIN_ROWS, error: null });
   client.__setResponse('economic_indicators', { data: MACRO_ROWS, error: null });
   client.__setResponse('v_client_onchain_latest', { data: ONCHAIN_LATEST_ROWS, error: null });
+  client.__setResponse('v_btc_trend', { data: TREND_ROWS, error: null });
   client.__setResponse('v_client_indicator_latest', { data: MACRO_LATEST_ROWS, error: null });
   client.__setDataset('market_reports', REPORT_ROWS);
+  client.__setDataset('brief_headline_editions', EDITION_ROWS);
+  client.__setDataset('brief_headlines', HEADLINE_ROWS);
   client.__setResponse('ecosystem_changes', {
     // The adapter's own `.eq('client_relevant', true)` is not honoured by the
     // canned-response fake, so the unpromoted row is handed back here
@@ -608,6 +623,61 @@ describe('the client adapter beyond the conformance suite', () => {
 
     const builder = client.__buildersFor('field_source_minimums').at(0)!;
     expect(builder.eq).toHaveBeenCalledWith('client_fact_class', 'implementation');
+  });
+
+  it('serves the published edition, skipping a newer pending one and withdrawn rows', async () => {
+    const { ctx: repos } = context(true);
+    const result = await repos.brief.headlines(ctx);
+
+    expect(result.state).toBe('populated');
+    if (result.state !== 'populated') return;
+    expect(result.editionDate).toBe('2025-12-30');
+    expect(result.asAt).toBe('2025-12-29T19:20:00Z');
+    expect(result.headlines.map((h) => h.id)).toEqual(['h-corporate', 'h-macro-new', 'h-macro-old']);
+    // The paywall flag comes through; a row without it reads as open.
+    expect(result.headlines.map((h) => h.paywalled)).toEqual([false, false, true]);
+  });
+
+  it('reads an empty edition as the empty state, not as not yet', async () => {
+    const client = createFakeSupabase();
+    seed(client, true);
+    client.__setDataset('brief_headline_editions', [
+      { id: 'edition-empty', edition_date: '2025-12-30', status: 'empty', window_end: '2025-12-29T19:20:00Z' },
+    ]);
+    const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
+
+    expect(await repos.brief.headlines(ctx)).toEqual({
+      state: 'empty',
+      editionDate: '2025-12-30',
+      asAt: '2025-12-29T19:20:00Z',
+    });
+  });
+
+  it('reads an edition whose headlines were all withdrawn as empty', async () => {
+    const client = createFakeSupabase();
+    seed(client, true);
+    client.__setDataset('brief_headlines', [HEADLINE_ROWS[3]!]);
+    const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
+
+    expect((await repos.brief.headlines(ctx)).state).toBe('empty');
+  });
+
+  it('says not yet when no edition is within the stale window', async () => {
+    const client = createFakeSupabase();
+    seed(client, true);
+    client.__setDataset('brief_headline_editions', []);
+    const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
+
+    expect(await repos.brief.headlines(ctx)).toEqual({ state: 'not_yet' });
+  });
+
+  it('bounds the edition read by asOf and the stale window', async () => {
+    const { client, ctx: repos } = context(true);
+    await repos.brief.headlines(ctx);
+
+    const builder = client.__buildersFor('brief_headline_editions').at(0)!;
+    expect(builder.lte).toHaveBeenCalledWith('window_end', ctx.asOf.toISOString());
+    expect(builder.gte).toHaveBeenCalledWith('window_end', '2025-12-29T00:00:00.000Z');
   });
 
   it('asks the disclosure question once per bundle however many surfaces read', async () => {

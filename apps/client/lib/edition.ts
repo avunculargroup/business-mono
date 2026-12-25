@@ -130,3 +130,25 @@ export function previousBrief(current: Brief, recent: Brief[]): Brief | null {
   }
   return best;
 }
+
+/**
+ * "6:20 am on 24 December", in Melbourne time: the end of the window a quiet
+ * news day covered.
+ */
+export function windowEnd(iso: string): string | null {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-AU', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+      day: 'numeric',
+      month: 'long',
+      timeZone: TIME_ZONE,
+    })
+      .formatToParts(date)
+      .map((part) => [part.type, part.value]),
+  );
+  return `${p['hour']}:${p['minute']} ${String(p['dayPeriod']).toLowerCase()} on ${p['day']} ${p['month']}`;
+}

@@ -170,12 +170,72 @@ export interface Brief {
   isQuietDay: boolean;
 }
 
+/** The four categories headlines are grouped under, in display order. */
+export const HEADLINE_CATEGORIES = ['regulatory', 'corporate', 'macro', 'international'] as const;
+export type HeadlineCategory = (typeof HEADLINE_CATEGORIES)[number];
+
+/**
+ * One third-party headline, as its publisher wrote it.
+ *
+ * Title and link only: no summary, no image, no BTS sentence about it. What a
+ * subscriber reads here is what was reported, attributed and unaltered.
+ */
+export interface BriefHeadline {
+  id: string;
+  title: string;
+  sourceName: string;
+  sourceUrl: string;
+  category: HeadlineCategory;
+  publishedAt: string | null;
+  /** The linked page is behind a paywall; Minute says so beside the publisher. */
+  paywalled: boolean;
+}
+
+/**
+ * The day's headlines, as one of three states.
+ *
+ * A union rather than null, for the same reason `latest()` keeps `null` apart
+ * from `isQuietDay`: "not yet" and "nothing today" are different statements.
+ * `empty` is a published edition in which no headline met the standard; it
+ * carries the window it covered so the page can say so with a time.
+ */
+export type BriefHeadlines =
+  | { state: 'populated'; editionDate: string; asAt: string; headlines: BriefHeadline[] }
+  | { state: 'empty'; editionDate: string; asAt: string }
+  | { state: 'not_yet' };
+
+/**
+ * How old the newest published edition may be and still be shown. Older than
+ * this, the section says today's headlines have not published yet.
+ */
+export const HEADLINES_STALE_AFTER_DAYS = 3;
+
+/**
+ * Display order for headlines: category in `HEADLINE_CATEGORIES` order, then
+ * newest first, then title so equal times sort the same way every render.
+ * Shared by both adapters so the order is a property of the contract.
+ */
+export function compareHeadlines(a: BriefHeadline, b: BriefHeadline): number {
+  const byCategory = HEADLINE_CATEGORIES.indexOf(a.category) - HEADLINE_CATEGORIES.indexOf(b.category);
+  if (byCategory !== 0) return byCategory;
+  const byTime = (b.publishedAt ?? '').localeCompare(a.publishedAt ?? '');
+  if (byTime !== 0) return byTime;
+  return a.title.localeCompare(b.title);
+}
+
 export interface ClientBriefRepository {
   /**
    * `null` means no brief has ever published. `isQuietDay` means one published
    * and said nothing happened. Different states, and the caller handles both.
    */
   latest(ctx: ReadContext): Promise<Brief | null>;
+  /**
+   * The newest published headlines edition on or before `ctx.asOf`, within
+   * `HEADLINES_STALE_AFTER_DAYS`. Sorted by category in `HEADLINE_CATEGORIES`
+   * order, then newest first. Never by the editor's order: Minute shows no
+   * rankings, and the first row of a list reads as the lead story.
+   */
+  headlines(ctx: ReadContext): Promise<BriefHeadlines>;
   recent(ctx: ReadContext, days: number): Promise<Brief[]>;
   /**
    * The published brief for one date (`YYYY-MM-DD`, the report's `as_of`), or
@@ -400,6 +460,11 @@ export interface TemplateSection {
    * assembling it — and this is the join between them.
    */
   acceptsCitations: boolean;
+  /**
+   * Where findings cited from the Brief land. At most one per template. A
+   * finding is a market observation, not precedent, so it has its own section.
+   */
+  acceptsFindings: boolean;
 }
 
 export interface PrepareTemplate {
@@ -521,15 +586,37 @@ export interface ClientAccountRepository {
 }
 
 // ============================================================
-// The only two writes in the application
+// The only three writes in the application
 // ============================================================
 
 /**
- * Both are deliberately narrow, and neither accepts free text.
+ * The sections a visit can be recorded against: the route keys an edition
+ * selects from, plus the Reference hub. A closed list, mirrored by a CHECK
+ * constraint in `20261214100000_client_usage_counts.sql` —
+ * `apps/client/lib/usage.test.ts` fails if the two disagree.
+ */
+export const CLIENT_SECTIONS = [
+  'brief',
+  'reference',
+  'editions',
+  'indicators',
+  'signals',
+  'register',
+  'library',
+  'prepare',
+  'account',
+] as const;
+
+export type ClientSection = (typeof CLIENT_SECTIONS)[number];
+
+/**
+ * All three are deliberately narrow, and none accepts free text.
  *
- * If a third write appears here, that is the moment to ask whether the
- * not-advice boundary is still enforced by architecture or has quietly become a
- * thing people remember.
+ * The third, `recordVisit`, arrived for the go/no-go usage counts (Dec 2026).
+ * It passed the test the comment here used to pose — is the boundary still
+ * architectural? — because its only argument is a member of a closed list and
+ * the table behind it has no column a sentence could land in. A fourth write
+ * is the moment to ask again.
  */
 export interface ClientWriteRepository {
   acknowledgeDisclosure(input: {
@@ -545,6 +632,12 @@ export interface ClientWriteRepository {
     factSnapshot: Fact[];
     event: 'created' | 'facts_refreshed' | 'exported';
   }): Promise<void>;
+
+  /**
+   * That this seat opened this section today. A count, never content: no path,
+   * no query string, no referrer. A repeat the same day is a no-op.
+   */
+  recordVisit(section: ClientSection): Promise<void>;
 }
 
 // ============================================================

@@ -1,0 +1,145 @@
+/* Placeholder shapes for loading.tsx. Sizes follow edition.module.css and
+   Page.module.css, so the real page lands where the shape was and nothing
+   jumps. Grey blocks only: gold is kept for the one rule the masthead has. */
+
+.loading {
+  /* Hold back the shimmer for a moment: a page that arrives quickly should
+     not flash a skeleton on its way in. */
+  animation: appear 0s 120ms both;
+}
+
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.block {
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    90deg,
+    var(--color-surface-subtle) 0%,
+    var(--color-surface) 50%,
+    var(--color-surface-subtle) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.line {
+  height: 14px;
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.title {
+  width: 40%;
+  height: 32px;
+  margin-bottom: var(--space-3);
+}
+
+/* ---- Edition ----------------------------------------------------------- */
+
+.masthead {
+  padding-bottom: var(--space-5);
+  margin-bottom: var(--space-6);
+  border-bottom: 1px solid var(--color-text-primary);
+}
+
+.masthead::before {
+  content: '';
+  display: block;
+  width: 28px;
+  height: 2px;
+  margin-bottom: var(--space-3);
+  background: var(--color-accent-base);
+}
+
+.eyebrow {
+  width: 120px;
+  height: 12px;
+  margin-bottom: var(--space-3);
+}
+
+.section {
+  display: grid;
+  grid-template-columns: minmax(0, 760px) minmax(260px, 300px);
+  gap: var(--space-8);
+  justify-content: space-between;
+  padding: var(--space-8) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.label {
+  width: 140px;
+  height: 12px;
+  margin-bottom: var(--space-5);
+}
+
+.margin {
+  padding-top: var(--space-8);
+}
+
+/* ---- Page -------------------------------------------------------------- */
+
+.header {
+  margin-bottom: var(--space-8);
+  padding-bottom: var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--color-surface-subtle);
+}
+
+@media (max-width: 900px) {
+  .section {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .margin {
+    padding-top: 0;
+  }
+
+  .title {
+    width: 60%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .block {
+    animation: none;
+    background: var(--color-surface-subtle);
+  }
+}

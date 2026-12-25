@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 
+// Tokyo, next to the database. See the note on `preferredRegion` in app/layout.tsx.
+export const preferredRegion = 'hnd1';
+
 /**
  * Where a magic link lands.
  *

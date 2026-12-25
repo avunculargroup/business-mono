@@ -1,5 +1,6 @@
 import type {
   Brief,
+  BriefHeadline,
   ClientRegisterEntry,
   ClientSubscription,
   ComplianceDocument,
@@ -189,6 +190,60 @@ export function briefs(anchor: Date): Brief[] {
  * repository. That is what lets assertion 5 test a filter rather than a fixture
  * that was authored pre-filtered.
  */
+/**
+ * The latest headlines edition: published within the last day, with its rows
+ * stored out of display order on purpose. The editor's order is the order
+ * they are listed here, and the adapter must not keep it.
+ */
+export function headlineEdition(anchor: Date): {
+  editionDate: string;
+  asAt: string;
+  headlines: BriefHeadline[];
+} {
+  return {
+    editionDate: onDate(anchor, -0.5),
+    asAt: at(anchor, -0.5),
+    headlines: [
+      {
+        id: 'headline-macro-older',
+        title: 'Private credit market doubles in three years',
+        sourceName: 'Example Markets',
+        sourceUrl: 'https://example.invalid/markets/private-credit',
+        category: 'macro',
+        publishedAt: at(anchor, -1.5),
+        paywalled: true,
+      },
+      {
+        id: 'headline-corporate',
+        title: 'A listed miner adds bitcoin to its treasury policy',
+        sourceName: 'Example Wire',
+        sourceUrl: 'https://example.invalid/wire/treasury-policy',
+        category: 'corporate',
+        publishedAt: at(anchor, -1),
+        paywalled: false,
+      },
+      {
+        id: 'headline-macro-newer',
+        title: 'Central bank holds the cash rate',
+        sourceName: 'Example Markets',
+        sourceUrl: 'https://example.invalid/markets/cash-rate',
+        category: 'macro',
+        publishedAt: at(anchor, -0.8),
+        paywalled: false,
+      },
+      {
+        id: 'headline-regulatory',
+        title: 'Regulator publishes guidance on digital asset platforms',
+        sourceName: 'Example Regulator',
+        sourceUrl: 'https://example.invalid/regulator/guidance',
+        category: 'regulatory',
+        publishedAt: at(anchor, -1.2),
+        paywalled: false,
+      },
+    ],
+  };
+}
+
 export function signalRows(anchor: Date): Array<Signal & { promoted: boolean }> {
   return [
     {

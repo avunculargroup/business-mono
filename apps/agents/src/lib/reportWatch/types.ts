@@ -59,7 +59,11 @@ export interface FilingMeta {
 }
 
 export interface ReportAdapterError {
-  kind: 'transport' | 'parse' | 'not_found' | 'rate_limit' | 'config';
+  /**
+   * `blocked` is a 403: the site refusing this crawler, which a retry will not
+   * change. `rate_limit` is a 429: transient, worth trying again later.
+   */
+  kind: 'transport' | 'parse' | 'not_found' | 'rate_limit' | 'blocked' | 'config';
   message: string;
   status?: number;
 }

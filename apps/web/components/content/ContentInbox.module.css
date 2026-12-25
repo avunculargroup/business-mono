@@ -372,3 +372,8 @@
     white-space: nowrap;
   }
 }
+
+/* The pinned newsletter row, while its run waits on a decision. */
+.row[data-waiting] {
+  border-color: var(--color-accent);
+}

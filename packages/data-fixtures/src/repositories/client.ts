@@ -1,6 +1,8 @@
 import { parseTemplate } from '@platform/shared';
 import {
   DisclosureRequiredError,
+  HEADLINES_STALE_AFTER_DAYS,
+  compareHeadlines,
   type AbsentFact,
   type Brief,
   type ClientAccountRepository,
@@ -28,6 +30,7 @@ import {
   UNCLEARED_FACT_KEY,
   briefs,
   companyIdentity,
+  headlineEdition,
   companyProfile,
   complianceDocuments,
   indicatorLatest,
@@ -151,6 +154,22 @@ export function createClientFixtureContext(
         briefs(anchor).filter((row: Brief) => row.publishedAt <= asOf),
         opts,
       );
+    },
+    async headlines(ctx) {
+      gate();
+      const anchor = anchorFor(options, ctx);
+      const edition = headlineEdition(anchor);
+      const oldest = new Date(anchor.getTime() - HEADLINES_STALE_AFTER_DAYS * 86_400_000);
+      if (edition.asAt > anchor.toISOString() || edition.asAt < oldest.toISOString()) {
+        return { state: 'not_yet' };
+      }
+      // The sort is here, not in the fixture, which is what makes the order
+      // assertion a test of the adapter.
+      const headlines = [...edition.headlines].sort(compareHeadlines);
+      if (headlines.length === 0) {
+        return { state: 'empty', editionDate: edition.editionDate, asAt: edition.asAt };
+      }
+      return { state: 'populated', editionDate: edition.editionDate, asAt: edition.asAt, headlines };
     },
   };
 
@@ -342,9 +361,9 @@ export function createClientFixtureContext(
   };
 
   /**
-   * Both writes refuse, naming the table they would have touched.
+   * Every write refuses, naming the table it would have touched.
    *
-   * There are exactly two, and neither takes free text. A third appearing here
+   * There are exactly three, and none takes free text. A fourth appearing here
    * is the moment to ask whether the not-advice boundary is still enforced by
    * architecture or has quietly become a thing people remember.
    */
@@ -354,6 +373,9 @@ export function createClientFixtureContext(
     },
     async recordGeneration() {
       return blocked('recordGeneration', 'prepare_generations');
+    },
+    async recordVisit() {
+      return blocked('recordVisit', 'client_section_visits');
     },
   };
 

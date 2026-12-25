@@ -1,4 +1,5 @@
 import type { ClientType } from '@platform/data';
+import type { EcosystemChangeType } from '@platform/shared';
 
 /**
  * Every route a subscriber can be granted.
@@ -49,6 +50,8 @@ export type EmptyStateKey =
 export type NoteKey =
   | 'briefNoChanges'
   | 'reportWithoutFindings'
+  | 'headlinesQuiet'
+  | 'headlinesNotYet'
   | 'prepareStorage'
   | 'prepareNoPacks'
   | 'registerFacts'
@@ -76,12 +79,16 @@ export interface ClientEditionConfig {
   name: string;
   /** Routes this edition may reach. Anything absent is refused. */
   routes: ReadonlyArray<RouteKey>;
-  /** Signals change-type prefixes, most relevant first. Ordering only; hides nothing. */
-  signalWeights: ReadonlyArray<string>;
+  /**
+   * Signals change types, most relevant first. Ordering only; hides nothing.
+   * Typed against the `change_type` CHECK so a type the table cannot hold does
+   * not compile: the first weights were invented names, and matched nothing.
+   */
+  signalWeights: ReadonlyArray<EcosystemChangeType>;
   copy: {
     ledes: Readonly<Record<PageKey, string>>;
     /** The Brief's margin rail, keyed by section. */
-    briefMargin: Readonly<Record<'report' | 'findings' | 'changes' | 'indicators', string>>;
+    briefMargin: Readonly<Record<'news' | 'report' | 'findings' | 'changes' | 'indicators', string>>;
     /** A past edition's margin: `report` also closes a quiet day. */
     pastEditionMargin: Readonly<Record<'report' | 'findings', string>>;
     /** Reference hub and sub-nav text, keyed by RouteKey. */

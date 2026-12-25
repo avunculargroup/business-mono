@@ -223,7 +223,7 @@ export const MODEL_SCOPES: readonly ModelScope[] = [
     key: 'newsletter.research_enrich',
     type: 'workflow_step',
     label: 'Research enrichment',
-    description: 'Rex supplements thin stories with external research before drafting',
+    description: 'Rex finds outside sources for stories short on evidence before drafting',
     workflow: 'newsletter',
     fallbackAgent: 'rex',
   },
@@ -361,6 +361,14 @@ export const MODEL_SCOPES: readonly ModelScope[] = [
     description: 'Charlie drafts a LinkedIn/X post from a news story in the founder\'s voice',
     workflow: 'social_post',
     fallbackAgent: 'charlie',
+  },
+  {
+    key: 'brief_headlines.classify',
+    type: 'workflow_step',
+    label: 'Brief headlines — classify',
+    description: "Lex classifies each third-party headline before it reaches Minute's Brief",
+    workflow: 'brief_headlines',
+    fallbackAgent: 'lex',
   },
   {
     key: 'social_post.compliance_check',

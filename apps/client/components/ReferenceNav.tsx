@@ -11,6 +11,8 @@ import {
   shownIn,
 } from '@/lib/navigation';
 import { useClientEdition } from '@/lib/client-editions/context';
+import { LinkPending } from './LinkPending';
+import { startAtTop } from './StartAtTop';
 import styles from './ReferenceNav.module.css';
 
 /**
@@ -40,10 +42,12 @@ export function ReferenceNav() {
           <li>
             <Link
               href={REFERENCE_HUB}
+              onNavigate={() => startAtTop(REFERENCE_HUB)}
               className={`${styles.item} ${onHub ? styles.current : ''}`}
               aria-current={onHub ? 'page' : undefined}
             >
               All reference
+              <LinkPending />
             </Link>
           </li>
           {REFERENCE_SECTIONS.filter((one) => shownIn(edition, one)).map((one) => {
@@ -52,10 +56,12 @@ export function ReferenceNav() {
               <li key={one.href}>
                 <Link
                   href={one.href}
+                  onNavigate={() => startAtTop(one.href)}
                   className={`${styles.item} ${current ? styles.current : ''}`}
                   aria-current={current ? 'page' : undefined}
                 >
                   {one.label}
+                  <LinkPending />
                 </Link>
               </li>
             );
@@ -65,7 +71,11 @@ export function ReferenceNav() {
 
       {section ? (
         <div className={styles.back}>
-          <Link href={REFERENCE_HUB} className={styles.backLink}>
+          <Link
+            href={REFERENCE_HUB}
+            className={styles.backLink}
+            onNavigate={() => startAtTop(REFERENCE_HUB)}
+          >
             <ChevronLeft size={16} strokeWidth={1.5} aria-hidden="true" />
             Reference
           </Link>

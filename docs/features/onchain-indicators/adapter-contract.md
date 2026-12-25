@@ -232,34 +232,39 @@ live run if needed.
 ### SoSoValue — `apps/agents/.../adapters/sosovalue.ts`
 
 JSON REST, API key from `sosovalue.com` — needs `SOSOVALUE_API_KEY` set. The one provider here whose
-metrics are **not on-chain data**: US spot ETF fund flows, riding these tables for the machinery
-only (see `20260810000000_add_etf_flow_indicators.sql`). Two endpoints, both `POST` with body
-`{"type":"us-btc-spot"}` and header `x-soso-api-key`, because the two metrics are shaped differently:
+metrics are **not on-chain data**: US Bitcoin ETF fund flows, riding these tables for the machinery
+only (see `20260810000000_add_etf_flow_indicators.sql`). One call, on SoSoValue's current OpenAPI (v1),
+header `x-soso-api-key`:
 
 ```
-POST https://api.sosovalue.xyz/openapi/v2/etf/historicalInflowChart   → etf_net_flow
-POST https://api.sosovalue.xyz/openapi/v2/etf/currentEtfDataMetrics   → etf_net_assets
+GET https://openapi.sosovalue.com/openapi/v1/etfs/summary-history?symbol=BTC&country_code=US&limit=300
 ```
 
-- **`etf_net_flow`** ← `totalNetInflow` per session. Full history in one call (no date-range params),
-  so backfill and steady polls are identical — supersession dedupes. **Emit ÷ 1e6 as USD millions.**
-- **`etf_net_assets`** ← `totalNetAssets`. Point-in-time: one observation per poll, dated by the
-  payload's own as-at date, so this series accumulates a day at a time rather than backfilling.
-  **Emit ÷ 1e9 as USD billions.**
+The response is a `{ code, message, data }` envelope (`code` 0 on success) around an array of trading
+days, newest first, each with `date`, `total_net_inflow`, `total_net_assets`, `total_value_traded`
+and `cum_net_inflow`, all raw USD.
+
+- **`etf_net_flow`** ← `total_net_inflow` per day. **Emit ÷ 1e6 as USD millions.**
+- **`etf_net_assets`** ← `total_net_assets` per day. **Emit ÷ 1e9 as USD billions.**
 - **`etf_flow_streak`** is derived in `v_etf_flow_streak` — no adapter involvement.
 
-Both scale factors come off the indicator's `unit`, per the normalisation rule above; the registry
-stores these scaled rather than in raw dollars because nothing in the stack has a compact number
-formatter. The two endpoints fail independently: a partial failure returns what landed and logs,
-rather than taking the healthy series down with it. Only a total failure is an adapter error.
+`limit=300` is the endpoint's maximum, about 14 months of sessions, so backfill and steady polls are
+the same call and supersession dedupes. Both scale factors come off the indicator's `unit`, per the
+normalisation rule above; the registry stores these scaled rather than in raw dollars because nothing
+in the stack has a compact number formatter.
 
-*Response shape not hand-verified* — same situation as BGeometrics above. Best-guess shape: a
-`{ code, data, msg }` envelope wrapping either an array of `{ date, totalNetInflow }` rows or an
-object carrying `totalNetAssets` and an as-at date, numbers possibly arriving as strings. A non-zero
-envelope `code` is treated as an API-level failure, not data (that is how a bad key arrives — HTTP
-200 with an error body). *Gotcha the parser cannot catch:* if the API already returns millions, the
-divisors make every figure 1e6 too small and still parse. Eyeball the first live poll against
-sosovalue.com. Second gotcha: this is a **trading-day** series — no weekend or US-holiday rows,
+A non-zero envelope `code` is an API-level failure, not data, and an HTTP error carries the start of
+the response body, which names SoSoValue's own error code (`400101` invalid key, `400301` no access
+to this endpoint, `402901` rate limited).
+
+*History:* the adapter first used the legacy v2 API (`POST api.sosovalue.xyz/openapi/v2/etf/
+historicalInflowChart` and `currentEtfDataMetrics`). A key issued for the current API gets HTTP 403
+there, so the feed never landed; moved to v1 on 2026-12-15.
+
+*Response shape from SoSoValue's published docs, not hand-verified* — no network egress from the
+environment this was written in. *Gotcha the parser cannot catch:* if the API already returns
+millions, the divisors make every figure 1e6 too small and still parse. Eyeball the first live poll
+against sosovalue.com. Second gotcha: this is a **trading-day** series — no weekend or US-holiday rows,
 which is why the `etf_*` keys carry the session-cadence staleness tolerance rather than the 2-day
 daily default.
 

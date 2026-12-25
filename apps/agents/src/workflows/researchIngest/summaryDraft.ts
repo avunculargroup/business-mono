@@ -5,8 +5,8 @@
  * subscribers, and BTS holds no AFS authorisation. So the draft is composed
  * only from implementation facts (never `curator_notes`, which are internal
  * and often outcome-shaped), it is filtered here for words and metrics that
- * read as advice or performance, and it does nothing until a person edits and
- * clears it. The database refuses clearance on an unedited draft.
+ * read as advice or performance, and it does nothing until a person reads and
+ * clears it.
  *
  * Pure: prompt, filter and staleness rule, so all three are testable without
  * a model or a database. The step that calls them is in `index.ts`.

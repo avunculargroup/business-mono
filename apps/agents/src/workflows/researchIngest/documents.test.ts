@@ -125,6 +125,38 @@ describe('fetchDocument', () => {
     expect(outcome).toHaveProperty('resolution', 'fetch_failed');
   });
 
+  it('records a 403 as unfetchable, so it is not fetched again', async () => {
+    fetchBytesMock.mockResolvedValue({
+      ok: false,
+      error: { kind: 'blocked', message: 'HTTP 403 from https://co.test/pds.pdf', status: 403 },
+    });
+
+    const outcome = await fetchDocument(resolved());
+
+    expect(outcome.kind).toBe('failed');
+    expect(outcome).toHaveProperty('error', 'blocked: HTTP 403 from https://co.test/pds.pdf');
+    expect(outcome).toHaveProperty('resolution', 'unfetchable');
+  });
+
+  it('does not request a document a site refused on an earlier run', async () => {
+    const [ref] = resolveDocuments([
+      row({
+        pdf_url: 'https://co.test/pds.pdf',
+        resolution_status: 'unfetchable',
+        retrieval_error: 'blocked: HTTP 403 from https://co.test/pds.pdf',
+      }),
+    ]);
+
+    const outcome = await fetchDocument(ref);
+
+    expect(outcome).toEqual({
+      kind: 'blocked',
+      documentId: 'doc-1',
+      error: 'blocked: HTTP 403 from https://co.test/pds.pdf',
+    });
+    expect(fetchBytesMock).not.toHaveBeenCalled();
+  });
+
   it('records an unresolved document as failed without a request', async () => {
     const [ref] = resolveDocuments([row()], {});
 

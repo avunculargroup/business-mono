@@ -26,9 +26,15 @@ export type TextResult =
   | { ok: true; status: number; body: string; finalUrl: string }
   | { ok: false; error: ReportAdapterError };
 
-function classify(status: number): ReportAdapterError['kind'] {
+/**
+ * A 403 is filed as `blocked`, not `rate_limit`. The sites that answer this
+ * crawler with 403 (bot protection on news and research sites) do it on every
+ * request, so retrying only spends budget; a 429 is the one that clears.
+ */
+export function classify(status: number): ReportAdapterError['kind'] {
   if (status === 404 || status === 410) return 'not_found';
-  if (status === 429 || status === 403) return 'rate_limit';
+  if (status === 403) return 'blocked';
+  if (status === 429) return 'rate_limit';
   return 'transport';
 }
 

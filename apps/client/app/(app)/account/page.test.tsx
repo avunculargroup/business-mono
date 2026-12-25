@@ -27,7 +27,7 @@ describe('AccountPage', () => {
   });
 
   it('offers nothing to edit', async () => {
-    // The write surface of this app is two methods and neither is here. Seats
+    // The write surface of this app is three methods and none is here. Seats
     // are managed by BTS, so an edit control would be a promise the app cannot
     // keep — and the sweep that found this page untested is the reason the
     // absence is now asserted rather than assumed.

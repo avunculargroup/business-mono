@@ -4,6 +4,8 @@ import { randomUUID } from 'crypto';
 import { supabase, contentVectorSearch, newsVectorSearch } from '@platform/db';
 import { stepRequestContext } from '../../config/model.js';
 import { rex } from '../../agents/researcher/index.js';
+import { assertShortlistParsed, answerPreview, hasOverallScore, missingDraftReview } from './storySelection.js';
+import { createLogger } from '../../lib/logger.js';
 import { charlie } from '../../agents/contentCreator/index.js';
 import { editor } from '../../agents/editorial/index.js';
 import { embedText } from '../../lib/contentEmbeddings.js';
@@ -14,10 +16,20 @@ import {
   TIME_RANGE_DAYS,
   NEWSLETTER_QUERY_SEED,
   NEWSLETTER_RETRIEVAL_THRESHOLD,
+  excludeRecentlyUsed,
+  attachSourceLinks,
+  furtherReadingByStory,
 } from './retrieval.js';
 import { coerceToSchema } from './coerce.js';
 import { assembleNewsletter, countWords, overLengthStoryIds, type CompanyVars } from './assembly.js';
-import { buildGate1Message, buildGate2Message, buildNoStoriesMessage, editionLabel } from './messages.js';
+import {
+  buildGate1Message,
+  buildGate2Message,
+  buildNoStoriesMessage,
+  editionLabel,
+  gateShortlist,
+  researchProgressLabel,
+} from './messages.js';
 import { loadCompanyIdentity } from '../../lib/companyProfile.js';
 import { setWorkflowProgress, clearWorkflowProgress } from '../../lib/workflowProgress.js';
 import {
@@ -34,8 +46,10 @@ import {
   newsletterCompletedSchema,
   newsletterOutputSchema,
   gate1ResumeSchema,
+  gate1SuspendSchema,
   gate2ResumeSchema,
   type StoryCandidate,
+  type SourceLink,
   type ResearchNote,
   type StoryDraft,
   type ReviewedStory,
@@ -49,6 +63,32 @@ const DEFAULT_AUDIENCE =
 
 function audienceFor(input: NewsletterInput): string {
   return input.audienceContext?.trim() || DEFAULT_AUDIENCE;
+}
+
+const DEFAULT_VOICE = 'Plain, confident advisor tone.';
+
+/** The publication's own voice for the drafting prompts, else the default. */
+function voiceFor(input: NewsletterInput): string {
+  return input.voice?.trim() || DEFAULT_VOICE;
+}
+
+/** Further reading links per story, each link under one story only. */
+function linksFor(stories: StoryCandidate[]): Record<string, SourceLink[]> {
+  return furtherReadingByStory(stories);
+}
+
+// Issues checked for repeated stories: the last two cover a fortnight of a
+// weekly newsletter, the gap Carri flagged repeats across.
+const RECENT_ISSUES_CHECKED = 2;
+
+async function fetchRecentIssues(): Promise<string[]> {
+  const { data } = await supabase
+    .from('content_items')
+    .select('body')
+    .eq('type', 'newsletter')
+    .order('created_at', { ascending: false })
+    .limit(RECENT_ISSUES_CHECKED);
+  return ((data ?? []) as Array<{ body: string | null }>).map((r) => r.body ?? '').filter(Boolean);
 }
 
 async function fetchBrandTone(): Promise<string> {
@@ -87,6 +127,17 @@ async function fetchCompanyVars(): Promise<CompanyVars> {
   return vars;
 }
 
+const log = createLogger('newsletter');
+
+// Rex's default output cap is 8,192 tokens. These steps run on a reasoning
+// model (model_configs), whose thinking counts against that cap, so the
+// shortlist was cut off mid-answer (finish reason "length", 25 Dec 2026).
+const REX_NEWSLETTER_MAX_OUTPUT_TOKENS = 32768;
+// Charlie's default is 16,384 on the same kind of model. All five story drafts
+// came back empty on 25 Dec 2026 while the short intro came through, which
+// fits the same cause, so his newsletter drafting gets the same room as Rex.
+const CHARLIE_NEWSLETTER_MAX_OUTPUT_TOKENS = 32768;
+
 // ── Step 1: Ingest & retrieve ────────────────────────────────────────────────
 const retrieveStep = createStep({
   id: 'retrieve',
@@ -119,10 +170,11 @@ const retrieveStep = createStep({
       }),
     ]);
 
-    const pool = scoreAndRank(
+    const ranked = scoreAndRank(
       [...newsHits.map(newsHitToRankable), ...contentHits.map(contentHitToRankable)],
       input.timeRange,
     );
+    const pool = excludeRecentlyUsed(ranked, await fetchRecentIssues());
     return { input, pool };
   },
 });
@@ -162,7 +214,7 @@ Your tasks:
 3. Flag stories that are relevant but thin on supporting data (needs_research = true) and suggest research_queries.
 4. Produce ${input.storyCount + 2} candidates and recommend the best ${input.storyCount}.
 
-Use the item ids in source_ids (and the news urls when citing). Generate a unique story_id for each candidate.`;
+Use the item ids in source_ids (and the news urls when citing). Only list an item in a story's source_ids when that story is about it: the issue shows those items' links as the story's Further reading. If no news item fits a story, leave the news out of its source_ids rather than borrowing one from another story. Generate a unique story_id for each candidate.`;
 
     const fallback = {
       candidates: [] as StoryCandidate[],
@@ -170,21 +222,33 @@ Use the item ids in source_ids (and the news urls when citing). Generate a uniqu
       rex_editorial_note: 'Story selection failed — no candidates produced.',
     };
 
+    // No tools: the pool above is the whole input. With tools on, Rex ran his
+    // own news searches instead, and his answer never came back as a shortlist
+    // (24 Dec 2026).
     const response = await rex.generate([{ role: 'user', content: prompt }], {
       requestContext: stepRequestContext('newsletter.story_selection'),
+      modelSettings: { maxOutputTokens: REX_NEWSLETTER_MAX_OUTPUT_TOKENS },
+      toolChoice: 'none',
       structuredOutput: {
         schema: storyShortlistSchema,
         errorStrategy: 'fallback',
         fallbackValue: fallback,
       },
     });
+    if (response.usedFallbackValue) {
+      log.warn({ step: 'select_stories', runId, ...answerPreview(response) }, 'unusable model answer');
+    }
+    assertShortlistParsed(response);
 
     // Ensure every candidate has a story_id even if the model omitted one.
     const shortlist = coerceToSchema(storyShortlistSchema, response.object ?? fallback);
-    shortlist.candidates = shortlist.candidates.map((c) => ({
-      ...c,
-      story_id: c.story_id || randomUUID(),
-    }));
+    shortlist.candidates = attachSourceLinks(
+      shortlist.candidates.map((c) => ({
+        ...c,
+        story_id: c.story_id || randomUUID(),
+      })),
+      pool,
+    );
     return { input, pool, shortlist };
   },
 });
@@ -198,7 +262,7 @@ const gate1Step = createStep({
     shortlist: storyShortlistSchema,
   }),
   resumeSchema: gate1ResumeSchema,
-  suspendSchema: z.object({ gate: z.literal('gate1'), message: z.string() }),
+  suspendSchema: gate1SuspendSchema,
   outputSchema: z.object({
     input: newsletterInputSchema,
     approvedStories: z.array(storyCandidateSchema),
@@ -227,7 +291,7 @@ const gate1Step = createStep({
         timeRange: input.timeRange,
       });
       await clearWorkflowProgress(runId);
-      await suspend({ gate: 'gate1' as const, message });
+      await suspend({ gate: 'gate1' as const, message, shortlist: gateShortlist(shortlist) });
       // Unreachable after suspend resolves the run; the resumed pass re-enters
       // execute with resumeData populated.
       return { input, approvedStories: [] };
@@ -255,13 +319,19 @@ Apply the instruction and return the revised shortlist. Keep ${input.storyCount}
 
       const response = await rex.generate([{ role: 'user', content: prompt }], {
         requestContext: stepRequestContext('newsletter.story_rerank'),
+        modelSettings: { maxOutputTokens: REX_NEWSLETTER_MAX_OUTPUT_TOKENS },
+        toolChoice: 'none',
         structuredOutput: {
           schema: storyShortlistSchema,
           errorStrategy: 'fallback',
           fallbackValue: shortlist,
         },
       });
+      if (response.usedFallbackValue) {
+        log.warn({ step: 'story_rerank', ...answerPreview(response) }, 'unusable model answer');
+      }
       const revised = coerceToSchema(storyShortlistSchema, response.object ?? shortlist);
+      revised.candidates = attachSourceLinks(revised.candidates, pool);
       const revisedById = new Map(revised.candidates.map((c) => [c.story_id, c]));
       approvedStories = revised.recommended
         .map((id) => revisedById.get(id))
@@ -290,7 +360,7 @@ const researchStep = createStep({
       (s) => s.needs_research && s.data_completeness < 8,
     );
     if (needsResearch.length > 0) {
-      await setWorkflowProgress(runId, 'research_enrich', 'Rex is researching thin stories…');
+      await setWorkflowProgress(runId, 'research_enrich', researchProgressLabel(needsResearch.length));
     }
 
     const researchNotes: ResearchNote[] = [];
@@ -312,12 +382,16 @@ Return a structured research note for story_id ${story.story_id}.`;
       };
       const response = await rex.generate([{ role: 'user', content: prompt }], {
         requestContext: stepRequestContext('newsletter.research_enrich'),
+        modelSettings: { maxOutputTokens: REX_NEWSLETTER_MAX_OUTPUT_TOKENS },
         structuredOutput: {
           schema: researchNoteSchema,
           errorStrategy: 'fallback',
           fallbackValue: fallback,
         },
       });
+      if (response.usedFallbackValue) {
+        log.warn({ step: 'research_enrich', storyId: story.story_id, ...answerPreview(response) }, 'unusable model answer');
+      }
       researchNotes.push(coerceToSchema(researchNoteSchema, response.object ?? fallback));
     }
 
@@ -328,6 +402,8 @@ Return a structured research note for story_id ${story.story_id}.`;
 // ── Step 5: Draft generation (Charlie, parallel) ─────────────────────────────
 const NO_TOOL_INSTRUCTION =
   'Return ONLY the structured object. Do not call any tool (no persist_content_draft, no supabase tools). This is a workflow draft — persistence happens later.';
+
+const DRAFT_ATTEMPTS = 2;
 
 async function draftStory(
   story: StoryCandidate,
@@ -345,7 +421,9 @@ Key points to cover: ${JSON.stringify(story.key_points)}
 Rex's rationale: ${story.rex_rationale}
 ${note && note.research_summary ? `External research (supporting evidence only):\n${note.research_summary}\nSources: ${JSON.stringify(note.sources)}` : 'No external research — lead with the internal BTS perspective.'}
 
-Hard constraints: "Bitcoin" (capital B) = network/protocol; "bitcoin" (lowercase b) = the currency. No exclamation marks. No crypto-native slang. Plain, confident advisor tone. Lead with insight, not background.
+Hard constraints: "Bitcoin" (capital B) = network/protocol; "bitcoin" (lowercase b) = the currency. No exclamation marks. No crypto-native slang. Lead with insight, not background. No links or source list in the body: the issue adds Further reading links under each story.
+
+Voice: ${voiceFor(input)}
 
 ${NO_TOOL_INSTRUCTION}`;
 
@@ -360,15 +438,28 @@ ${NO_TOOL_INSTRUCTION}`;
     charlie_note: 'Draft generation failed.',
   };
 
-  const response = await charlie.generate([{ role: 'user', content: prompt }], {
-    requestContext: stepRequestContext('newsletter.draft_generation'),
-    structuredOutput: {
-      schema: storyDraftSchema,
-      errorStrategy: 'fallback',
-      fallbackValue: fallback,
-    },
-  });
-  const draft = coerceToSchema(storyDraftSchema, response.object ?? fallback);
+  // A draft can come back unusable (25 Dec 2026: all five stories empty, with
+  // nothing logged). Log the answer and try once more before giving up; an
+  // empty body then reaches the gate as "draft missing".
+  let draft = fallback;
+  for (let attempt = 1; attempt <= DRAFT_ATTEMPTS; attempt++) {
+    const response = await charlie.generate([{ role: 'user', content: prompt }], {
+      requestContext: stepRequestContext('newsletter.draft_generation'),
+      modelSettings: { maxOutputTokens: CHARLIE_NEWSLETTER_MAX_OUTPUT_TOKENS },
+      structuredOutput: {
+        schema: storyDraftSchema,
+        errorStrategy: 'fallback',
+        fallbackValue: fallback,
+      },
+    });
+    draft = coerceToSchema(storyDraftSchema, response.object ?? fallback);
+    if (!response.usedFallbackValue && draft.body.trim()) break;
+    log.warn(
+      { step: 'draft_generation', storyId: story.story_id, attempt, ...answerPreview(response) },
+      'unusable model answer',
+    );
+    draft = fallback;
+  }
   return { ...draft, story_id: story.story_id, word_count: countWords(draft.body) };
 }
 
@@ -403,9 +494,10 @@ This issue's stories: ${JSON.stringify(approvedStories.map((s) => s.working_titl
 intro: 60–80 words, sets the editorial tone for the issue ("From the team").
 outro: a brief sign-off.
 
-No exclamation marks. Plain, confident tone. ${NO_TOOL_INSTRUCTION}`;
+No exclamation marks. Voice: ${voiceFor(input)} ${NO_TOOL_INSTRUCTION}`;
         const response = await charlie.generate([{ role: 'user', content: prompt }], {
           requestContext: stepRequestContext('newsletter.draft_generation'),
+          modelSettings: { maxOutputTokens: CHARLIE_NEWSLETTER_MAX_OUTPUT_TOKENS },
           structuredOutput: {
             schema: introOutroSchema,
             errorStrategy: 'fallback',
@@ -422,6 +514,18 @@ No exclamation marks. Plain, confident tone. ${NO_TOOL_INSTRUCTION}`;
 
 // ── Step 6: Editorial review (Editor, parallel) ──────────────────────────────
 async function reviewDraft(draft: StoryDraft, input: NewsletterInput): Promise<ReviewedStory> {
+  // Nothing to review. Asked anyway, the editor writes a story from the title
+  // alone, with figures nobody checked (25 Dec 2026).
+  if (!draft.body.trim()) {
+    return {
+      story_id: draft.story_id,
+      title: draft.draft_title,
+      body: '',
+      word_count: 0,
+      review: missingDraftReview(draft.story_id),
+    };
+  }
+
   const prompt = `Review this newsletter story draft against BTS brand voice and audience fit.
 
 Target word count: ${input.targetWordCount} (current: ${draft.word_count}).
@@ -445,7 +549,7 @@ Score every rubric dimension, decide passes_gate (voice_match >= 7 AND audience_
       evidence_quality: 7,
       length_discipline: 7,
     },
-    overall_score: 7,
+    overall_score: 0, // no score: the gate message shows "review unavailable"
     passes_gate: true,
     critique: 'Editorial review unavailable — passing through Charlie\'s draft unchanged.',
     editor_note: 'Review failed; draft used as-is.',
@@ -459,7 +563,14 @@ Score every rubric dimension, decide passes_gate (voice_match >= 7 AND audience_
       fallbackValue: fallback,
     },
   });
-  const review = coerceToSchema(editorialReviewSchema, response.object ?? fallback);
+  // A review with no overall score used to be coerced to 0/10 and a fail, which
+  // also swapped in the editor's rewrite (25 Dec 2026). Without a score the
+  // review tells us nothing, so treat it as unavailable and keep Charlie's draft.
+  const usable = !response.usedFallbackValue && hasOverallScore(response.object);
+  if (!usable) {
+    log.warn({ step: 'editorial_review', storyId: draft.story_id, ...answerPreview(response) }, 'unusable model answer');
+  }
+  const review = usable ? coerceToSchema(editorialReviewSchema, response.object) : fallback;
 
   // Use the editor's revision when the draft failed the gate and a revision
   // was supplied; otherwise keep Charlie's draft.
@@ -500,13 +611,14 @@ const reviewStep = createStep({
 // ── Step 7: Assembly ──────────────────────────────────────────────────────────
 // Title reflects both the edition cadence (week/fortnight/month) and the date
 // the run was assembled, e.g. "BTS Weekly Briefing — 27 June 2026".
-function newsletterTitle(date: Date, timeRange: TimeRange): string {
+function newsletterTitle(date: Date, timeRange: TimeRange, publicationName?: string | null): string {
   const runDate = date.toLocaleDateString('en-AU', {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
   });
-  return `BTS ${editionLabel(timeRange)} Briefing — ${runDate}`;
+  const name = publicationName?.trim();
+  return name ? `${name} — ${runDate}` : `BTS ${editionLabel(timeRange)} Briefing — ${runDate}`;
 }
 
 const assembleStep = createStep({
@@ -530,11 +642,11 @@ const assembleStep = createStep({
     overLengthIds: z.array(z.string()),
   }),
   execute: async ({ inputData, runId }) => {
-    const { input, reviewed, introOutro } = inputData;
+    const { input, approvedStories, reviewed, introOutro } = inputData;
     await setWorkflowProgress(runId, 'assemble', 'Assembling the draft…');
     const company = await fetchCompanyVars();
     const now = new Date();
-    const title = newsletterTitle(now, input.timeRange);
+    const title = newsletterTitle(now, input.timeRange, input.publicationName);
     const markdown = assembleNewsletter({
       title,
       date: now,
@@ -542,6 +654,8 @@ const assembleStep = createStep({
       outro: introOutro.outro,
       stories: reviewed,
       company,
+      links: linksFor(approvedStories),
+      tagline: input.tagline,
     });
     const totalWordCount = reviewed.reduce((sum, s) => sum + s.word_count, 0);
     const overLengthIds = overLengthStoryIds(reviewed, input.targetWordCount);
@@ -640,6 +754,8 @@ const gate2Step = createStep({
             outro: introOutro.outro,
             stories: reviewed,
             company,
+            links: linksFor(approvedStories),
+            tagline: input.tagline,
           });
           totalWordCount = reviewed.reduce((sum, s) => sum + s.word_count, 0);
           overLengthIds = overLengthStoryIds(reviewed, input.targetWordCount);

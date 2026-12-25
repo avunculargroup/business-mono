@@ -3,23 +3,17 @@ import type { Signal } from '@platform/data';
 import { EmptyDay } from '@/components/EmptyDay';
 import { Freshness } from '@/components/Freshness';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
+import { signalLabel, signalWeight } from '@/lib/signals';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
+import { noteVisit } from '@/lib/usage';
 import page from '@/components/Page.module.css';
 import styles from './signals.module.css';
 
 export const metadata: Metadata = { title: 'Signals' };
 
-/**
- * Position of a signal's change type in the edition's weights, most relevant
- * first. The weights order the feed and hide nothing from either edition.
- */
-function weight(signal: Signal, order: ReadonlyArray<string>): number {
-  const index = order.findIndex((prefix) => signal.changeType.startsWith(prefix));
-  return index === -1 ? order.length : index;
-}
-
 export default async function SignalsPage() {
   const repositories = await requireClientRepositories();
+  noteVisit(repositories, 'signals');
   const ctx = readContext();
 
   const [edition, signals] = await Promise.all([
@@ -29,7 +23,11 @@ export default async function SignalsPage() {
 
   // Sorted by relevance to the persona, then by recency. Stable within a
   // weight band, so the underlying date ordering from the adapter survives.
-  const ordered = [...signals].sort((a, b) => weight(a, edition.signalWeights) - weight(b, edition.signalWeights));
+  const ordered = [...signals].sort(
+    (a, b) =>
+      signalWeight(a.changeType, edition.signalWeights)
+      - signalWeight(b.changeType, edition.signalWeights),
+  );
 
   return (
     <>
@@ -59,7 +57,7 @@ function SignalRow({ signal }: { signal: Signal }) {
     <li className={`${styles.signal} ${signal.isAbsenceSignal ? styles.absence : ''}`}>
       <div className={styles.head}>
         <h2 className={styles.entity}>{signal.entityName}</h2>
-        <span className={styles.changeType}>{signal.changeType.replace(/_/g, ' ')}</span>
+        <span className={styles.changeType}>{signalLabel(signal.changeType)}</span>
         {signal.isAbsenceSignal ? (
           <span className={styles.changeType}>expected, not observed</span>
         ) : null}

@@ -1,5 +1,6 @@
 import type { ContentVectorSearchResult, NewsVectorSearchResult } from '@platform/db';
-import type { RetrievedItem, TimeRange } from './schemas.js';
+import { isSubscriberScoped } from '@platform/shared';
+import type { RetrievedItem, SourceLink, StoryCandidate, TimeRange } from './schemas.js';
 
 // Pure ranking helpers for the newsletter retrieval step. Kept side-effect free
 // so the time-decay / composite-score logic is unit-testable.
@@ -125,3 +126,79 @@ export const NEWSLETTER_QUERY_SEED =
 // the pool is actually bounded and ordered by the `count` cap, the composite
 // (similarity + recency + source) re-rank, and Rex's curation, not by this value.
 export const NEWSLETTER_RETRIEVAL_THRESHOLD = 0.2;
+
+/**
+ * Drop news items whose link already appeared in a recent issue, so the same
+ * story doesn't run two weeks in a row. Matches on the URL as it stands in the
+ * issue's markdown; items without a URL (internal content) always stay.
+ */
+export function excludeRecentlyUsed(pool: RetrievedItem[], recentIssues: string[]): RetrievedItem[] {
+  if (recentIssues.length === 0) return pool;
+  const text = recentIssues.join('\n');
+  return pool.filter((item) => !item.url || !text.includes(item.url));
+}
+
+// At most this many Further reading links per story.
+const MAX_LINKS_PER_STORY = 2;
+
+// Social posts aren't sources a reader can weigh, and a newsletter's tracking
+// link carries the subscriber's own id, so neither goes in Further reading. The
+// 25 Dec 2026 draft linked Instagram and Facebook posts, and Seeking Alpha
+// email links holding Chris's subscriber details.
+const SOCIAL_HOSTS = ['facebook.com', 'instagram.com', 'linkedin.com', 'x.com', 'twitter.com', 'threads.net', 'tiktok.com'];
+
+export function isReadingLink(url: string): boolean {
+  let host: string;
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  if (SOCIAL_HOSTS.some((h) => host === h || host.endsWith(`.${h}`))) return false;
+  return !isSubscriberScoped(url);
+}
+
+/** "example.com" from a URL, for a link with no title. */
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * Set each candidate's Further reading links from the pool items it cites.
+ * Done in code, not by Rex, so a link is always one the pipeline ingested.
+ */
+export function attachSourceLinks(candidates: StoryCandidate[], pool: RetrievedItem[]): StoryCandidate[] {
+  const byId = new Map(pool.map((item) => [item.id, item]));
+  return candidates.map((candidate) => {
+    const links: SourceLink[] = [];
+    for (const id of candidate.source_ids) {
+      const item = byId.get(id);
+      if (!item?.url || !isReadingLink(item.url) || links.some((l) => l.url === item.url)) continue;
+      links.push({ title: item.title?.trim() || hostOf(item.url), url: item.url });
+      if (links.length === MAX_LINKS_PER_STORY) break;
+    }
+    return { ...candidate, source_links: links };
+  });
+}
+
+/**
+ * Further reading links per story, in issue order, with each link kept only
+ * under the first story that cites it. Rex sometimes names the same news item
+ * for stories it isn't about when the week's news has nothing that fits them,
+ * and the issue then showed one article under three stories (25 Dec 2026). A
+ * story left with no link of its own gets no Further reading line.
+ */
+export function furtherReadingByStory(stories: StoryCandidate[]): Record<string, SourceLink[]> {
+  const used = new Set<string>();
+  return Object.fromEntries(
+    stories.map((story) => {
+      const links = (story.source_links ?? []).filter((link) => !used.has(link.url));
+      for (const link of links) used.add(link.url);
+      return [story.story_id, links];
+    }),
+  );
+}

@@ -20,6 +20,17 @@ vi.mock('@platform/signal', () => ({
     sendMessage = sendMessage;
   },
 }));
+// The gate email is best-effort and has its own tests; here we only check it is
+// sent at each step, so stub it rather than drive the Fastmail transport.
+const sendGateEmail = vi.fn(async (_args: unknown) => undefined);
+vi.mock('./newsletter/gateEmail.js', () => ({
+  sendGateEmail: (args: unknown) => sendGateEmail(args),
+}));
+// The Mailjet hand-off has its own tests; here we only check it follows a save.
+const handOffToMailjet = vi.fn(async (_args: unknown) => 'skipped');
+vi.mock('./newsletter/mailjetHandoff.js', () => ({
+  handOffToMailjet: (args: unknown) => handOffToMailjet(args),
+}));
 vi.mock('../mastra/index.js', () => ({
   mastra: { getWorkflow: () => ({ getWorkflowRunById, createRun }) },
 }));
@@ -139,6 +150,17 @@ describe('handleRunResult — no stories', () => {
     );
   });
 
+  it('emails the reason too, even when no Signal number is known', async () => {
+    sendGateEmail.mockClear();
+    await handleRunResult({ runId: 'run-9', result: noStoriesResult, signalNumber: null });
+    expect(sendGateEmail).toHaveBeenCalledWith({
+      runId: 'run-9',
+      signalNumber: null,
+      kind: 'no_stories',
+      message: noStoriesResult.result.reason,
+    });
+  });
+
   it('sends the reason to Signal when an approver number is known', async () => {
     sendMessage.mockResolvedValueOnce({ timestamp: 1 });
     await handleRunResult({
@@ -197,6 +219,21 @@ describe('handleRunResult — failed', () => {
       expect.objectContaining({ status: 'failed', notes: 'Error: something broke' }),
     );
   });
+
+  it('keeps the message of an error that arrives as a plain object', async () => {
+    const result = {
+      status: 'failed',
+      error: { name: 'Error', message: 'News vector search failed: canceling statement due to statement timeout' },
+    };
+    await handleRunResult({ runId: 'run-9', result, signalNumber: null });
+
+    expect(lastUpdate()?.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'failed',
+        notes: 'News vector search failed: canceling statement due to statement timeout',
+      }),
+    );
+  });
 });
 
 describe('resumeNewsletterRun', () => {
@@ -230,6 +267,41 @@ describe('resumeNewsletterRun', () => {
 
     expect(resume).toHaveBeenCalledWith({ step: 'gate1', resumeData: { decision: 'approve' } });
     expect(out.status).toBe('suspended');
+  });
+
+  it('marks the run as running before resuming, so the answered gate stops showing', async () => {
+    getWorkflowRunById.mockResolvedValueOnce({ steps: { gate1: { status: 'suspended' } } });
+    let statusWhenResumed: unknown;
+    resume.mockImplementationOnce(async () => {
+      statusWhenResumed = fakeSupabase
+        .__buildersFor('newsletter_runs')
+        .flatMap((b) => b.update.mock.calls.map((c) => c[0]))
+        .at(-1);
+      return { status: 'suspended', suspendPayload: { gate: 'gate2', message: 'm', newsletterMarkdown: '# md' } };
+    });
+
+    await resumeNewsletterRun({ runId: 'run-1', resumeData: { decision: 'approve' }, step: 'gate1' });
+
+    expect(statusWhenResumed).toEqual({ status: 'running' });
+  });
+
+  it('puts the gate back when resuming throws, so the decision can be made again', async () => {
+    fakeSupabase.__setResponse('newsletter_runs', {
+      data: { requested_by_signal: null, status: 'suspended_gate1' },
+      error: null,
+    });
+    getWorkflowRunById.mockResolvedValueOnce({ steps: { gate1: { status: 'suspended' } } });
+    resume.mockRejectedValueOnce(new Error('storage down'));
+
+    await expect(
+      resumeNewsletterRun({ runId: 'run-1', resumeData: { decision: 'approve' }, step: 'gate1' }),
+    ).rejects.toThrow('storage down');
+
+    const lastUpdate = fakeSupabase
+      .__buildersFor('newsletter_runs')
+      .filter((b) => b.update.mock.calls.length > 0)
+      .at(-1);
+    expect(lastUpdate?.update).toHaveBeenCalledWith({ status: 'suspended_gate1' });
   });
 
   it('reconciles instead of resuming when the row drifted past the snapshot', async () => {
@@ -294,5 +366,113 @@ describe('resumeNewsletterRun', () => {
     expect(lastUpdate?.update).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'failed', pending_decision: null }),
     );
+  });
+});
+
+describe('handleRunResult — gate emails', () => {
+  beforeEach(() => {
+    fakeSupabase.from.mockClear();
+    fakeSupabase.__responses.clear();
+    fakeSupabase.__builders.length = 0;
+    sendMessage.mockReset();
+    sendGateEmail.mockClear();
+  });
+
+  it('emails the story picks at gate 1', async () => {
+    await handleRunResult({
+      runId: 'run-5',
+      result: {
+        status: 'suspended',
+        suspended: [['gate1']],
+        steps: { gate1: { suspendPayload: { message: 'pick stories' } } },
+      },
+      signalNumber: '+15551234567',
+    });
+    expect(sendGateEmail).toHaveBeenCalledWith({
+      runId: 'run-5',
+      signalNumber: '+15551234567',
+      kind: 'topics',
+      message: 'pick stories',
+      draftMarkdown: undefined,
+    });
+  });
+
+  it('saves the gate-1 shortlist on the run for the review pane', async () => {
+    const shortlist = {
+      recommended: ['s1'],
+      candidates: [
+        { story_id: 's1', working_title: 'One', angle: 'a', data_completeness: 7, needs_research: false },
+      ],
+    };
+    await handleRunResult({
+      runId: 'run-5',
+      result: {
+        status: 'suspended',
+        suspended: [['gate1']],
+        steps: { gate1: { suspendPayload: { message: 'pick stories', shortlist } } },
+      },
+      signalNumber: null,
+    });
+    const update = fakeSupabase
+      .__buildersFor('newsletter_runs')
+      .flatMap((b) => b.update.mock.calls.map((c) => c[0]))
+      .at(-1);
+    expect(update).toEqual(expect.objectContaining({ status: 'suspended_gate1', shortlist }));
+  });
+
+  it('emails the draft at gate 2, and marks a hold as one', async () => {
+    await handleRunResult({
+      runId: 'run-6',
+      result: {
+        status: 'suspended',
+        suspended: [['gate2']],
+        steps: { gate2: { suspendPayload: { message: 'final draft', newsletterMarkdown: '# md' } } },
+      },
+      signalNumber: null,
+    });
+    await handleRunResult({
+      runId: 'run-6',
+      result: {
+        status: 'suspended',
+        suspended: [['gate2']],
+        steps: { gate2: { suspendPayload: { message: 'on hold', newsletterMarkdown: '# md', held: true } } },
+      },
+      signalNumber: null,
+    });
+    expect(sendGateEmail).toHaveBeenNthCalledWith(1, expect.objectContaining({ kind: 'draft', draftMarkdown: '# md' }));
+    expect(sendGateEmail).toHaveBeenNthCalledWith(2, expect.objectContaining({ kind: 'held' }));
+  });
+
+  it('emails a failed run', async () => {
+    await handleRunResult({
+      runId: 'run-7',
+      result: { status: 'failed', error: new Error('boom') },
+      signalNumber: null,
+    });
+    expect(sendGateEmail).toHaveBeenCalledWith(expect.objectContaining({ kind: 'failed', runId: 'run-7' }));
+  });
+
+  it('emails the saved issue, then hands it to Mailjet', async () => {
+    handOffToMailjet.mockClear();
+    await handleRunResult({
+      runId: 'run-8',
+      result: {
+        status: 'success',
+        result: {
+          contentItemId: 'ci-1',
+          title: 'The Treasury Note — 5 January 2027',
+          storyCount: 5,
+          totalWordCount: 800,
+          editorialScores: {},
+        },
+      },
+      signalNumber: '+15551234567',
+    });
+    expect(sendGateEmail).toHaveBeenCalledWith(expect.objectContaining({ kind: 'saved', runId: 'run-8' }));
+    expect(handOffToMailjet).toHaveBeenCalledWith({
+      runId: 'run-8',
+      contentItemId: 'ci-1',
+      signalNumber: '+15551234567',
+    });
   });
 });

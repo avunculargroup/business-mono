@@ -1638,7 +1638,78 @@ CREATE TABLE paywalled_domains (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- RPC: semantic search on news_items
+-- PUBLISHERS (migration: 20261224060000_publishers; RLS: is_team_member(), no client policy)
+-- Who wrote an item, kept apart from how it reached us (news_sources). The
+-- vetting decision a Brief headline gates on. Seeded with one approved
+-- publisher per distinct news_sources.name, plus observed article hosts.
+--   publishers(id, name, status approved|ignored, ignore_reason aggregator|
+--     personal_blog|social|paywalled_research|vendor_marketing|other (set iff
+--     ignored), redistribution_default, notes, decided_by, decided_at, timestamps)
+--   publisher_domains(host PK — bare lowercase, no www. — publisher_id)
+--   news_sources.publisher_id, news_items.publisher_id → publishers
+--   news_items.url_host TEXT GENERATED ALWAYS AS (url_host(coalesce(canonical_url, url))) STORED
+--   url_host(url) — NULL for email:// and other synthetic URLs
+--   publisher_for_host(host) — exact row, else one subdomain level up
+--   news_item_publisher(source_id, url, canonical_url) — source's publisher for
+--     feeds and issues; the linked page's for links followed out of a newsletter
+--   trigger news_items_publisher (BEFORE INSERT OR UPDATE OF canonical_url):
+--     stamps publisher_id and, when approved, renames source_name to it
+
+-- BRIEF HEADLINES (migration: 20261224060100_brief_headlines)
+-- Dated editions of the day's third-party headlines for Minute's Brief, copied
+-- in by the briefHeadlines workflow after a vetted-publisher check and a Lex
+-- title classification. Both editions (Board, Trustee) see the same headlines.
+--   brief_headline_editions(id, edition_date DATE UNIQUE (Melbourne), status
+--     pending|published|empty|withdrawn, window_start, window_end (as-at),
+--     published_at, workflow_run_id, timestamps). Client read: published, empty.
+--   brief_headlines(id, edition_id, news_item_id ON DELETE SET NULL, title,
+--     source_name, source_url http(s), category regulatory|corporate|macro|
+--     international, published_at, withdrawn_at, created_at; UNIQUE (edition_id,
+--     news_item_id)). No rank column. Client read: not withdrawn, edition published.
+--   brief_headline_reviews(team only): one row per candidate considered —
+--     origin curated|top_up, editor_position (audit only), eligibility eligible|
+--     podcast|email_issue|unresolved_link|bad_title|unvetted_publisher|
+--     ignored_publisher|archived|no_category, compliance_class, compliance_notes,
+--     verdict pending|neutral|withheld|reinstated|dropped, decided_by/at.
+--   trigger brief_headlines_gate (BEFORE INSERT): refuses a headline whose item
+--     has no approved publisher or no neutral/reinstated review in its edition.
+--   v_publisher_queue (security_invoker): unattributed hosts with 2+ strong or
+--     5+ items in 30 days, with sample ids and Brief drop counts.
+--
+-- BRIEF HEADLINE ACTIONS (migration: 20261224070000_brief_headline_actions;
+-- SECURITY INVOKER, revoked from anon)
+--   brief_headline_reviews.title: the cleaned title Lex judged
+--   brief_headlines.paywalled: copied from news_items.paywalled at publish;
+--     Minute marks these "Paywall" beside the publisher
+--   publish_brief_headline_edition(edition_id) → (status, headlines): copies a
+--     pending edition's neutral and reinstated reviews into brief_headlines;
+--     status becomes published, or empty when none passed
+--   reinstate_brief_headline(review_id): withheld → reinstated; on a live
+--     edition it inserts the headline straight away (empty → published)
+--   approve_publisher_host(host, name, redistribution),
+--   map_host_to_publisher(host, publisher_id),
+--   ignore_publisher_host(host, name, reason) → (publisher_id, attributed):
+--     the /news/sources vetting actions; each refuses a host another publisher
+--     holds (assert_host_unclaimed, 23505 "host_claimed: …") and backfills
+--     the host's items from the last 90 days (backfill_host_publisher)
+--   publishers.status gains 'platform' (Facebook, X, LinkedIn, YouTube, Medium,
+--     Substack...): never approved as a whole; each story is vetted on its own
+--   brief_headline_reviews.site_host / site_suggestion (approve|ignore) /
+--     site_name / site_reason: a curated story from a site nobody has vetted,
+--     withheld for a founder with Lex's view of the site; story_vetted_by /
+--     story_vetted_at when a founder keeps that one story without the site
+--   keep_brief_story(review_id): keeps such a story; the gate accepts it
+--   insert_brief_headline(review_id), brief_headline_source_name(item_id):
+--     shared by publish, reinstate and keep
+--   Seeds the platforms and a starter list of ~65 known quality sites
+--     (central banks, regulators, research, wires, crypto outlets)
+--   routines.action_config.brief_headlines on the news_curation routine:
+--     {enabled, review_mode, min_items, max_items, vet_notify_ids}, seeded on, in
+--     review mode, with the "sites to vet" email going to Chris
+
+-- RPC: semantic search on news_items. plpgsql so the published_at window can use
+-- its index under a generic plan (20261224090000_vector_search_news_fast.sql). An
+-- undated item counts by fetched_at (20261225050000_vector_search_news_undated_window.sql).
 CREATE OR REPLACE FUNCTION vector_search_news(
   query_embedding  VECTOR(1536),
   match_threshold  FLOAT   DEFAULT 0.7,
@@ -1647,21 +1718,60 @@ CREATE OR REPLACE FUNCTION vector_search_news(
   filter_days      INT     DEFAULT 30
 )
 RETURNS TABLE (
-  id UUID, title TEXT, summary TEXT, category news_category,
-  published_at TIMESTAMPTZ, url TEXT, similarity FLOAT
+  id           UUID,
+  title        TEXT,
+  summary      TEXT,
+  category     news_category,
+  published_at TIMESTAMPTZ,
+  url          TEXT,
+  similarity   FLOAT
 )
-LANGUAGE sql STABLE AS $$
-  SELECT id, title, summary, category, published_at, url,
-         1 - (embedding <=> query_embedding) AS similarity
-  FROM news_items
-  WHERE embedding IS NOT NULL
-    AND (filter_category IS NULL OR category::TEXT = filter_category)
-    AND (filter_days IS NULL
-         OR published_at >= NOW() - (filter_days || ' days')::INTERVAL
-         OR published_at IS NULL)
-    AND 1 - (embedding <=> query_embedding) > match_threshold
-  ORDER BY similarity DESC
-  LIMIT match_count;
+LANGUAGE plpgsql STABLE AS $$
+DECLARE
+  v_since TIMESTAMPTZ;
+BEGIN
+  IF filter_days IS NULL THEN
+    -- No window: walk the HNSW index in distance order. The threshold is
+    -- applied after the walk, so a high threshold can return fewer rows.
+    RETURN QUERY
+      SELECT n.id, n.title, n.summary, n.category, n.published_at, n.url, n.similarity
+      FROM (
+        SELECT ni.id, ni.title, ni.summary, ni.category, ni.published_at, ni.url,
+               1 - (ni.embedding <=> query_embedding) AS similarity
+        FROM news_items ni
+        WHERE ni.embedding IS NOT NULL
+          AND (filter_category IS NULL OR ni.category::TEXT = filter_category)
+        ORDER BY ni.embedding <=> query_embedding
+        LIMIT match_count
+      ) n
+      WHERE n.similarity > match_threshold
+      ORDER BY n.similarity DESC;
+    RETURN;
+  END IF;
+
+  -- A window: narrow by published_at first (btree index), then score only
+  -- those rows exactly. Scoring every row timed out at 8s once the table
+  -- passed ~20,000 rows.
+  v_since := NOW() - make_interval(days => filter_days);
+  RETURN QUERY
+    WITH candidates AS MATERIALIZED (
+      SELECT ni.id, ni.title, ni.summary, ni.category, ni.published_at, ni.url, ni.embedding
+      FROM news_items ni
+      WHERE ni.embedding IS NOT NULL
+        AND (ni.published_at >= v_since OR (ni.published_at IS NULL AND ni.fetched_at >= v_since))
+        AND (filter_category IS NULL OR ni.category::TEXT = filter_category)
+    ),
+    scored AS (
+      SELECT c.id, c.title, c.summary, c.category, c.published_at, c.url,
+             1 - (c.embedding <=> query_embedding) AS similarity
+      FROM candidates c
+    )
+    SELECT s.id, s.title, s.summary, s.category, s.published_at, s.url, s.similarity
+    FROM scored s
+    WHERE s.similarity > match_threshold
+    ORDER BY s.similarity DESC
+    LIMIT match_count;
+END;
 $$;
 
 
@@ -1965,6 +2075,15 @@ CREATE TABLE newsletter_runs (
   gate_message        TEXT,
   gate_draft_markdown TEXT,
   pending_decision    JSONB,
+  -- Mailjet hand-off (migration: 20261220150000_newsletter_mailjet_handoff):
+  -- the run's publication settings, kept so a resumed run still has them, and
+  -- the Mailjet campaign *draft* id once the saved issue was handed off.
+  mailjet_handoff       BOOLEAN NOT NULL DEFAULT FALSE,
+  publication_name      TEXT,
+  tagline               TEXT,
+  from_bts              JSONB,
+  mailjet_draft_id      TEXT,
+  mailjet_handed_off_at TIMESTAMPTZ,
   started_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   completed_at        TIMESTAMPTZ,
   updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -2635,8 +2754,10 @@ CREATE TABLE onchain_observations (
 --   v_btc_trend — per-day trend metrics from the btc_price_usd close series:
 --     ma_50d, ma_200d, ma_200w (1400-day SMA proxy), mayer_multiple, ma_cross_spread_pct
 --     + above_200d flag, realized_vol_30d (annualised), rsi_14 (Cutler SMA), drawdown_pct
---     (from running high). Same ROWS-window caveat as v_hash_ribbons. Each metric is
---     NULL until its window has enough contiguous days.
+--     (from running high), realized_vol_90d (annualised; appended last by migration
+--     20261220200000 — the /prepare fact btc_realised_vol_90d reads it). Same ROWS-window
+--     caveat as v_hash_ribbons. Each metric is NULL until its window has enough contiguous
+--     days.
 --   v_btc_trend_metrics — latest v_btc_trend row unpivoted to one row per trend metric,
 --     shaped exactly like v_onchain_dashboard (with day-over-day deltas; the ma_cross
 --     signal is above/below/cross_up/cross_down from the latest-vs-prior transition).
@@ -3204,8 +3325,8 @@ CREATE TABLE report_segments (
 --   From 20261006000000: research_summary_drafts(company_id PK, body,
 --   drafted_at, ingest_run_id, facts_as_of), team-only. The draft researchIngest
 --   writes for a person to edit; never a column here, because a subscriber can
---   read a cleared row and RLS is per row. Trigger
---   refuse_unedited_summary_draft refuses clearance on an unedited draft.
+--   read a cleared row and RLS is per row. Its trigger refusing clearance on an
+--   unedited draft was dropped in 20261225100000.
 -- company_identifiers(company_id, scheme, value, valid_from, valid_to, note)
 --   UNIQUE (scheme, value) — entity resolution runs here, and a registration
 --   number names one company. Open scheme vocabulary: a company can hold two CIKs.

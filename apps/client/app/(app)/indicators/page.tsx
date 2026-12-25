@@ -5,6 +5,7 @@ import { EmptyDay } from '@/components/EmptyDay';
 import { Freshness } from '@/components/Freshness';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
+import { noteVisit } from '@/lib/usage';
 import page from '@/components/Page.module.css';
 import styles from './indicators.module.css';
 
@@ -30,6 +31,7 @@ export default async function IndicatorsPage() {
     requireClientRepositories(),
     requireClientEdition(),
   ]);
+  noteVisit(repositories, 'indicators');
   const ctx = readContext();
 
   const series = await repositories.indicators.latest(ctx);

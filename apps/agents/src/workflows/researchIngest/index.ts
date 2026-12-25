@@ -108,7 +108,10 @@ const resolveDocumentsStep = createStep({
   execute: async ({ inputData }) => {
     const { data, error } = await db
       .from('research_documents')
-      .select('id, venue, announcement_id, pdf_url, title, content_sha256, source_class')
+      .select(
+        'id, venue, announcement_id, pdf_url, title, content_sha256, source_class, ' +
+          'resolution_status, retrieval_error',
+      )
       .eq('company_id', inputData.companyId);
 
     if (error) throw error;
@@ -191,6 +194,14 @@ const fetchDocumentsStep = createStep({
             venue: ref.venue,
           });
         }
+        continue;
+      }
+
+      if (outcome.kind === 'blocked') {
+        // Refused on an earlier run and already recorded as unfetchable. Not
+        // requested again, so there is nothing new to write or warn about.
+        failed += 1;
+        log.info({ documentId: outcome.documentId }, 'document skipped: blocked on an earlier run');
         continue;
       }
 

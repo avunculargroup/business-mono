@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
-import type { Brief, ClientDataContext, Signal, SignalQuery } from '@platform/data';
+import type { Brief, BriefHeadlines, ClientDataContext, Signal, SignalQuery } from '@platform/data';
 import { fakeClientRepositories, withEmptyReads } from '@/test/mocks/repositories';
 
 let repositories: ClientDataContext;
@@ -114,7 +114,7 @@ describe('BriefPage as an edition', () => {
     id: 's1',
     entityName: 'A custody provider',
     entityId: null,
-    changeType: 'attestation_page',
+    changeType: 'policy_change',
     previousState: 'Monthly',
     currentState: 'Quarterly',
     observedAt: '2026-12-10T12:00:00Z',
@@ -154,10 +154,11 @@ describe('BriefPage as an edition', () => {
     withBriefs(latest, [prior]);
     render(await BriefPage());
 
-    // No findings, so What changed is the second section, not the third.
-    expect(screen.getByRole('heading', { name: '01 · Report' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: '02 · What changed' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: '03 · Indicators' })).toBeInTheDocument();
+    // No findings, so What changed is the third section, not the fourth.
+    expect(screen.getByRole('heading', { name: '01 · In the news' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '02 · Report' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '03 · What changed' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '04 · Indicators' })).toBeInTheDocument();
   });
 
   it('reads What changed since the previous brief, chosen by date not position', async () => {
@@ -171,6 +172,7 @@ describe('BriefPage as an edition', () => {
     });
     const changes = document.getElementById('changes')!;
     expect(within(changes).getByText('A custody provider')).toBeInTheDocument();
+    expect(within(changes).getByText('Terms changed')).toBeInTheDocument();
     expect(within(changes).getByText(/Monthly/)).toHaveTextContent('Monthly → Quarterly');
     expect(within(changes).getByRole('link')).toHaveAttribute('href', '/signals');
   });
@@ -290,5 +292,129 @@ describe('BriefPage as an edition', () => {
     const rail = CLIENT_EDITIONS.corporate.copy.briefMargin;
     expect(screen.getByText(rail.report)).toBeInTheDocument();
     expect(screen.getByText(rail.indicators)).toBeInTheDocument();
+  });
+});
+
+/**
+ * In the news. What other publishers reported, kept apart from what the data
+ * did: rows next to the report's cards, its own freshness, and a line in every
+ * state so the section never silently goes missing.
+ */
+describe('BriefPage, In the news', () => {
+  const rail = CLIENT_EDITIONS.corporate.copy;
+  const quietBrief: Brief = {
+    id: 'q',
+    publishedAt: '2026-12-11T00:00:00Z',
+    narration: '',
+    findings: [],
+    isQuietDay: true,
+  };
+  const reportStates: Array<[string, Brief | null]> = [
+    ['a populated report', null],
+    ['a quiet report day', quietBrief],
+    ['no report yet', null],
+  ];
+
+  function withHeadlines(headlines: BriefHeadlines, brief?: Brief | null) {
+    const base = fakeClientRepositories();
+    repositories = withEmptyReads(base, {
+      brief: {
+        headlines: async () => headlines,
+        ...(brief !== undefined ? { latest: async () => brief, recent: async () => [] } : {}),
+      },
+    });
+  }
+
+  const populated: BriefHeadlines = {
+    state: 'populated',
+    editionDate: '2026-12-24',
+    asAt: new Date().toISOString(),
+    headlines: [
+      { id: 'r1', title: 'Regulator publishes custody guidance', sourceName: 'ASIC', sourceUrl: 'https://asic.gov.au/a', category: 'regulatory', publishedAt: '2026-12-23T22:00:00Z', paywalled: false },
+      { id: 'c1', title: 'Listed miner adds to its holding', sourceName: 'CoinDesk', sourceUrl: 'https://coindesk.com/b', category: 'corporate', publishedAt: '2026-12-23T21:00:00Z', paywalled: true },
+      { id: 'm2', title: 'Later macro story', sourceName: 'Reuters', sourceUrl: 'https://reuters.com/c', category: 'macro', publishedAt: '2026-12-23T23:00:00Z', paywalled: false },
+      { id: 'm1', title: 'Earlier macro story', sourceName: 'Bloomberg', sourceUrl: 'https://bloomberg.com/d', category: 'macro', publishedAt: '2026-12-23T10:00:00Z', paywalled: false },
+    ],
+  };
+
+  it('comes first, with its margin, as the first numbered section', async () => {
+    withHeadlines(populated);
+    render(await BriefPage());
+
+    expect(screen.getByRole('heading', { name: '01 · In the news' })).toBeInTheDocument();
+    expect(screen.getByText(rail.briefMargin.news)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'In the news' })).toHaveAttribute('href', '#news');
+  });
+
+  it('groups headlines by category in a fixed order, newest first, with no numbers on rows', async () => {
+    withHeadlines(populated);
+    render(await BriefPage());
+
+    const news = document.getElementById('news')!;
+    const groups = within(news).getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+    expect(groups).toEqual(['Regulatory', 'Corporate', 'Macro']);
+    const titles = within(news)
+      .getAllByRole('link')
+      .map((a) => a.textContent ?? '');
+    const at = (title: string) => titles.findIndex((t) => t.startsWith(title));
+    expect(at('Later macro story')).toBeGreaterThan(-1);
+    expect(at('Later macro story')).toBeLessThan(at('Earlier macro story'));
+    expect(within(news).queryByText(/^\d+[.)]?$/)).toBeNull();
+  });
+
+  it('links every headline out to its publisher in a new tab', async () => {
+    withHeadlines(populated);
+    render(await BriefPage());
+
+    const link = screen.getByRole('link', { name: /Listed miner adds to its holding/ });
+    expect(link).toHaveAttribute('href', 'https://coindesk.com/b');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noreferrer noopener');
+    expect(link).toHaveAccessibleName(/Opens CoinDesk in a new tab/);
+  });
+
+  it('says which headlines link to a paywalled page', async () => {
+    withHeadlines(populated);
+    render(await BriefPage());
+
+    const news = document.getElementById('news')!;
+    expect(within(news).getAllByText('Paywall')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: /Listed miner adds to its holding, CoinDesk, behind a paywall/ })).toBeInTheDocument();
+  });
+
+  it.each(reportStates)('says when no headline met the standard, beside %s', async (_label, brief) => {
+    withHeadlines(
+      { state: 'empty', editionDate: '2026-12-24', asAt: '2026-12-23T19:20:00Z' },
+      _label === 'a populated report' ? undefined : brief,
+    );
+    render(await BriefPage());
+
+    expect(screen.getByText('No headlines met our selection standard in the 24 hours to 6:20 am on 24 December.')).toBeInTheDocument();
+  });
+
+  it.each(reportStates)('says when today\'s headlines have not published, beside %s', async (_label, brief) => {
+    withHeadlines({ state: 'not_yet' }, _label === 'a populated report' ? undefined : brief);
+    render(await BriefPage());
+
+    expect(screen.getByText(rail.notes.headlinesNotYet)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '01 · In the news' })).toBeInTheDocument();
+  });
+
+  it('sits above a quiet report day without contradicting it', async () => {
+    withHeadlines(populated, quietBrief);
+    render(await BriefPage());
+
+    expect(screen.getByText('Regulator publishes custody guidance')).toBeInTheDocument();
+    expect(screen.getByText(rail.emptyStates.briefQuiet.headline)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/nothing (happened|was reported)/i);
+  });
+
+  it('shows how old a stale edition is, and still shows it', async () => {
+    const threeDaysAgo = new Date(Date.now() - 2.5 * 86_400_000).toISOString();
+    withHeadlines({ ...populated, asAt: threeDaysAgo });
+    render(await BriefPage());
+
+    expect(screen.getByText('Later macro story')).toBeInTheDocument();
+    expect(screen.getByText(/2 days ago, expected daily/)).toBeInTheDocument();
   });
 });

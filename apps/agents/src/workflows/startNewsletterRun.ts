@@ -3,7 +3,9 @@ import { supabase } from '@platform/db';
 import { isKeyLimitError } from '../lib/llmErrors.js';
 import { clearWorkflowProgress } from '../lib/workflowProgress.js';
 import { buildConfirmationMessage } from './newsletter/messages.js';
-import { newsletterInputSchema, type NewsletterInput } from './newsletter/schemas.js';
+import { sendGateEmail } from './newsletter/gateEmail.js';
+import { handOffToMailjet } from './newsletter/mailjetHandoff.js';
+import { newsletterInputSchema, type GateShortlist, type NewsletterInput } from './newsletter/schemas.js';
 import { createLogger } from '../lib/logger.js';
 
 const log = createLogger('newsletter');
@@ -81,6 +83,7 @@ interface GatePayload {
   message: string;
   newsletterMarkdown?: string;
   held?: boolean;
+  shortlist?: GateShortlist;
 }
 
 type SuspendedStatus = 'suspended_gate1' | 'suspended_gate2' | 'suspended_hold';
@@ -92,12 +95,13 @@ function statusForGatePayload(payload: GatePayload): SuspendedStatus {
   return payload.held ? 'suspended_hold' : 'suspended_gate2';
 }
 
-/** First team member with a Signal number — the default approver for scheduled runs. */
+/** Earliest-added team member with a Signal number — the default approver for scheduled runs. */
 async function defaultApproverSignal(): Promise<string | null> {
   const { data } = await supabase
     .from('team_members')
     .select('signal_number')
     .not('signal_number', 'is', null)
+    .order('created_at', { ascending: true })
     .limit(1)
     .maybeSingle();
   return (data?.signal_number as string | null) ?? null;
@@ -126,6 +130,7 @@ export function extractSuspendPayload(result: RunResult): GatePayload | null {
     message: merged.message ?? '',
     newsletterMarkdown: merged.newsletterMarkdown,
     held: merged.held,
+    shortlist: merged.shortlist,
   };
 }
 
@@ -161,6 +166,7 @@ export async function handleRunResult(args: {
     if (signalNumber) {
       await notifySignal({ recipients: [signalNumber], message: reason });
     }
+    await sendGateEmail({ runId, signalNumber, kind: 'no_stories', message: reason });
     return;
   }
 
@@ -183,6 +189,8 @@ export async function handleRunResult(args: {
         gate_message: payload.message,
         gate_draft_markdown: payload.newsletterMarkdown ?? null,
         pending_decision: null,
+        // Gate 1's stories in their own fields, for HQ's review pane.
+        ...(payload.shortlist ? { shortlist: payload.shortlist } : {}),
       })
       .eq('workflow_run_id', runId);
 
@@ -198,6 +206,13 @@ export async function handleRunResult(args: {
           : undefined;
       await notifySignal({ recipients: [signalNumber], message: payload.message, attachments });
     }
+    await sendGateEmail({
+      runId,
+      signalNumber,
+      kind: payload.gate === 'gate1' ? 'topics' : payload.held ? 'held' : 'draft',
+      message: payload.message,
+      draftMarkdown: payload.newsletterMarkdown,
+    });
     return;
   }
 
@@ -219,18 +234,19 @@ export async function handleRunResult(args: {
       })
       .eq('workflow_run_id', runId);
 
+    const confirmation = buildConfirmationMessage({
+      title,
+      storyCount,
+      totalWordCount,
+      hqUrl: PLATFORM_URL,
+      contentItemId,
+    });
     if (signalNumber) {
-      await notifySignal({
-        recipients: [signalNumber],
-        message: buildConfirmationMessage({
-          title,
-          storyCount,
-          totalWordCount,
-          hqUrl: PLATFORM_URL,
-          contentItemId,
-        }),
-      });
+      await notifySignal({ recipients: [signalNumber], message: confirmation });
     }
+    await sendGateEmail({ runId, signalNumber, kind: 'saved', message: confirmation });
+    // Runs that opted in (The Treasury Note) go to Mailjet as a draft campaign.
+    await handOffToMailjet({ runId, contentItemId, signalNumber });
     return;
   }
 
@@ -241,7 +257,7 @@ export async function handleRunResult(args: {
     const keyLimit = isKeyLimitError(result.error);
     const notes = keyLimit
       ? "AI provider usage limit reached — the newsletter couldn't be generated."
-      : String(result.error ?? result.status);
+      : describeRunError(result.error, result.status);
     const message = keyLimit
       ? "I couldn't build the newsletter — the AI provider's usage limit has been reached. It'll need topping up before I can try again."
       : "I hit a problem putting the newsletter together and couldn't finish it. Try again when you're ready.";
@@ -257,7 +273,19 @@ export async function handleRunResult(args: {
     if (signalNumber) {
       await notifySignal({ recipients: [signalNumber], message });
     }
+    await sendGateEmail({ runId, signalNumber, kind: 'failed', message });
   }
+}
+
+/** The text to keep on a failed run. Mastra can hand back the step's error as
+ *  a plain serialised object, which String() turns into "[object Object]". */
+function describeRunError(err: unknown, fallback: string): string {
+  if (err instanceof Error) return String(err);
+  if (typeof err === 'object' && err !== null) {
+    const message = (err as { message?: unknown }).message;
+    if (typeof message === 'string' && message) return message;
+  }
+  return String(err ?? fallback);
 }
 
 /** Start a brand-new newsletter run. Resolves once the workflow hits gate 1, or
@@ -284,6 +312,16 @@ export async function startNewsletterRun(
     requested_by: input.requestedBy ?? null,
     requested_by_signal: signalNumber,
     status: 'running',
+    // Only written when the run hands off to Mailjet, so runs without it don't
+    // depend on these columns. Kept on the row so a resumed run still has them.
+    ...(input.mailjetHandoff
+      ? {
+          mailjet_handoff: true,
+          publication_name: input.publicationName ?? null,
+          tagline: input.tagline ?? null,
+          from_bts: input.fromBts ?? null,
+        }
+      : {}),
   });
 
   const result = (await run.start({
@@ -381,10 +419,11 @@ export async function resumeNewsletterRun(args: {
 
   const { data: row } = await db
     .from('newsletter_runs')
-    .select('requested_by_signal')
+    .select('requested_by_signal, status')
     .eq('workflow_run_id', runId)
     .maybeSingle();
   const signalNumber = (row?.requested_by_signal as string | null) ?? null;
+  const waitingStatus = (row?.status as string | null) ?? null;
 
   // Mastra's snapshot — not newsletter_runs.status — is authoritative for which
   // gate is suspended. If the row has drifted ahead of (or behind) the snapshot,
@@ -426,10 +465,23 @@ export async function resumeNewsletterRun(args: {
   const mastra = await loadMastra();
   const workflow = mastra.getWorkflow('newsletter');
   const run = await workflow.createRun({ runId });
-  const result = (await run.resume({
-    step,
-    resumeData: resumeData as never,
-  })) as unknown as RunResult;
+  // resume() only returns once the run reaches its next gate or ends, which takes
+  // minutes while the stories are drafted. Mark the row as running first, so the
+  // /content panel stops offering the gate that was just answered.
+  await db.from('newsletter_runs').update({ status: 'running' }).eq('workflow_run_id', runId);
+  let result: RunResult;
+  try {
+    result = (await run.resume({
+      step,
+      resumeData: resumeData as never,
+    })) as unknown as RunResult;
+  } catch (err) {
+    // Put the gate back so the decision can be made again.
+    if (waitingStatus) {
+      await db.from('newsletter_runs').update({ status: waitingStatus }).eq('workflow_run_id', runId);
+    }
+    throw err;
+  }
   await handleRunResult({ runId, result, signalNumber });
   return { status: result.status };
 }

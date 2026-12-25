@@ -3,10 +3,11 @@
 }
 
 .tierLabel {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
+  font-weight: 600;
   font-size: var(--text-xs);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
   color: var(--color-text-secondary);
   margin-bottom: var(--space-3);
 }
@@ -44,7 +45,7 @@
 
 .jurisdiction,
 .tickers {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-xs);
   color: var(--color-text-tertiary);
 }
@@ -86,7 +87,7 @@
 }
 
 .factDate {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-xs);
   color: var(--color-text-tertiary);
   min-width: 11ch;
@@ -134,7 +135,7 @@
 }
 
 .eventDate {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-sm);
   color: var(--color-text-secondary);
   min-width: 11ch;
@@ -146,7 +147,7 @@
 }
 
 .eventSource {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-xs);
   color: var(--color-text-tertiary);
 }
@@ -192,7 +193,7 @@
 }
 
 .citeNone {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-xs);
   color: var(--color-text-tertiary);
   white-space: nowrap;
@@ -211,6 +212,13 @@
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
   overflow: hidden;
+}
+
+/* Set by CiteInAPack when opening leftwards would run off the screen, as it
+   does on a phone once the fact row has wrapped. */
+.citeMenu[data-side='start'] {
+  right: auto;
+  left: 0;
 }
 
 .citeOption {

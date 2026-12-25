@@ -196,6 +196,21 @@ describe('ingestNewsItem', () => {
     expect(row['rex_metadata']).toEqual({ rubric_version: 'v1', scoring_failed: true });
   });
 
+  it('uses the extractor summary and no curator note when the rubric leaves both blank', async () => {
+    responseQueue = [
+      { data: [], error: null },
+      { data: [], error: null },
+      { data: { id: 'news-3b' }, error: null },
+    ];
+    scoreMock.mockResolvedValue({ ...SCORED, summary: '', suggestedCuratorNotes: '' });
+    const res = await ingestNewsItem(baseInput());
+    expect(res.status).toBe('inserted');
+    const row = insertedRows[0];
+    expect(row['summary']).toBe('Fallback summary');
+    expect(row['curator_notes']).toBeNull();
+    expect(row['relevance_score']).toBe(SCORED.relevanceScore);
+  });
+
   it('records extraction flags: rex_metadata, needs_human_review and a curator note after the rubric\'s', async () => {
     responseQueue = [
       { data: [], error: null },

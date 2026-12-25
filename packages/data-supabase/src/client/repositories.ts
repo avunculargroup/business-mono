@@ -1,5 +1,12 @@
+import {
+  HEADLINE_CATEGORIES,
+  HEADLINES_STALE_AFTER_DAYS,
+  compareHeadlines,
+} from '@platform/data';
 import type {
   Brief,
+  BriefHeadline,
+  BriefHeadlines,
   ClientAccountRepository,
   ClientBriefRepository,
   ClientComplianceRepository,
@@ -16,6 +23,7 @@ import type {
   ComplianceClass,
   CompanyProfile,
   ComplianceDocument,
+  HeadlineCategory,
   IndicatorChange,
   IndicatorReading,
   IndicatorSeries,
@@ -229,6 +237,47 @@ export function createClientBriefRepository(
       return data ? toBrief(data as MarketReportRow, catalog) : null;
     },
 
+    async headlines(ctx: ReadContext): Promise<BriefHeadlines> {
+      await requireDisclosure(adapter);
+
+      // RLS serves only published and empty editions, and only the headlines
+      // of a published one that were not withdrawn. The status filter here
+      // says the same thing in the query, so a policy change shows up as a
+      // test failure, not as a pending edition on the page.
+      const oldest = new Date(ctx.asOf.getTime() - HEADLINES_STALE_AFTER_DAYS * 86_400_000);
+      const { data: edition } = await adapter.client
+        .from('brief_headline_editions')
+        .select('id, edition_date, status, window_end')
+        .in('status', ['published', 'empty'])
+        .lte('window_end', ctx.asOf.toISOString())
+        .gte('window_end', oldest.toISOString())
+        .order('edition_date', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (!edition) return { state: 'not_yet' };
+
+      const row = edition as HeadlineEditionRow;
+      const base = { editionDate: row.edition_date, asAt: row.window_end };
+      if (row.status === 'empty') return { state: 'empty', ...base };
+
+      const { data } = await adapter.client
+        .from('brief_headlines')
+        .select('id, title, source_name, source_url, category, published_at, paywalled')
+        .eq('edition_id', row.id)
+        .is('withdrawn_at', null);
+
+      const headlines = ((data ?? []) as HeadlineRow[])
+        .filter((h) => (HEADLINE_CATEGORIES as readonly string[]).includes(h.category))
+        .map(toHeadline)
+        .sort(compareHeadlines);
+
+      // Every row withdrawn reads as a quiet day: the edition published and
+      // nothing in it stands.
+      if (headlines.length === 0) return { state: 'empty', ...base };
+      return { state: 'populated', ...base, headlines };
+    },
+
     async archive(ctx: ReadContext, opts?: QueryOptions): Promise<Paginated<Brief>> {
       await requireDisclosure(adapter);
 
@@ -252,6 +301,35 @@ export function createClientBriefRepository(
       const total = count ?? offset + items.length;
       return { items, total, hasMore: offset + items.length < total };
     },
+  };
+}
+
+type HeadlineEditionRow = {
+  id: string;
+  edition_date: string;
+  status: string;
+  window_end: string;
+};
+
+type HeadlineRow = {
+  id: string;
+  title: string;
+  source_name: string;
+  source_url: string;
+  category: string;
+  published_at: string | null;
+  paywalled: boolean | null;
+};
+
+function toHeadline(row: HeadlineRow): BriefHeadline {
+  return {
+    id: row.id,
+    title: row.title,
+    sourceName: row.source_name,
+    sourceUrl: row.source_url,
+    category: row.category as HeadlineCategory,
+    publishedAt: row.published_at,
+    paywalled: row.paywalled === true,
   };
 }
 
