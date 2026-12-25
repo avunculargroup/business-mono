@@ -2,9 +2,11 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PackEditor } from './PackEditor';
+import { recordPackExport } from '@/app/actions/usage';
 import { fill } from '@/lib/client-editions';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
+import { noteVisit } from '@/lib/usage';
 import page from '@/components/Page.module.css';
 
 export const metadata: Metadata = { title: 'Prepare' };
@@ -32,6 +34,7 @@ export default async function PackPage({
     requireClientRepositories(),
     requireClientEdition(),
   ]);
+  noteVisit(repositories, 'prepare');
   const ctx = readContext();
 
   const template = await repositories.prepare.template(ctx, slug);
@@ -72,6 +75,7 @@ export default async function PackPage({
             + 'person, and is not a recommendation to acquire, hold or dispose of anything.'
         }
         {...(pack ? { initialPackId: pack } : {})}
+        onExport={recordPackExport.bind(null, template.slug)}
       />
     </>
   );

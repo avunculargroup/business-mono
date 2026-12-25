@@ -5,6 +5,7 @@ import { Freshness } from '@/components/Freshness';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { signalLabel, signalWeight } from '@/lib/signals';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
+import { noteVisit } from '@/lib/usage';
 import page from '@/components/Page.module.css';
 import styles from './signals.module.css';
 
@@ -12,6 +13,7 @@ export const metadata: Metadata = { title: 'Signals' };
 
 export default async function SignalsPage() {
   const repositories = await requireClientRepositories();
+  noteVisit(repositories, 'signals');
   const ctx = readContext();
 
   const [edition, signals] = await Promise.all([

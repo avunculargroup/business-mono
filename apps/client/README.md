@@ -97,12 +97,13 @@ Outside the authenticated shell, because neither gate applies yet:
 
 ## The three things that are not obvious
 
-### The write surface is two methods, and that is the control
+### The write surface is three methods, and that is the control
 
 Minute never captures a subscriber's personal circumstances — not fund balance, not age, not
 member details, not risk tolerance, not holdings. This is enforced by there being **no columns
-to put them in**, and by `ClientWriteRepository` having exactly two methods, neither of which
-accepts free text: acknowledging a disclosure, and recording that a pack was generated.
+to put them in**, and by `ClientWriteRepository` having exactly three methods, none of which
+accepts free text: acknowledging a disclosure, recording that a pack was generated or exported,
+and recording that a section was opened (a member of a closed list, for the usage counts).
 
 Personal circumstances are the ingredient that turns information into advice. A service that
 cannot receive them cannot give it, and "we have no facility for you to tell us" is a true

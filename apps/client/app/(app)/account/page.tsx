@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { CLIENT_EDITIONS, fill } from '@/lib/client-editions';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
+import { noteVisit } from '@/lib/usage';
 import page from '@/components/Page.module.css';
 import styles from './account.module.css';
 
@@ -17,11 +18,12 @@ export const metadata: Metadata = { title: 'Account' };
  * section that implies one is coming next week.
  *
  * There is no "edit" anywhere on this page and there is nothing to edit. Seats
- * are managed by BTS, and the write surface of this app is two methods, neither
+ * are managed by BTS, and the write surface of this app is three methods, none
  * of which is here.
  */
 export default async function AccountPage() {
   const repositories = await requireClientRepositories();
+  noteVisit(repositories, 'account');
   const ctx = readContext();
 
   const [edition, subscription, acknowledgements] = await Promise.all([

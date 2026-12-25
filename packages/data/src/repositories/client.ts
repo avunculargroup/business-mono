@@ -586,15 +586,37 @@ export interface ClientAccountRepository {
 }
 
 // ============================================================
-// The only two writes in the application
+// The only three writes in the application
 // ============================================================
 
 /**
- * Both are deliberately narrow, and neither accepts free text.
+ * The sections a visit can be recorded against: the route keys an edition
+ * selects from, plus the Reference hub. A closed list, mirrored by a CHECK
+ * constraint in `20261214100000_client_usage_counts.sql` —
+ * `apps/client/lib/usage.test.ts` fails if the two disagree.
+ */
+export const CLIENT_SECTIONS = [
+  'brief',
+  'reference',
+  'editions',
+  'indicators',
+  'signals',
+  'register',
+  'library',
+  'prepare',
+  'account',
+] as const;
+
+export type ClientSection = (typeof CLIENT_SECTIONS)[number];
+
+/**
+ * All three are deliberately narrow, and none accepts free text.
  *
- * If a third write appears here, that is the moment to ask whether the
- * not-advice boundary is still enforced by architecture or has quietly become a
- * thing people remember.
+ * The third, `recordVisit`, arrived for the go/no-go usage counts (Dec 2026).
+ * It passed the test the comment here used to pose — is the boundary still
+ * architectural? — because its only argument is a member of a closed list and
+ * the table behind it has no column a sentence could land in. A fourth write
+ * is the moment to ask again.
  */
 export interface ClientWriteRepository {
   acknowledgeDisclosure(input: {
@@ -610,6 +632,12 @@ export interface ClientWriteRepository {
     factSnapshot: Fact[];
     event: 'created' | 'facts_refreshed' | 'exported';
   }): Promise<void>;
+
+  /**
+   * That this seat opened this section today. A count, never content: no path,
+   * no query string, no referrer. A repeat the same day is a no-op.
+   */
+  recordVisit(section: ClientSection): Promise<void>;
 }
 
 // ============================================================

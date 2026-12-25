@@ -1358,6 +1358,49 @@ export type Database = {
         }
         Relationships: []
       }
+      client_section_visits: {
+        Row: {
+          account_id: string
+          client_user_id: string
+          id: string
+          section: string
+          visited_at: string
+          visited_on: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          client_user_id?: string
+          id?: string
+          section: string
+          visited_at?: string
+          visited_on?: string
+        }
+        Update: {
+          account_id?: string
+          client_user_id?: string
+          id?: string
+          section?: string
+          visited_at?: string
+          visited_on?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_section_visits_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "client_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_section_visits_client_user_id_fkey"
+            columns: ["client_user_id"]
+            isOneToOne: false
+            referencedRelation: "client_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       client_users: {
         Row: {
           account_id: string
@@ -6740,6 +6783,7 @@ export type Database = {
         Row: {
           account_id: string
           artefact_type: string
+          client_user_id: string | null
           event: string
           fact_snapshot: NonNullable<Json>
           generated_at: string
@@ -6751,6 +6795,7 @@ export type Database = {
         Insert: {
           account_id: string
           artefact_type: string
+          client_user_id?: string | null
           event?: string
           fact_snapshot?: NonNullable<Json>
           generated_at?: string
@@ -6761,6 +6806,7 @@ export type Database = {
         Update: {
           account_id?: string
           artefact_type?: string
+          client_user_id?: string | null
           event?: string
           fact_snapshot?: NonNullable<Json>
           generated_at?: string
@@ -9961,6 +10007,17 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      v_client_brief_weekly: {
+        Row: {
+          active_seats: number | null
+          brief_share: number | null
+          client_type: string | null
+          seats_opened_brief: number | null
+          week: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       v_client_subscriptions: {
         Row: {
           active_seats: number | null
@@ -9971,6 +10028,26 @@ export type Database = {
           last_seen_at: string | null
           subscription_renews_at: string | null
           subscription_status: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      v_client_usage: {
+        Row: {
+          account_days_28d: number | null
+          account_id: string | null
+          account_name: string | null
+          active_days_28d: number | null
+          brief_days_28d: number | null
+          client_type: string | null
+          client_user_id: string | null
+          full_name: string | null
+          last_seen_at: string | null
+          packs_exported_28d: number | null
+          packs_exported_total: number | null
+          prepare_days_28d: number | null
+          reference_days_28d: number | null
+          seat_status: string | null
         }
         ComputedFields: never
         Relationships: []

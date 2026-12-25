@@ -1298,6 +1298,32 @@ The launch plan's "Remove the Directory" and "How we make money" tasks. The page
   and coaching, and no referral fees or paid placement. The arrangements table, which read
   `commercial_relationships` (no rows live), is gone with the grant.
 
+### 2026-12-14 — usage counts for the go/no-go review
+
+The launch plan's go/no-go asks whether half of trustees open the Brief weekly, and nothing could
+answer it: `last_seen_at` sat on every seat and nothing wrote it, and `recordGeneration` had an
+`'exported'` event that no code called.
+
+- **A third write, `recordVisit(section)`.** The write surface's own comment said a third method
+  is the moment to check the boundary is still architectural. It is: the only argument is a
+  member of `CLIENT_SECTIONS`, a closed list mirrored by a CHECK constraint, and
+  `client_section_visits` has no other text column. `lib/usage.test.ts` reads the migration and
+  fails if the list drifts, if a second text column appears, or if a gated page stops counting.
+  The contract suite now expects three writes.
+- **One row per seat, section and UTC day.** A repeat the same day hits the unique index and is
+  dropped, so the table counts days a section was opened, which is the unit the metric needs.
+  Recorded in each page's server component inside `after()`, never in middleware, which also
+  sees `<Link>` prefetches. Best-effort: a failed count is swallowed rather than breaking a page.
+- **`last_seen_at` is set by a definer trigger** on the visit insert. Subscribers get no UPDATE
+  on `client_users`, which would let a seat change its own status.
+- **Pack exports reuse `prepare_generations`.** The page binds `recordPackExport` to the template
+  slug and `PackEditor` calls it with no arguments, on markdown export and on print. The server
+  re-resolves the template and facts. A nullable `client_user_id` makes it per seat; the insert
+  policy now pins it to `auth.uid()`.
+- **Read it from** `v_client_usage` (per seat, 28 days) and `v_client_brief_weekly` (per ISO
+  week and edition; filter `client_type = 'smsf'` for trustees). Both are team-only in practice.
+  `active_seats` in the weekly view is today's count, because seat history is not kept.
+
 ### 2026-12-19 — the Brief opens at the top after the Service Statement
 
 Found in the invite phone test. The statement's button sits at the foot of a long page, and

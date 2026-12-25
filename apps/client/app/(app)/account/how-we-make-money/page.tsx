@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
+import { requireClientRepositories } from '@/lib/repositories';
+import { noteVisit } from '@/lib/usage';
 import page from '@/components/Page.module.css';
 
 export const metadata: Metadata = { title: 'How we make money' };
@@ -17,7 +19,11 @@ export const metadata: Metadata = { title: 'How we make money' };
  * constraint say the same thing.
  */
 export default async function HowWeMakeMoneyPage() {
-  const edition = await requireClientEdition();
+  const [repositories, edition] = await Promise.all([
+    requireClientRepositories(),
+    requireClientEdition(),
+  ]);
+  noteVisit(repositories, 'account');
 
   return (
     <>

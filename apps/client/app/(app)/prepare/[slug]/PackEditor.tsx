@@ -44,6 +44,11 @@ import styles from '../prepare.module.css';
  * nowhere else. There is no save button, no unsaved-changes modal, and no
  * network call in this file — `lib/prepare/prose.test.ts` asserts the last of
  * those over the source.
+ *
+ * The one thing that leaves is `onExport`, a server action the page binds to
+ * the template slug before handing it down. It is called with no arguments, so
+ * an export tells the server *that* a pack went out and nothing about what it
+ * said. `lib/usage.test.ts` asserts the call carries nothing.
  */
 export function PackEditor({
   template,
@@ -53,6 +58,7 @@ export function PackEditor({
   identity,
   informationNotice,
   initialPackId,
+  onExport,
 }: {
   template: PrepareTemplate;
   facts: Fact[];
@@ -61,6 +67,7 @@ export function PackEditor({
   identity: CompanyIdentity | null;
   informationNotice: string;
   initialPackId?: string;
+  onExport?: () => Promise<void>;
 }) {
   const [pack, setPack] = useState<StoredPack | null>(null);
   const [responses, setResponses] = useState<Map<string, StoredResponse>>(new Map());
@@ -211,6 +218,7 @@ export function PackEditor({
         informationNotice={informationNotice}
         citations={citations}
         findingCitations={findingCitations}
+        {...(onExport ? { onExport } : {})}
       />
     </>
   );
@@ -408,6 +416,7 @@ function Toolbar({
   informationNotice,
   citations,
   findingCitations,
+  onExport,
 }: {
   pack: StoredPack;
   template: PrepareTemplate;
@@ -419,7 +428,14 @@ function Toolbar({
   informationNotice: string;
   citations: StoredCitation[];
   findingCitations: StoredFindingCitation[];
+  onExport?: () => Promise<void>;
 }) {
+  // Counted, never described: no argument goes with it. A count that fails is
+  // a missing row; it must not interrupt an export.
+  function countExport() {
+    onExport?.().catch(() => {});
+  }
+
   function download(filename: string, contents: string, type: string) {
     // A blob and an object URL. The bytes never leave the browser — there is
     // no upload step and no server round trip, which is the point.
@@ -447,6 +463,7 @@ function Toolbar({
     });
 
     download(`${pack.templateSlug}-${pack.id.slice(0, 8)}.md`, markdown, 'text/markdown');
+    countExport();
   }
 
   async function downloadWorkingCopy() {
@@ -474,7 +491,10 @@ function Toolbar({
       <button
         type="button"
         className={`${styles.action} ${styles.secondary}`}
-        onClick={() => window.print()}
+        onClick={() => {
+          window.print();
+          countExport();
+        }}
       >
         Print or save as PDF
       </button>
