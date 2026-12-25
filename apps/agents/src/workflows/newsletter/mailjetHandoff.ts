@@ -158,7 +158,7 @@ export async function handOffToMailjet(
       runId,
       signalNumber,
       kind: 'mailjet_ready',
-      message: `${email.subject} is ready in Mailjet\n\nIt's a draft campaign to your subscriber list, and nothing has gone to readers. In Mailjet, open the draft, send yourself a test, then send it or schedule it for Tuesday morning.`,
+      message: `${email.subject} is ready in Mailjet\n\nIt's a draft campaign to your subscriber list, and nothing has gone to readers. In HQ's newsletter review, send yourself a test, then send it or schedule it for Tuesday morning. You can do the same in Mailjet.`,
       buttonHref: MAILJET_APP_URL,
     });
     return 'created';

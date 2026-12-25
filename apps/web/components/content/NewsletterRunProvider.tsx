@@ -32,6 +32,12 @@ export interface NewsletterRun {
   shortlist: unknown;
   publication_name: string | null;
   mailjet_handoff: boolean | null;
+  mailjet_draft_id: string | null;
+  mailjet_test_sent_at: string | null;
+  mailjet_test_recipients: string[] | null;
+  mailjet_scheduled_for: string | null;
+  mailjet_sent_at: string | null;
+  mailjet_recipient_count: number | null;
 }
 
 export interface NewsletterRunState {
@@ -70,10 +76,15 @@ export function NewsletterRunProvider({ children }: { children: React.ReactNode 
     const { data } = await supabase
       .from('newsletter_runs')
       .select(
-        'workflow_run_id, status, time_range, started_at, gate_message, gate_draft_markdown, notes, pending_decision, shortlist, publication_name, mailjet_handoff',
+        'workflow_run_id, status, time_range, started_at, gate_message, gate_draft_markdown, notes, pending_decision, shortlist, publication_name, mailjet_handoff, mailjet_draft_id, mailjet_test_sent_at, mailjet_test_recipients, mailjet_scheduled_for, mailjet_sent_at, mailjet_recipient_count',
       )
       .or(
-        `and(status.in.(${ACTIVE_STATUSES.join(',')}),started_at.gt.${activeCutoff}),and(status.in.(${NOTICE_STATUSES.join(',')}),started_at.gt.${cutoff})`,
+        [
+          `and(status.in.(${ACTIVE_STATUSES.join(',')}),started_at.gt.${activeCutoff})`,
+          `and(status.in.(${NOTICE_STATUSES.join(',')}),started_at.gt.${cutoff})`,
+          // An issue in Mailjet stays until it is sent, then for a day after.
+          `and(status.eq.completed,mailjet_draft_id.not.is.null,started_at.gt.${activeCutoff},or(mailjet_sent_at.is.null,mailjet_sent_at.gt.${cutoff}))`,
+        ].join(','),
       )
       .order('started_at', { ascending: false })
       .limit(1)

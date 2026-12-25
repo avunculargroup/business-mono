@@ -19,15 +19,24 @@ export function NewsletterInboxRow({ href, selected }: { href: string; selected:
   const { run, stepLabel, sentDecision } = useNewsletterRun();
   if (!run) return null;
 
-  const waiting = GATE_STATUSES.includes(run.status) && sentDecision === null;
+  // In Mailjet: waiting for you to send it, scheduled, or sent.
+  const inMailjet = run.status === 'completed' && Boolean(run.mailjet_draft_id);
+  const mailjetLine = run.mailjet_sent_at
+    ? 'Sent'
+    : run.mailjet_scheduled_for
+      ? 'Scheduled in Mailjet'
+      : 'In Mailjet, ready to send';
+  const waiting = (GATE_STATUSES.includes(run.status) && sentDecision === null) || (inMailjet && !run.mailjet_sent_at && !run.mailjet_scheduled_for);
   const notice = NOTICE_STATUSES.includes(run.status);
   const line = notice
     ? run.status === 'failed'
       ? "Couldn't be finished"
       : 'No stories to run'
-    : waiting
-      ? WAITING_LABEL[run.status]
-      : (stepLabel ?? (sentDecision ? SENT_LABEL[sentDecision] : null) ?? 'Working on it');
+    : inMailjet
+      ? mailjetLine
+      : waiting
+        ? WAITING_LABEL[run.status]
+        : (stepLabel ?? (sentDecision ? SENT_LABEL[sentDecision] : null) ?? 'Working on it');
 
   return (
     <div>

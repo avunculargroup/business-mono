@@ -15,6 +15,7 @@ import {
   stepOf,
 } from '@/lib/content/newsletterReview';
 import { GATE_STATUSES, NOTICE_STATUSES, useNewsletterRun, type NewsletterRun } from './NewsletterRunProvider';
+import { NewsletterMailjet } from './NewsletterMailjet';
 import styles from './NewsletterReview.module.css';
 
 // The newsletter run in the inbox's draft pane (/content?item=newsletter-review).
@@ -93,6 +94,11 @@ export function NewsletterReview() {
         {(run.notes ?? run.gate_message) && <p className={styles.reason}>{run.notes ?? run.gate_message}</p>}
       </div>
     );
+  }
+
+  // Step 4: the issue is a draft campaign in Mailjet, to test, schedule or send.
+  if (run.status === 'completed' && run.mailjet_draft_id) {
+    return <NewsletterMailjet key={run.workflow_run_id} run={run} edition={editionLine(run)} Steps={Steps} />;
   }
 
   const passedGate1 = run.gate_message != null;
@@ -268,7 +274,7 @@ function GateReview({ run, onSent }: { run: NewsletterRun; onSent: (decision: st
       </header>
       <Steps step={3} />
       {run.mailjet_handoff && (
-        <p className={styles.quiet}>It goes to Mailjet as a draft campaign. Nothing reaches subscribers until you send it there.</p>
+        <p className={styles.quiet}>It goes to Mailjet as a draft campaign. Nothing reaches subscribers until you send it from here or from Mailjet.</p>
       )}
 
       {sections.length === 0 && run.gate_message && <p className={styles.message}>{readableGateMessage(run.gate_message)}</p>}

@@ -307,3 +307,60 @@
   color: var(--color-stage-warm-fg);
   font-size: var(--text-sm);
 }
+
+/* Step 4, in Mailjet: who it goes to, the test, and the send. */
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.facts dt {
+  color: var(--color-text-secondary);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.input {
+  width: 100%;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-family: inherit;
+  font-size: var(--text-base);
+  color: var(--color-text-primary);
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.inline {
+  display: flex;
+  gap: var(--space-2);
+  align-items: stretch;
+}
+
+.inline .input {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 767px) {
+  .inline {
+    flex-direction: column;
+  }
+
+  .input {
+    min-height: 48px;
+  }
+}
