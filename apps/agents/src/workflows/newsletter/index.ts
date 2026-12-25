@@ -132,6 +132,10 @@ const log = createLogger('newsletter');
 // model (model_configs), whose thinking counts against that cap, so the
 // shortlist was cut off mid-answer (finish reason "length", 25 Dec 2026).
 const REX_NEWSLETTER_MAX_OUTPUT_TOKENS = 32768;
+// Charlie's default is 16,384 on the same kind of model. All five story drafts
+// came back empty on 25 Dec 2026 while the short intro came through, which
+// fits the same cause, so his newsletter drafting gets the same room as Rex.
+const CHARLIE_NEWSLETTER_MAX_OUTPUT_TOKENS = 32768;
 
 // ── Step 1: Ingest & retrieve ────────────────────────────────────────────────
 const retrieveStep = createStep({
@@ -440,6 +444,7 @@ ${NO_TOOL_INSTRUCTION}`;
   for (let attempt = 1; attempt <= DRAFT_ATTEMPTS; attempt++) {
     const response = await charlie.generate([{ role: 'user', content: prompt }], {
       requestContext: stepRequestContext('newsletter.draft_generation'),
+      modelSettings: { maxOutputTokens: CHARLIE_NEWSLETTER_MAX_OUTPUT_TOKENS },
       structuredOutput: {
         schema: storyDraftSchema,
         errorStrategy: 'fallback',
@@ -491,6 +496,7 @@ outro: a brief sign-off.
 No exclamation marks. Voice: ${voiceFor(input)} ${NO_TOOL_INSTRUCTION}`;
         const response = await charlie.generate([{ role: 'user', content: prompt }], {
           requestContext: stepRequestContext('newsletter.draft_generation'),
+          modelSettings: { maxOutputTokens: CHARLIE_NEWSLETTER_MAX_OUTPUT_TOKENS },
           structuredOutput: {
             schema: introOutroSchema,
             errorStrategy: 'fallback',
