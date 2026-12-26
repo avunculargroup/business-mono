@@ -12,11 +12,11 @@ import {
   scheduleCampaign,
   sendCampaign,
   sendTest,
-  syncUnsubTokens,
   zonedLocalToDate,
   type CampaignSummary,
   type MailjetKeys,
 } from '@/lib/newsletter/mailjetCampaign';
+import { syncUnsubTokens } from '@/lib/newsletter/mailjetContacts';
 
 // The Treasury Note's last step, after the issue is in Mailjet as a draft:
 // send a test, schedule it or send it, each from a director's own press in

@@ -10,8 +10,8 @@ const { redirect, unsubscribeContact } = vi.hoisted(() => ({
 vi.mock('next/navigation', () => ({ redirect }));
 vi.mock('@/lib/newsletter/mailjetCampaign', () => ({
   mailjetKeysFromEnv: () => ({ apiKey: 'k', secretKey: 'sec' }),
-  unsubscribeContact,
 }));
+vi.mock('@/lib/newsletter/mailjetContacts', () => ({ unsubscribeContact }));
 
 import { unsubscribe } from './actions';
 

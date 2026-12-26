@@ -1,7 +1,8 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { mailjetKeysFromEnv, unsubscribeContact } from '@/lib/newsletter/mailjetCampaign';
+import { mailjetKeysFromEnv } from '@/lib/newsletter/mailjetCampaign';
+import { unsubscribeContact } from '@/lib/newsletter/mailjetContacts';
 import { readUnsubToken } from '@/lib/newsletter/unsubscribeToken';
 
 /**
