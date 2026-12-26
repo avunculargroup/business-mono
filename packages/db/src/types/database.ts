@@ -5093,6 +5093,8 @@ export type Database = {
           gate_message: string | null
           id: string
           mailjet_draft_id: string | null
+          mailjet_draft_requested_at: string | null
+          mailjet_handoff_error: string | null
           mailjet_handed_off_at: string | null
           mailjet_handoff: boolean
           mailjet_recipient_count: number | null
@@ -5132,6 +5134,8 @@ export type Database = {
           gate_message?: string | null
           id?: string
           mailjet_draft_id?: string | null
+          mailjet_draft_requested_at?: string | null
+          mailjet_handoff_error?: string | null
           mailjet_handed_off_at?: string | null
           mailjet_handoff?: boolean
           mailjet_recipient_count?: number | null
@@ -5170,6 +5174,8 @@ export type Database = {
           gate_message?: string | null
           id?: string
           mailjet_draft_id?: string | null
+          mailjet_draft_requested_at?: string | null
+          mailjet_handoff_error?: string | null
           mailjet_handed_off_at?: string | null
           mailjet_handoff?: boolean
           mailjet_recipient_count?: number | null

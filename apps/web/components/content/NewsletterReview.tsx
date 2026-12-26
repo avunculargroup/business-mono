@@ -16,6 +16,7 @@ import {
 } from '@/lib/content/newsletterReview';
 import { GATE_STATUSES, NOTICE_STATUSES, useNewsletterRun, type NewsletterRun } from './NewsletterRunProvider';
 import { NewsletterMailjet } from './NewsletterMailjet';
+import { NewsletterMailjetMissing } from './NewsletterMailjetMissing';
 import { NewsletterIssueBar } from './NewsletterIssueBar';
 import styles from './NewsletterReview.module.css';
 
@@ -101,6 +102,11 @@ export function NewsletterReview() {
   // Step 4: the issue is a draft campaign in Mailjet, to test, schedule or send.
   if (run.status === 'completed' && run.mailjet_draft_id) {
     return <NewsletterMailjet key={run.workflow_run_id} run={run} edition={editionLine(run)} Steps={Steps} />;
+  }
+
+  // Saved, but the draft campaign wasn't made in Mailjet: offer to make it.
+  if (run.status === 'completed' && run.mailjet_handoff) {
+    return <NewsletterMailjetMissing key={run.workflow_run_id} run={run} edition={editionLine(run)} Steps={Steps} />;
   }
 
   const passedGate1 = run.gate_message != null;

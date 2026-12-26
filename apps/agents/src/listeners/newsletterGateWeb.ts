@@ -1,6 +1,7 @@
 import { createRealtimeClient } from '@platform/db';
 import { resumeNewsletterRun, gateStepForStatus } from '../workflows/startNewsletterRun.js';
 import { gate1ResumeSchema, gate2ResumeSchema } from '../workflows/newsletter/schemas.js';
+import { handOffToMailjet } from '../workflows/newsletter/mailjetHandoff.js';
 import type { Gate1Resume, Gate2Resume } from '../workflows/newsletter/schemas.js';
 import { subscribeWithReconnect } from './lib/realtimeChannel.js';
 import { createLogger } from '../lib/logger.js';
@@ -11,6 +12,8 @@ const log = createLogger('newsletter-gate-web');
 // agents server over HTTP, so it writes the director's decision into
 // newsletter_runs.pending_decision; this listener reacts via Supabase Realtime
 // and resumes the workflow — the web mirror of newsletterGate.ts (Signal).
+// The same listener makes a missed Mailjet draft when HQ asks for one
+// (newsletter_runs.mailjet_draft_requested_at on a completed run).
 
 const supabase = createRealtimeClient();
 
@@ -21,6 +24,10 @@ export interface NewsletterRunRow {
   workflow_run_id: string;
   status: string;
   pending_decision: unknown;
+  mailjet_draft_requested_at?: string | null;
+  mailjet_draft_id?: string | null;
+  content_item_id?: string | null;
+  requested_by_signal?: string | null;
 }
 
 /**
@@ -55,6 +62,10 @@ function isSuspended(status: string): status is SuspendedStatus {
  * workflow. Exported for unit testing.
  */
 export async function handleGateRow(row: NewsletterRunRow): Promise<void> {
+  if (row.status === 'completed' && row.mailjet_draft_requested_at) {
+    await handleDraftRequest(row);
+    return;
+  }
   if (row.pending_decision == null || !isSuspended(row.status)) return;
 
   const resumeData = validateWebDecision(row.status, row.pending_decision);
@@ -85,6 +96,31 @@ export async function handleGateRow(row: NewsletterRunRow): Promise<void> {
     runId: row.workflow_run_id,
     resumeData,
     step: gateStepForStatus(row.status),
+  });
+}
+
+/**
+ * Make the Mailjet draft for a completed run whose hand-off made none, when HQ
+ * asks. Claims the request with a conditional clear so it runs once, then runs
+ * the same hand-off as a finishing run. The hand-off only ever makes a draft.
+ */
+export async function handleDraftRequest(row: NewsletterRunRow): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = supabase as unknown as { from: (t: string) => any };
+  const { data: claimed } = await db
+    .from('newsletter_runs')
+    .update({ mailjet_draft_requested_at: null })
+    .eq('workflow_run_id', row.workflow_run_id)
+    .not('mailjet_draft_requested_at', 'is', null)
+    .select('workflow_run_id');
+  if (!claimed || claimed.length === 0) return;
+  if (row.mailjet_draft_id || !row.content_item_id) return;
+
+  log.info({ runId: row.workflow_run_id }, 'making the Mailjet draft HQ asked for');
+  await handOffToMailjet({
+    runId: row.workflow_run_id,
+    contentItemId: row.content_item_id,
+    signalNumber: row.requested_by_signal ?? null,
   });
 }
 

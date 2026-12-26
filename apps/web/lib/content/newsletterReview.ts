@@ -150,7 +150,7 @@ export function issueStage(run: RunStanding): string {
     case 'completed':
       if (run.mailjet_sent_at) return 'Sent';
       if (run.mailjet_scheduled_for) return 'Scheduled';
-      return 'In Mailjet';
+      return run.mailjet_draft_id ? 'In Mailjet' : 'Not in Mailjet';
     default:
       return run.status;
   }
@@ -165,7 +165,6 @@ export function discardBlock(run: RunStanding): string | null {
   if (run.status === 'completed') {
     if (run.mailjet_sent_at) return 'It has already been sent.';
     if (run.mailjet_scheduled_for) return 'It is scheduled. Cancel the schedule first.';
-    if (!run.mailjet_draft_id) return "It's still being handed to Mailjet.";
     return null;
   }
   if (['suspended_gate1', 'suspended_gate2', 'suspended_hold', 'failed', 'no_stories'].includes(run.status)) return null;

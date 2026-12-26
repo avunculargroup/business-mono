@@ -111,6 +111,7 @@ describe('issueStage', () => {
     expect(issueStage({ status: 'suspended_gate1' })).toBe('Pick stories');
     expect(issueStage({ status: 'suspended_gate2' })).toBe('Final review');
     expect(issueStage({ status: 'completed', mailjet_draft_id: '1' })).toBe('In Mailjet');
+    expect(issueStage({ status: 'completed', mailjet_draft_id: null })).toBe('Not in Mailjet');
     expect(issueStage({ status: 'completed', mailjet_draft_id: '1', mailjet_scheduled_for: '2026-12-28T20:00:00Z' })).toBe('Scheduled');
     expect(issueStage({ status: 'completed', mailjet_draft_id: '1', mailjet_sent_at: '2026-12-28T20:00:00Z' })).toBe('Sent');
   });
@@ -122,6 +123,7 @@ describe('discardBlock', () => {
     expect(discardBlock({ status: 'suspended_hold' })).toBeNull();
     expect(discardBlock({ status: 'failed' })).toBeNull();
     expect(discardBlock({ status: 'completed', mailjet_draft_id: '42' })).toBeNull();
+    expect(discardBlock({ status: 'completed', mailjet_draft_id: null })).toBeNull();
   });
 
   it('says why a running, scheduled or sent issue cannot be discarded', () => {

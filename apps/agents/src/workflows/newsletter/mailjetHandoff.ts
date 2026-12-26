@@ -9,7 +9,9 @@
  *
  * Best-effort, like the gate emails: it never throws, so a Mailjet outage or a
  * missing key leaves the saved issue untouched and the run completed. Runs at
- * most once per run (mailjet_draft_id on the row).
+ * most once per run (mailjet_draft_id on the row). When it makes no draft it
+ * says why in mailjet_handoff_error, so HQ can offer "Make Mailjet draft"; the
+ * gate listener runs it again when HQ asks (mailjet_draft_requested_at).
  */
 
 import { supabase } from '@platform/db';
@@ -73,6 +75,15 @@ async function activeNotice(db: AnyClient): Promise<string | null> {
   }
 }
 
+/** Save why the hand-off made no draft, or clear it. Best-effort. */
+async function recordError(db: AnyClient, runId: string, error: string | null): Promise<void> {
+  try {
+    await db.from('newsletter_runs').update({ mailjet_handoff_error: error }).eq('workflow_run_id', runId);
+  } catch (err) {
+    log.warn({ err, runId }, 'could not record the Mailjet hand-off error (continuing)');
+  }
+}
+
 /** Record the hand-off in agent_activity. Best-effort. */
 async function logActivity(
   db: AnyClient,
@@ -113,11 +124,12 @@ export async function handOffToMailjet(
     const config = deps.config();
     if (!config) {
       const missing = deps.missing();
+      await recordError(db, runId, `The agents service is missing these Mailjet settings: ${missing.join(', ')}.`);
       await deps.notify({
         runId,
         signalNumber,
         kind: 'mailjet_not_set_up',
-        message: `${publication} is saved in HQ, but I couldn't make the draft campaign in Mailjet yet.\n\nHQ needs these settings on the agents service in Railway: ${missing.join(', ')}. Once they're in, the next issue goes to Mailjet as a draft by itself. For this one, you can copy the issue from HQ into Mailjet.`,
+        message: `${publication} is saved in HQ, but I couldn't make the draft campaign in Mailjet yet.\n\nHQ needs these settings on the agents service in Railway: ${missing.join(', ')}. Once they're in, press Make Mailjet draft on this issue in HQ's newsletter review, and later issues go to Mailjet by themselves.`,
       });
       return 'not_set_up';
     }
@@ -150,7 +162,11 @@ export async function handOffToMailjet(
 
     await db
       .from('newsletter_runs')
-      .update({ mailjet_draft_id: String(id), mailjet_handed_off_at: new Date().toISOString() })
+      .update({
+        mailjet_draft_id: String(id),
+        mailjet_handed_off_at: new Date().toISOString(),
+        mailjet_handoff_error: null,
+      })
       .eq('workflow_run_id', runId);
     await logActivity(db, { runId, contentItemId, status: 'auto', detail: { draft_id: id, list_id: config.listId } });
 
@@ -165,12 +181,13 @@ export async function handOffToMailjet(
   } catch (err) {
     log.warn({ err, runId }, 'Mailjet hand-off failed (continuing)');
     const reason = err instanceof Error ? err.message : String(err);
+    await recordError(db, runId, `Mailjet didn't take the draft: ${reason.slice(0, 300)}`);
     await logActivity(db, { runId, contentItemId, status: 'error', detail: { error: reason.slice(0, 300) } });
     await deps.notify({
       runId,
       signalNumber,
       kind: 'mailjet_failed',
-      message: `The issue is saved in HQ, but Mailjet didn't take the draft campaign.\n\nThe error was: ${reason.slice(0, 300)}\n\nYou can copy the issue from HQ into Mailjet for this week.`,
+      message: `The issue is saved in HQ, but Mailjet didn't take the draft campaign.\n\nThe error was: ${reason.slice(0, 300)}\n\nYou can try again with Make Mailjet draft in HQ's newsletter review.`,
     });
     return 'failed';
   }

@@ -2106,6 +2106,9 @@ CREATE TABLE newsletter_runs (
   -- Discarded in HQ (migration: 20261226100000_newsletter_runs_discard).
   discarded_at          TIMESTAMPTZ,
   discarded_by          UUID,
+  -- Missed Mailjet draft, made again from HQ (migration: 20261226110000_newsletter_mailjet_draft_request).
+  mailjet_draft_requested_at TIMESTAMPTZ,
+  mailjet_handoff_error TEXT,
   started_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   completed_at        TIMESTAMPTZ,
   updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
