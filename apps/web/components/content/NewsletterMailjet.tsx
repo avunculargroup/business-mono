@@ -13,6 +13,7 @@ import {
 } from '@/app/actions/newsletterMailjet';
 import { nextTuesdayMorning, sendTimeLabel, zonedLocalToDate, type CampaignSummary } from '@/lib/newsletter/mailjetCampaign';
 import type { NewsletterRun } from './NewsletterRunProvider';
+import { NewsletterIssueBar } from './NewsletterIssueBar';
 import styles from './NewsletterReview.module.css';
 
 // Step 4 of the newsletter review: the issue is a draft campaign in Mailjet.
@@ -71,6 +72,7 @@ export function NewsletterMailjet({ run, edition, Steps }: Props) {
   if (loadError) {
     return (
       <div className={styles.pane}>
+        <NewsletterIssueBar />
         <Header edition={edition} title="In Mailjet" />
         <Steps step={4} />
         <p className={styles.reason}>{loadError}</p>
@@ -86,6 +88,7 @@ export function NewsletterMailjet({ run, edition, Steps }: Props) {
   if (!campaign) {
     return (
       <div className={styles.pane}>
+        <NewsletterIssueBar />
         <Header edition={edition} title="In Mailjet" />
         <Steps step={4} />
         <p className={styles.progress} role="status">
@@ -109,6 +112,7 @@ export function NewsletterMailjet({ run, edition, Steps }: Props) {
 
   return (
     <div className={styles.pane}>
+      <NewsletterIssueBar />
       <Header edition={edition} title={title} />
       <Steps step={campaign.state === 'sent' ? 5 : 4} />
 

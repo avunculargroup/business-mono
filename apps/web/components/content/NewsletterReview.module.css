@@ -364,3 +364,55 @@
     min-height: 48px;
   }
 }
+
+/* The open issues to switch between, and Discard for the one shown. */
+.issueBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.issueList {
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.issueTab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  flex: none;
+  min-height: 44px;
+  padding: var(--space-1) var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font: inherit;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  text-align: left;
+}
+
+.issueTab[aria-current='true'] {
+  border-color: var(--color-text-primary);
+}
+
+.issueTab:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.issueTabStage {
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.issueTabDate {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}

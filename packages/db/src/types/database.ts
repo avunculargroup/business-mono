@@ -5085,6 +5085,8 @@ export type Database = {
           audience_context: string | null
           completed_at: string | null
           content_item_id: string | null
+          discarded_at: string | null
+          discarded_by: string | null
           editorial_scores: Json | null
           from_bts: Json | null
           gate_draft_markdown: string | null
@@ -5122,6 +5124,8 @@ export type Database = {
           audience_context?: string | null
           completed_at?: string | null
           content_item_id?: string | null
+          discarded_at?: string | null
+          discarded_by?: string | null
           editorial_scores?: Json | null
           from_bts?: Json | null
           gate_draft_markdown?: string | null
@@ -5158,6 +5162,8 @@ export type Database = {
           audience_context?: string | null
           completed_at?: string | null
           content_item_id?: string | null
+          discarded_at?: string | null
+          discarded_by?: string | null
           editorial_scores?: Json | null
           from_bts?: Json | null
           gate_draft_markdown?: string | null

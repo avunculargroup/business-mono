@@ -123,3 +123,54 @@ export function readableGateMessage(message: string | null): string {
     .join('\n')
     .trim();
 }
+
+/** The fields of a run that say where it stands and whether it can be discarded. */
+export interface RunStanding {
+  status: string;
+  mailjet_draft_id?: string | null;
+  mailjet_scheduled_for?: string | null;
+  mailjet_sent_at?: string | null;
+}
+
+/** A few words on where an issue stands, for the list of open issues. */
+export function issueStage(run: RunStanding): string {
+  switch (run.status) {
+    case 'running':
+      return 'Working';
+    case 'suspended_gate1':
+      return 'Pick stories';
+    case 'suspended_gate2':
+      return 'Final review';
+    case 'suspended_hold':
+      return 'On hold';
+    case 'failed':
+      return 'Failed';
+    case 'no_stories':
+      return 'No stories';
+    case 'completed':
+      if (run.mailjet_sent_at) return 'Sent';
+      if (run.mailjet_scheduled_for) return 'Scheduled';
+      return 'In Mailjet';
+    default:
+      return run.status;
+  }
+}
+
+/**
+ * Whether HQ offers Discard, and if not, why. A run mid-step can't be stopped,
+ * and a sent or scheduled issue is already on its way to subscribers.
+ */
+export function discardBlock(run: RunStanding): string | null {
+  if (run.status === 'running') return "It's still working. Discard it once it stops at a review step.";
+  if (run.status === 'completed') {
+    if (run.mailjet_sent_at) return 'It has already been sent.';
+    if (run.mailjet_scheduled_for) return 'It is scheduled. Cancel the schedule first.';
+    if (!run.mailjet_draft_id) return "It's still being handed to Mailjet.";
+    return null;
+  }
+  if (['suspended_gate1', 'suspended_gate2', 'suspended_hold', 'failed', 'no_stories'].includes(run.status)) return null;
+  return "This issue can't be discarded.";
+}
+
+/** Statuses that also move to 'cancelled' when discarded, so the run can't be resumed. */
+export const DISCARD_CANCELS = ['suspended_gate1', 'suspended_gate2', 'suspended_hold'];

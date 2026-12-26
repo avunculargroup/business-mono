@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseScorecard, readShortlist, readableGateMessage, splitIssue, stepOf } from './newsletterReview';
+import { discardBlock, issueStage, parseScorecard, readShortlist, readableGateMessage, splitIssue, stepOf } from './newsletterReview';
 
 const gate2Message = [
   'Newsletter ready for review',
@@ -103,5 +103,30 @@ describe('readableGateMessage', () => {
     expect(out).toContain('Editorial scorecard:');
     expect(out).not.toContain('Reply');
     expect(out).not.toContain('"publish"');
+  });
+});
+
+describe('issueStage', () => {
+  it('names each step in plain words', () => {
+    expect(issueStage({ status: 'suspended_gate1' })).toBe('Pick stories');
+    expect(issueStage({ status: 'suspended_gate2' })).toBe('Final review');
+    expect(issueStage({ status: 'completed', mailjet_draft_id: '1' })).toBe('In Mailjet');
+    expect(issueStage({ status: 'completed', mailjet_draft_id: '1', mailjet_scheduled_for: '2026-12-28T20:00:00Z' })).toBe('Scheduled');
+    expect(issueStage({ status: 'completed', mailjet_draft_id: '1', mailjet_sent_at: '2026-12-28T20:00:00Z' })).toBe('Sent');
+  });
+});
+
+describe('discardBlock', () => {
+  it('lets an issue at a review step, a failed run or an unsent Mailjet draft be discarded', () => {
+    expect(discardBlock({ status: 'suspended_gate1' })).toBeNull();
+    expect(discardBlock({ status: 'suspended_hold' })).toBeNull();
+    expect(discardBlock({ status: 'failed' })).toBeNull();
+    expect(discardBlock({ status: 'completed', mailjet_draft_id: '42' })).toBeNull();
+  });
+
+  it('says why a running, scheduled or sent issue cannot be discarded', () => {
+    expect(discardBlock({ status: 'running' })).toMatch(/still working/);
+    expect(discardBlock({ status: 'completed', mailjet_draft_id: '42', mailjet_scheduled_for: 'x' })).toMatch(/Cancel the schedule/);
+    expect(discardBlock({ status: 'completed', mailjet_draft_id: '42', mailjet_sent_at: 'x' })).toMatch(/already been sent/);
   });
 });

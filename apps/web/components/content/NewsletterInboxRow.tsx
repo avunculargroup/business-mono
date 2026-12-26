@@ -16,7 +16,7 @@ const WAITING_LABEL: Record<string, string> = {
 /** The newsletter run pinned at the top of the inbox list, while there is one.
  *  It opens the review in the draft pane, like any other draft. */
 export function NewsletterInboxRow({ href, selected }: { href: string; selected: boolean }) {
-  const { run, stepLabel, sentDecision } = useNewsletterRun();
+  const { run, runs, stepLabel, sentDecision } = useNewsletterRun();
   if (!run) return null;
 
   // In Mailjet: waiting for you to send it, scheduled, or sent.
@@ -49,7 +49,10 @@ export function NewsletterInboxRow({ href, selected }: { href: string; selected:
                 <Newspaper size={16} strokeWidth={1.5} aria-hidden="true" />
                 <span className={styles.titleText}>{run.publication_name ?? 'Newsletter'}</span>
               </span>
-              <span className={styles.excerpt}>{line}</span>
+              <span className={styles.excerpt}>
+                {line}
+                {runs.length > 1 ? ` · ${runs.length} open issues` : ''}
+              </span>
               <span className={styles.chips}>
                 <StatusChip
                   label={editionLine({ ...run, publication_name: 'Newsletter' })}
