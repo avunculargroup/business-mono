@@ -1186,81 +1186,6 @@ export type Database = {
           },
         ]
       }
-      client_invites: {
-        Row: {
-          accepted_at: string | null
-          accepted_by: string | null
-          account_id: string
-          created_at: string
-          created_by: string | null
-          email: string
-          expires_at: string
-          full_name: string
-          id: string
-          revoked_at: string | null
-          role: string
-          token_hash: string
-        }
-        ComputedFields: never
-        Insert: {
-          accepted_at?: string | null
-          accepted_by?: string | null
-          account_id: string
-          created_at?: string
-          created_by?: string | null
-          email: string
-          expires_at: string
-          full_name: string
-          id?: string
-          revoked_at?: string | null
-          role?: string
-          token_hash: string
-        }
-        Update: {
-          accepted_at?: string | null
-          accepted_by?: string | null
-          account_id?: string
-          created_at?: string
-          created_by?: string | null
-          email?: string
-          expires_at?: string
-          full_name?: string
-          id?: string
-          revoked_at?: string | null
-          role?: string
-          token_hash?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "client_invites_account_id_fkey"
-            columns: ["account_id"]
-            isOneToOne: false
-            referencedRelation: "client_accounts"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "client_invites_account_id_fkey"
-            columns: ["account_id"]
-            isOneToOne: false
-            referencedRelation: "v_client_subscriptions"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "client_invites_account_id_fkey"
-            columns: ["account_id"]
-            isOneToOne: false
-            referencedRelation: "v_client_usage"
-            referencedColumns: ["account_id"]
-          },
-          {
-            foreignKeyName: "client_invites_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "team_members"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       client_glossary_entries: {
         Row: {
           aliases: string[]
@@ -1413,6 +1338,81 @@ export type Database = {
             columns: ["publisher_id"]
             isOneToOne: false
             referencedRelation: "publishers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_invites: {
+        Row: {
+          accepted_at: string | null
+          accepted_by: string | null
+          account_id: string
+          created_at: string
+          created_by: string | null
+          email: string
+          expires_at: string
+          full_name: string
+          id: string
+          revoked_at: string | null
+          role: string
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          account_id: string
+          created_at?: string
+          created_by?: string | null
+          email: string
+          expires_at: string
+          full_name: string
+          id?: string
+          revoked_at?: string | null
+          role?: string
+          token_hash: string
+        }
+        Update: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          account_id?: string
+          created_at?: string
+          created_by?: string | null
+          email?: string
+          expires_at?: string
+          full_name?: string
+          id?: string
+          revoked_at?: string | null
+          role?: string
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_invites_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "client_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_invites_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "v_client_subscriptions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_invites_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "v_client_usage"
+            referencedColumns: ["account_id"]
+          },
+          {
+            foreignKeyName: "client_invites_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
             referencedColumns: ["id"]
           },
         ]
