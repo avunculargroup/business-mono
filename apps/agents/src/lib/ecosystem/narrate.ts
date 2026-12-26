@@ -39,8 +39,14 @@ HARD RULES
 - No exclamation marks. Australian English. Capital B for the Bitcoin network, lowercase b for the currency.
 - A release is an event, not news of an improvement. A de-listing is an observation, not a verdict.
 
+RELEASES WITH NOTES
+- When payload.notes.highlights has items, the sentence also says what the release contains: after the version and date, add "; its notes list" and up to three of the highlights, shortened to plain words a non-technical reader can follow.
+- Pick the highlights that describe what changed for someone using the wallet. Skip dependency bumps, build, CI, test and translation items unless they are all there is.
+- Report the highlights as the vendor's description. Do not add what they mean, who they affect or why they matter.
+
 GOOD
 - "Coldcard released firmware 6.3.4 on 12 July."
+- "Sparrow released version 2.3.1 on 4 December; its notes list coin control on the send screen and a fix for Taproot signing on the Trezor Safe 5."
 - "Proof-of-reserves last attested 401 days ago, against an expected 90-day cadence."
 - "GHSA-xxxx-xxxx-xxxx affects versions below 2.1.0, rated high by the publisher."
 - "Entity X no longer appears on the AUSTRAC digital currency exchange register as of 14 July."
@@ -50,6 +56,7 @@ BAD
 - "This custodian may be insolvent." (a verdict the facts do not support)
 - "You are at risk until you patch." (advice)
 - "Good news for holders." (valence)
+- "Sparrow released 2.3.1, which makes Taproot signing on the Trezor Safe 5 work properly at last." (judgment the notes do not make)
 
 Return ONLY a JSON object matching the requested schema.`;
 

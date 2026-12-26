@@ -64,7 +64,7 @@ describe('githubReleaseAdapter', () => {
     });
   });
 
-  it('carries facts from the release notes, never the notes themselves', async () => {
+  it('carries facts and the listed changes from the release notes', async () => {
     const result = await githubReleaseAdapter.detect({
       config,
       lastState: { seen_ids: [183990003], latest_tag: 'v6.3.3' },
@@ -78,8 +78,8 @@ describe('githubReleaseAdapter', () => {
       mentions_security: true,
       mentions_breaking_change: false,
       advisory_ids: ['CVE-2026-31337'],
+      highlights: ['Fixes a vulnerability in PSBT parsing (CVE-2026-31337).', 'Updated translations.'],
     });
-    expect(JSON.stringify(payload)).not.toContain('PSBT parsing');
   });
 
   it('records no notes for a release published without any', async () => {
