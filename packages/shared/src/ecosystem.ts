@@ -228,6 +228,12 @@ export interface ReleaseNoteFacts {
   mentions_breaking_change: boolean;
   /** CVE and GHSA ids named in the notes, in canonical form. */
   advisory_ids: string[];
+  /**
+   * Up to six of the notes' own list items, cleaned of links, credits and
+   * markup, with any item that urges or rates dropped. Missing on changes
+   * recorded before highlights were read.
+   */
+  highlights?: string[];
 }
 
 export interface AdvisoryPayload {

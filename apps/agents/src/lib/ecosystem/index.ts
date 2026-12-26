@@ -18,6 +18,7 @@ import type { Json } from '@platform/db';
 import { createLogger } from '../logger.js';
 import { runDetection, type DetectionSummary } from './detect.js';
 import { runEnrichment, type EnrichmentSummary } from './enrich.js';
+import { runReleaseNotesBackfill } from './releaseNotesBackfill.js';
 
 const log = createLogger('ecosystem-scan');
 
@@ -60,6 +61,9 @@ async function logRun(result: EcosystemScanResult): Promise<void> {
 export async function runEcosystemScan(now: Date = new Date()): Promise<EcosystemScanResult> {
   try {
     const detection = await runDetection(now);
+    // Before enrichment, so a change whose notes were read again is narrated
+    // in the same run.
+    await runReleaseNotesBackfill();
     const enrichment = await runEnrichment(now);
     const result = { detection, enrichment };
 
