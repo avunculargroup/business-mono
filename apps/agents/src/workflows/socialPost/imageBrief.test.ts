@@ -9,6 +9,7 @@ import {
   imageBriefOutputSchema,
   normaliseBrief,
   parseModelJson,
+  describeUnparsedText,
   truncateWords,
   imageBriefRewriteInstruction,
   imageBriefSchema,
@@ -601,6 +602,32 @@ describe('parseModelJson', () => {
     expect(parseModelJson('```json\n{"skip": true}\n```')).toEqual({ skip: true });
     expect(parseModelJson('{"skip": true, "concepts": [{"tension"')).toBeUndefined();
     expect(parseModelJson('')).toBeUndefined();
+  });
+
+  it('finds the object behind prose with a stray quote, which hides it from Mastra\'s parse', () => {
+    const text = 'I weighed the "measuring stick idea and went with this:\n\n{"skip": false, "hook": "a {brace} in a string", "concepts": [{"symbol": "a kite"}]}\n\nHope that works.';
+    expect(parseModelJson(text)).toEqual({ skip: false, hook: 'a {brace} in a string', concepts: [{ symbol: 'a kite' }] });
+  });
+
+  it('skips a think block and a fence in the middle of the text', () => {
+    expect(parseModelJson('<think>maybe {"skip": true}</think>\nHere:\n```json\n{"skip": false}\n```')).toEqual({ skip: false });
+  });
+
+  it('keeps the longest object when the prose holds a small example first', () => {
+    expect(parseModelJson('Format is {"a": 1}. Answer: {"skip": true, "concepts": []}')).toEqual({ skip: true, concepts: [] });
+  });
+
+  it('gives undefined for prose with braces but no JSON', () => {
+    expect(parseModelJson('Use {curly} braces sparingly.')).toBeUndefined();
+  });
+});
+
+describe('describeUnparsedText', () => {
+  it('records the shape of unreadable output, never its words', () => {
+    expect(describeUnparsedText('Here are some ideas.')).toBe('output was not valid JSON (20 chars, opens with prose, no braces)');
+    expect(describeUnparsedText('{"skip": false, "concepts": [')).toBe('output was not valid JSON (29 chars, opens with {, never closes a brace)');
+    expect(describeUnparsedText('   ')).toBe('output was empty');
+    expect(describeUnparsedText('', 5000)).toBe('output was empty (5000 chars of reasoning only)');
   });
 });
 
