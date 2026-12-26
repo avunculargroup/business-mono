@@ -418,22 +418,29 @@ describe('runImageStep', () => {
     expect(generateImage).not.toHaveBeenCalled();
   });
 
-  it('retries a failed brief once, then skips as brief_failed with both attempts recorded', async () => {
+  it('tries a failed brief three times, then skips as brief_failed with every attempt recorded', async () => {
     charlieGenerate.mockRejectedValue(new Error('model down'));
     const { outcome } = await runImageStep(PARAMS);
     expect(outcome).toEqual({ status: 'skipped', reason: 'brief_failed' });
-    expect(charlieGenerate).toHaveBeenCalledTimes(2);
+    expect(charlieGenerate).toHaveBeenCalledTimes(3);
     expect(editorGenerate).not.toHaveBeenCalled();
     const skipped = activityRows().find((r) => r.action === 'social_image_skipped')!.proposed_actions[0]!;
     expect(skipped['reason']).toBe('brief_failed');
-    expect(skipped['brief_attempts']).toEqual([
-      { kind: 'exception', detail: 'model down', duration_ms: expect.any(Number), finish_reason: null, output_tokens: null },
-      { kind: 'exception', detail: 'model down', duration_ms: expect.any(Number), finish_reason: null, output_tokens: null },
-    ]);
+    const attempt = { kind: 'exception', detail: 'model down', duration_ms: expect.any(Number), finish_reason: null, output_tokens: null };
+    expect(skipped['brief_attempts']).toEqual([attempt, attempt, attempt]);
     expect(logWarn.mock.calls.filter((c) => c[1] === 'image brief failed')).toEqual([
       [{ kind: 'exception', detail: 'model down', attempt: 1 }, 'image brief failed'],
       [{ kind: 'exception', detail: 'model down', attempt: 2 }, 'image brief failed'],
+      [{ kind: 'exception', detail: 'model down', attempt: 3 }, 'image brief failed'],
     ]);
+  });
+
+  it('renders from the third attempt when the first two come back unreadable, as on 26 Dec', async () => {
+    const unreadable = { object: undefined, text: 'Let me think about this.', finishReason: 'stop', usage: { outputTokens: 8224 } };
+    charlieGenerate.mockResolvedValueOnce(unreadable).mockResolvedValueOnce(unreadable).mockResolvedValueOnce({ object: BRIEF });
+    const { outcome } = await runImageStep(PARAMS);
+    expect(charlieGenerate).toHaveBeenCalledTimes(3);
+    expect(outcome.status).toBe('generated');
   });
 
   it('reviews the retry\'s concepts when only the first attempt fails', async () => {
@@ -588,19 +595,21 @@ describe('runImageStep', () => {
       expect(activityRows().find((r) => r.action === 'social_image_generated')!.proposed_actions[0]!['review_rounds']).toBe(1);
     });
 
-    it('records a second brief that failed twice as brief_failed, and keeps round one', async () => {
+    it('records a second brief that failed every attempt as brief_failed, and keeps round one', async () => {
       charlieGenerate
         .mockResolvedValueOnce({ object: BRIEF })
+        .mockRejectedValueOnce(new Error('timeout'))
         .mockRejectedValueOnce(new Error('timeout'))
         .mockRejectedValueOnce(new Error('timeout'));
       editorGenerate.mockResolvedValueOnce({ object: ROUND1 });
       const { outcome } = await runImageStep(PARAMS);
-      expect(charlieGenerate).toHaveBeenCalledTimes(3);
+      expect(charlieGenerate).toHaveBeenCalledTimes(4);
+      const failed = expect.objectContaining({ kind: 'exception' });
       expect(roundTwoOf()).toMatchObject({
         status: 'brief_failed',
         reason: 'exception: timeout',
         concepts_returned: 0,
-        brief_attempts: [expect.objectContaining({ kind: 'exception' }), expect.objectContaining({ kind: 'exception' })],
+        brief_attempts: [failed, failed, failed],
       });
       expect(outcome.status).toBe('generated');
     });
@@ -772,7 +781,22 @@ describe('generateBrief', () => {
 
   it('reports output that is not JSON as a schema failure', async () => {
     charlieGenerate.mockResolvedValueOnce({ object: undefined, text: 'Here are some ideas.', finishReason: 'stop' });
-    expect(await generateBrief('prompt')).toMatchObject({ ok: false, kind: 'schema', detail: 'output was not valid JSON' });
+    expect(await generateBrief('prompt')).toMatchObject({
+      ok: false,
+      kind: 'schema',
+      detail: 'output was not valid JSON (20 chars, opens with prose, no braces)',
+    });
+  });
+
+  it('says when the text was empty and only reasoning came back', async () => {
+    charlieGenerate.mockResolvedValueOnce({ object: undefined, text: '', reasoningText: 'x'.repeat(900), finishReason: 'stop' });
+    expect(await generateBrief('prompt')).toMatchObject({ ok: false, kind: 'schema', detail: 'output was empty (900 chars of reasoning only)' });
+  });
+
+  it('reads a brief that Mastra could not, from behind prose with a stray quote', async () => {
+    const text = `Thinking about the "hook...\n${JSON.stringify(BRIEF)}`;
+    charlieGenerate.mockResolvedValueOnce({ object: undefined, text, finishReason: 'stop' });
+    expect(await generateBrief('prompt')).toMatchObject({ ok: true, brief: { hook: 'Twenty years' } });
   });
 
   it('reports an exception', async () => {
