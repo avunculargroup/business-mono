@@ -136,3 +136,28 @@ describe('parseTestAddresses', () => {
     expect('error' in parseTestAddresses('a@x.co b@x.co c@x.co d@x.co e@x.co f@x.co')).toBe(true);
   });
 });
+
+describe('a dropped connection', () => {
+  const dropped = () => Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } });
+
+  it('is retried for a read, which then succeeds', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockRejectedValueOnce(dropped())
+      .mockImplementation(async (url: string) =>
+        url.endsWith('/contactslist/7')
+          ? Response.json({ Data: [{ Name: 'The Treasury Note', SubscriberCount: 3 }] })
+          : Response.json({ Data: [{ Status: 0, Subject: 'S', ContactsListID: 7 }] }),
+      );
+    await expect(getCampaign(keys, '42', fetchImpl)).resolves.toMatchObject({ state: 'draft', recipients: 3 });
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
+  it('is never retried for a send, and says why it failed', async () => {
+    const fetchImpl = vi.fn().mockRejectedValue(dropped());
+    const err = await sendCampaign(keys, '42', fetchImpl).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(MailjetCampaignError);
+    expect((err as Error).message).toContain('ECONNRESET');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});
