@@ -69,6 +69,8 @@ export function humanizeError(err: unknown, fallback: string = GENERIC): string 
     case '42501': // insufficient_privilege (RLS / grants)
     case 'PGRST301':
       return "You don't have permission to do that.";
+    case '57014': // query_canceled: the request's statement timeout
+      return 'That took too long to save, so nothing changed. Try again in a minute.';
     case 'PGRST116': // no rows where exactly one expected
       return "We couldn't find that record. It may have already been removed.";
     default:

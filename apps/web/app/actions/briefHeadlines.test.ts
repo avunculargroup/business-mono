@@ -110,6 +110,52 @@ describe('publishers', () => {
     });
   });
 
+  it('catches up the rest of a busy site in batches after the first', async () => {
+    supabase.rpc
+      .mockResolvedValueOnce({ data: [{ publisher_id: 'p1', attributed: 25 }], error: null })
+      .mockResolvedValueOnce({ data: 25, error: null })
+      .mockResolvedValueOnce({ data: 6, error: null });
+
+    const result = await approvePublisherHost('finance.yahoo.com', 'Yahoo Finance');
+
+    expect(supabase.rpc).toHaveBeenCalledTimes(3);
+    expect(supabase.rpc).toHaveBeenLastCalledWith('backfill_host_publisher', {
+      p_host: 'finance.yahoo.com',
+      p_limit: 25,
+    });
+    expect(result).toEqual({ success: true, attributed: 56 });
+  });
+
+  it('keeps the approval when a later batch fails', async () => {
+    supabase.rpc
+      .mockResolvedValueOnce({ data: [{ publisher_id: 'p1', attributed: 25 }], error: null })
+      .mockResolvedValueOnce({
+        data: null,
+        error: { code: '57014', message: 'canceling statement due to statement timeout' },
+      });
+
+    const result = await approvePublisherHost('finance.yahoo.com', 'Yahoo Finance');
+
+    expect(result).toEqual({ success: true, attributed: 25 });
+  });
+
+  it('says the approval timed out and nothing was saved', async () => {
+    supabase.rpc.mockResolvedValue({
+      data: null,
+      error: { code: '57014', message: 'canceling statement due to statement timeout' },
+    });
+
+    expect(await approvePublisherHost('tftc.io', 'TFTC')).toEqual({
+      error: 'That took too long to save, so nothing changed. Try again in a minute.',
+    });
+  });
+
+  it('names the site when an approval fails for an unknown reason', async () => {
+    supabase.rpc.mockResolvedValue({ data: null, error: { code: 'XX000', message: 'internal error' } });
+
+    expect(await approvePublisherHost('tftc.io', 'TFTC')).toEqual({ error: "Couldn't approve tftc.io." });
+  });
+
   it('needs a name before approving', async () => {
     expect(await approvePublisherHost('coindesk.com', '  ')).toEqual({
       error: 'Give the publisher a name, as readers know it.',

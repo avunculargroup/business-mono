@@ -1702,7 +1702,11 @@ CREATE TABLE paywalled_domains (
 --   ignore_publisher_host(host, name, reason) → (publisher_id, attributed):
 --     the /news/sources vetting actions; each refuses a host another publisher
 --     holds (assert_host_unclaimed, 23505 "host_claimed: …") and backfills
---     the host's items from the last 90 days (backfill_host_publisher)
+--     the host's newest 25 items from the last 90 days
+--   backfill_host_publisher(host, limit = 25) → attributed: one batch of the
+--     host's unattributed items (publisher_id and source_name in one update),
+--     newest first; HQ calls it again until a batch comes back short
+--     (20261227090000). reinstate_brief_headline attributes its own item first
 --   publishers.status gains 'platform' (Facebook, X, LinkedIn, YouTube, Medium,
 --     Substack...): never approved as a whole; each story is vetted on its own
 --   brief_headline_reviews.site_host / site_suggestion (approve|ignore) /
