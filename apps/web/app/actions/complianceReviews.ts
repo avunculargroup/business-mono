@@ -25,6 +25,7 @@ import { LIVE_STATUS, type ReviewableKind } from '@/lib/compliance/queue';
 const TABLE = {
   template: 'prepare_templates',
   library: 'client_library_entries',
+  glossary: 'client_glossary_entries',
 } as const satisfies Record<ReviewableKind, string>;
 
 export interface RecordReviewInput {
@@ -61,12 +62,13 @@ export async function recordLexReview(input: RecordReviewInput) {
     review_due_date: input.reviewDueDate,
   };
 
-  // `last_reviewed_at` is only on the library table, where the constraint
-  // requires it alongside the Lex columns. Templates have no such column.
+  // `last_reviewed_at` is on the library and glossary tables, where the
+  // constraint requires it alongside the Lex columns. Templates have no such
+  // column.
   const patch =
-    input.kind === 'library'
-      ? { ...shared, status: LIVE_STATUS.library, last_reviewed_at: reviewedAt }
-      : { ...shared, status: LIVE_STATUS.template };
+    input.kind === 'template'
+      ? { ...shared, status: LIVE_STATUS.template }
+      : { ...shared, status: LIVE_STATUS[input.kind], last_reviewed_at: reviewedAt };
 
   const { error } = await auth.supabase
     .from(TABLE[input.kind])

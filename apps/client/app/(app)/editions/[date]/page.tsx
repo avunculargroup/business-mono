@@ -3,9 +3,12 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { EmptyDay } from '@/components/EmptyDay';
 import { EditionSection, FindingList, Masthead, Stated } from '@/components/edition/Edition';
+import { GlossaryChips } from '@/components/edition/GlossaryChips';
 import { Markdown } from '@/components/Markdown';
 import { editionDate, editionDay, editionLede, isEditionKey } from '@/lib/edition';
+import { allows } from '@/lib/client-editions';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
+import { glossaryTermsFor } from '@/lib/glossary';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
 import { noteVisit } from '@/lib/usage';
 import styles from './edition.module.css';
@@ -37,13 +40,26 @@ export default async function EditionPage({
     requireClientEdition(),
   ]);
   noteVisit(repositories, 'editions');
-  const brief = await repositories.brief.byDate(readContext(), date);
+  const ctx = readContext();
+  // Read today, not stored with the edition, so a term published since links
+  // from every past edition that used it. A failed read costs the chips only.
+  const [brief, terms] = await Promise.all([
+    repositories.brief.byDate(ctx, date),
+    allows(edition, 'glossary') ? repositories.glossary.terms(ctx).catch(() => []) : [],
+  ]);
   if (!brief) notFound();
 
   const margin = edition.copy.pastEditionMargin;
 
   const day = editionDay(brief.publishedAt);
   const populated = !brief.isQuietDay;
+  const glossary = {
+    report: glossaryTermsFor(terms, { texts: populated ? [brief.narration] : [] }),
+    findings: glossaryTermsFor(terms, {
+      texts: brief.findings.flatMap((one) => [one.headline, one.detail]),
+      metricKeys: brief.findings.map((one) => one.metricKey),
+    }),
+  };
 
   return (
     <>
@@ -62,6 +78,7 @@ export default async function EditionPage({
             {brief.findings.length === 0 ? (
               <Stated>{edition.copy.notes.reportWithoutFindings}</Stated>
             ) : null}
+            <GlossaryChips label="report" chips={glossary.report} />
           </EditionSection>
 
           {brief.findings.length > 0 ? (
@@ -72,6 +89,7 @@ export default async function EditionPage({
               margin={margin.findings}
             >
               <FindingList findings={brief.findings} briefId={brief.id} briefDate={date} />
+              <GlossaryChips label="findings" chips={glossary.findings} />
             </EditionSection>
           ) : null}
         </>

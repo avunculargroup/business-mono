@@ -18,6 +18,7 @@ import { describe, expect, it } from 'vitest';
 import type { ReadContext } from '../context';
 import {
   CLIENT_READ_DOMAINS,
+  GLOSSARY_CATEGORIES,
   HEADLINE_CATEGORIES,
   compareHeadlines,
   type ClientDataContext,
@@ -417,6 +418,27 @@ export function describeClientContract(adapter: ClientAdapterUnderTest): void {
     });
 
     // --------------------------------------------------------
+    // Glossary — not one of the bundle's eight assertions. The order and the
+    // round trip are properties of the contract, so both adapters answer them.
+    // --------------------------------------------------------
+    it('lists glossary terms A to Z, each one readable as an entry', async () => {
+      const ctx = await adapter.createContext('corporate');
+      const read = testReadContext();
+
+      const terms = await ctx.glossary.terms(read);
+      const names = terms.map((term) => term.term);
+      expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+
+      for (const term of terms) {
+        expect(GLOSSARY_CATEGORIES).toContain(term.category);
+        const entry = await ctx.glossary.entry(read, term.slug);
+        expect(entry?.slug, term.slug).toBe(term.slug);
+      }
+
+      await expect(ctx.glossary.entry(read, 'no-such-term')).resolves.toBeNull();
+    });
+
+    // --------------------------------------------------------
     // 8 — a stale disclosure rejects every read
     // --------------------------------------------------------
     it('rejects every read when the disclosure is not current', async () => {
@@ -438,6 +460,8 @@ export function describeClientContract(adapter: ClientAdapterUnderTest): void {
         ['register.bySlug', () => ctx.register.bySlug(read, 'any')],
         ['library.sections', () => ctx.library.sections(read, 'corporate')],
         ['library.entry', () => ctx.library.entry(read, 'any')],
+        ['glossary.terms', () => ctx.glossary.terms(read)],
+        ['glossary.entry', () => ctx.glossary.entry(read, 'any')],
         ['prepare.templates', () => ctx.prepare.templates(read, 'corporate')],
         ['prepare.template', () => ctx.prepare.template(read, 'any')],
         ['prepare.resolveFacts', () => ctx.prepare.resolveFacts(read, [])],

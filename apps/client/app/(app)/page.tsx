@@ -4,6 +4,7 @@ import type { Brief, IndicatorReading, Signal } from '@platform/data';
 import { ChangeFigure } from '@/components/ChangeFigure';
 import { EmptyDay } from '@/components/EmptyDay';
 import { EditionSection, FindingList, Masthead, Stated } from '@/components/edition/Edition';
+import { GlossaryChips } from '@/components/edition/GlossaryChips';
 import { InTheNews } from '@/components/edition/InTheNews';
 import { Freshness } from '@/components/Freshness';
 import { Markdown } from '@/components/Markdown';
@@ -15,7 +16,9 @@ import {
   editionPath,
   previousBrief,
 } from '@/lib/edition';
+import { allows } from '@/lib/client-editions';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
+import { glossaryTermsFor } from '@/lib/glossary';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
 import { noteVisit } from '@/lib/usage';
 import { signalLabel } from '@/lib/signals';
@@ -56,11 +59,14 @@ export default async function BriefPage() {
 
   // `indicators.latest` is one row per series — the figure and its change,
   // without the history behind them.
-  const [brief, recent, series, headlines] = await Promise.all([
+  // The glossary is a nicety on this page: a failed read costs the chips,
+  // never the Brief.
+  const [brief, recent, series, headlines, terms] = await Promise.all([
     repositories.brief.latest(ctx),
     repositories.brief.recent(ctx, 7),
     repositories.indicators.latest(ctx),
     repositories.brief.headlines(ctx),
+    allows(edition, 'glossary') ? repositories.glossary.terms(ctx).catch(() => []) : [],
   ]);
 
   const previous = brief ? previousBrief(brief, recent) : null;
@@ -87,6 +93,19 @@ export default async function BriefPage() {
   const number = (id: SectionId) =>
     String(sections.findIndex((one) => one.id === id) + 1).padStart(2, '0');
 
+  // The terms each section uses, read off what the section shows.
+  const glossary = {
+    news: glossaryTermsFor(terms, {
+      texts: headlines.state === 'populated' ? headlines.headlines.map((one) => one.title) : [],
+    }),
+    report: glossaryTermsFor(terms, { texts: populated ? [brief.narration] : [] }),
+    findings: glossaryTermsFor(terms, {
+      texts: populated ? brief.findings.flatMap((one) => [one.headline, one.detail]) : [],
+      metricKeys: populated ? brief.findings.map((one) => one.metricKey) : [],
+    }),
+    indicators: glossaryTermsFor(terms, { metricKeys: series.map((one) => one.key) }),
+  };
+
   const date = brief ? editionDate(brief.publishedAt) : null;
   const lede = brief ? editionLede(brief, changes?.length ?? 0) : null;
 
@@ -106,6 +125,7 @@ export default async function BriefPage() {
 
       <EditionSection id="news" number={number('news')} label="In the news" margin={rail.news}>
         <InTheNews headlines={headlines} quietLine={notes.headlinesQuiet} notYetLine={notes.headlinesNotYet} />
+        <GlossaryChips label="news" chips={glossary.news} />
       </EditionSection>
 
       {brief === null ? (
@@ -128,6 +148,7 @@ export default async function BriefPage() {
                  absent from the data rather than from the page. */
               <Stated>{notes.reportWithoutFindings}</Stated>
             ) : null}
+            <GlossaryChips label="report" chips={glossary.report} />
           </EditionSection>
 
           {brief.findings.length > 0 ? (
@@ -137,6 +158,7 @@ export default async function BriefPage() {
                 briefId={brief.id}
                 briefDate={editionKey(brief)}
               />
+              <GlossaryChips label="findings" chips={glossary.findings} />
             </EditionSection>
           ) : null}
         </>
@@ -151,6 +173,7 @@ export default async function BriefPage() {
       {series.length > 0 ? (
         <EditionSection id="indicators" number={number('indicators')} label="Indicators" margin={rail.indicators}>
           <IndicatorTable series={series} />
+          <GlossaryChips label="indicators" chips={glossary.indicators} />
         </EditionSection>
       ) : null}
 
