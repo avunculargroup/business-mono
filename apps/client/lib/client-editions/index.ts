@@ -47,6 +47,7 @@ const ROUTE_PATHS: ReadonlyArray<readonly [string, RouteKey]> = [
   ['/signals', 'signals'],
   ['/register', 'register'],
   ['/library', 'library'],
+  ['/glossary', 'glossary'],
   ['/prepare', 'prepare'],
   ['/account', 'account'],
 ];

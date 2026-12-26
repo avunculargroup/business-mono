@@ -43,6 +43,7 @@ const AWAITING: readonly string[] = Object.freeze([
 export const LIVE_STATUS = Object.freeze({
   template: 'active',
   library: 'published',
+  glossary: 'published',
 } as const);
 
 export type ReviewableKind = keyof typeof LIVE_STATUS;

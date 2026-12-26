@@ -57,6 +57,19 @@ vi.mock('./LibrarySections', () => ({
   ),
 }));
 
+vi.mock('./GlossaryEntries', () => ({
+  GlossaryEntries: ({
+    entries,
+  }: {
+    entries: Array<{ slug: string; links: Array<{ title: string }> }>;
+  }) => (
+    <div
+      data-testid="glossary"
+      data-entries={entries.map((e) => `${e.slug}:${e.links.map((l) => l.title).join('|')}`).join(',')}
+    />
+  ),
+}));
+
 vi.mock('./ReviewQueue', () => ({
   ReviewQueue: ({
     awaiting,
@@ -143,6 +156,8 @@ beforeEach(() => {
   supabase.__setResponse('client_library_sections', { data: [], error: null });
   supabase.__setResponse('prepare_generations', { data: [], error: null });
   supabase.__setResponse('company_profile', { data: null, error: null });
+  supabase.__setResponse('client_glossary_entries', { data: [], error: null });
+  supabase.__setResponse('client_glossary_links', { data: [], error: null });
 });
 
 describe('CompliancePage', () => {
@@ -164,6 +179,45 @@ describe('CompliancePage', () => {
       'data-awaiting',
       'library:custody-basics,template:trustee-minute',
     );
+  });
+
+  it('queues a draft glossary entry and lists its links under it', async () => {
+    supabase.__setResponse('client_glossary_entries', {
+      data: [
+        {
+          id: 'g1',
+          slug: 'mayer-multiple',
+          term: 'Mayer Multiple',
+          category: 'indicators',
+          body: 'Body.',
+          status: 'draft',
+          aliases: ['Mayer Multiple'],
+          metric_keys: ['mayer_multiple'],
+          lex_reviewed_at: null,
+          review_due_date: null,
+        },
+      ],
+      error: null,
+    });
+    supabase.__setResponse('client_glossary_links', {
+      data: [
+        {
+          id: 'k2', entry_id: 'g1', kind: 'video', title: 'Second', url: 'https://example.invalid/2',
+          source_name: 'Channel', length_note: null, status: 'proposed', checked_at: null, sort_order: 1,
+        },
+        {
+          id: 'k1', entry_id: 'g1', kind: 'article', title: 'First', url: 'https://example.invalid/1',
+          source_name: 'Publisher', length_note: '3 min read', status: 'approved',
+          checked_at: '2026-12-27T00:00:00Z', sort_order: 0,
+        },
+      ],
+      error: null,
+    });
+
+    render(await CompliancePage());
+
+    expect(screen.getByTestId('queue')).toHaveAttribute('data-awaiting', 'glossary:mayer-multiple');
+    expect(screen.getByTestId('glossary')).toHaveAttribute('data-entries', 'mayer-multiple:First|Second');
   });
 
   it('reads active as live for a template and published as live for a library entry', async () => {

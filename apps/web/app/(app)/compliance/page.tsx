@@ -11,6 +11,7 @@ import { ReviewQueue, type QueueItem } from './ReviewQueue';
 import { CompanyProfileForm } from './CompanyProfileForm';
 import { DocumentList, type DocumentRow } from './DocumentList';
 import { LibrarySections, type LibrarySectionRow } from './LibrarySections';
+import { GlossaryEntries, type GlossaryEntryRow } from './GlossaryEntries';
 import styles from './compliance.module.css';
 
 /**
@@ -56,6 +57,32 @@ type LibraryRow = {
   review_due_date: string | null;
 };
 
+type GlossaryRecord = {
+  id: string;
+  slug: string;
+  term: string;
+  category: string;
+  body: string;
+  status: string;
+  aliases: string[] | null;
+  metric_keys: string[] | null;
+  lex_reviewed_at: string | null;
+  review_due_date: string | null;
+};
+
+type GlossaryLinkRecord = {
+  id: string;
+  entry_id: string;
+  kind: string;
+  title: string;
+  url: string;
+  source_name: string;
+  length_note: string | null;
+  status: string;
+  checked_at: string | null;
+  sort_order: number;
+};
+
 type LibrarySectionRecord = {
   id: string;
   key: string;
@@ -64,7 +91,9 @@ type LibrarySectionRecord = {
   sort_order: number;
 };
 
-function toReviewable(row: TemplateRow | LibraryRow): ReviewableRow {
+function toReviewable(
+  row: Pick<TemplateRow, 'id' | 'slug' | 'title' | 'status' | 'lex_reviewed_at' | 'review_due_date'>,
+): ReviewableRow {
   return {
     id: row.id,
     slug: row.slug,
@@ -80,8 +109,16 @@ export default async function CompliancePage() {
 
   // Two round-trips rather than one embedded select: the tables are unrelated,
   // and the bridge types carry no PostgREST relationship metadata to join on.
-  const [templates, library, librarySections, documents, generations, profileRow] =
-    await Promise.all([
+  const [
+    templates,
+    library,
+    librarySections,
+    documents,
+    generations,
+    profileRow,
+    glossary,
+    glossaryLinks,
+  ] = await Promise.all([
     supabase
       .from('prepare_templates')
       .select(
@@ -108,6 +145,14 @@ export default async function CompliancePage() {
         'legal_name, trading_name, abn, acn, registered_address, registered_state, registered_postcode, public_phone, public_email, public_website, complaints_contact, complaints_email, complaints_phone, privacy_policy_url',
       )
       .maybeSingle(),
+    supabase
+      .from('client_glossary_entries')
+      .select(
+        'id, slug, term, category, body, status, aliases, metric_keys, lex_reviewed_at, review_due_date',
+      ),
+    supabase
+      .from('client_glossary_links')
+      .select('id, entry_id, kind, title, url, source_name, length_note, status, checked_at, sort_order'),
   ]);
 
   const generationRows = ((generations.data ?? []) as Array<{
@@ -126,6 +171,12 @@ export default async function CompliancePage() {
 
   const templateRows = (templates.data ?? []) as TemplateRow[];
   const libraryRows = (library.data ?? []) as LibraryRow[];
+  const glossaryRows = ((glossary.data ?? []) as GlossaryRecord[]).sort((a, b) =>
+    a.term.localeCompare(b.term),
+  );
+  const glossaryLinkRows = ((glossaryLinks.data ?? []) as GlossaryLinkRecord[]).sort(
+    (a, b) => a.sort_order - b.sort_order,
+  );
 
   const items: QueueItem[] = [
     ...templateRows.map((row) => ({
@@ -145,7 +196,35 @@ export default async function CompliancePage() {
       detail: 'Library entry',
       body: row.body,
     })),
+    ...glossaryRows.map((row) => ({
+      ...toReviewable({ ...row, title: row.term }),
+      kind: 'glossary' as const,
+      detail: 'Glossary entry',
+      body: row.body,
+    })),
   ];
+
+  const glossaryEntries: GlossaryEntryRow[] = glossaryRows.map((row) => ({
+    id: row.id,
+    slug: row.slug,
+    term: row.term,
+    category: row.category,
+    status: row.status,
+    aliases: row.aliases ?? [],
+    metricKeys: row.metric_keys ?? [],
+    links: glossaryLinkRows
+      .filter((link) => link.entry_id === row.id)
+      .map((link) => ({
+        id: link.id,
+        kind: link.kind,
+        title: link.title,
+        url: link.url,
+        sourceName: link.source_name,
+        lengthNote: link.length_note,
+        status: link.status,
+        checkedAt: link.checked_at,
+      })),
+  }));
 
   // Sections carry their entries, sorted the way the client app orders them:
   // by sort_order then title. Not a ranking — a stable sequence, so the page
@@ -179,6 +258,8 @@ export default async function CompliancePage() {
     ?? library.error?.message
     ?? documents.error?.message
     ?? librarySections.error?.message
+    ?? glossary.error?.message
+    ?? glossaryLinks.error?.message
     ?? profileRow.error?.message
     ?? null;
 
@@ -282,6 +363,16 @@ export default async function CompliancePage() {
             empty. Entries publish through the review queue below.
           </p>
           <LibrarySections sections={sectionRows} />
+        </section>
+
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Glossary</h2>
+          <p className={styles.sectionLede}>
+            Terms the Brief links to from the end of each section. Entries publish through the
+            review queue below. Each explainer link needs approving here before a subscriber sees
+            it, and an article only from a publisher you have approved.
+          </p>
+          <GlossaryEntries entries={glossaryEntries} />
         </section>
 
         <ReviewQueue awaiting={awaiting} live={live} />

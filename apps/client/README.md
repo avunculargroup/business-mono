@@ -70,12 +70,13 @@ Register corporate-only. See [the client edition config spec](../../docs/feature
 | Route | Purpose |
 |---|---|
 | `/` | The Brief, laid out as a dated edition: report, findings, what changed since the previous brief, latest indicators. Three states, not two — see below |
-| `/reference` | The Reference hub: the sections below in two groups, filtered by edition, with counts where a read gives them |
+| `/reference` | The Reference hub: the sections below in three groups, filtered by edition, with counts where a read gives them |
 | `/editions` · `/editions/[date]` | Every past Brief by date, grouped by month, 30 to a page; one edition as published (Report and Findings only). See [the editions spec](../../docs/features/client-app/editions-spec.md) |
 | `/signals` | What changed at the vendors and registers that matter |
 | `/indicators` | Macro and on-chain series, as reference data |
 | `/register` · `/register/[slug]` | Precedent research. Implementation facts only, each row citable into a pack. Corporate edition only |
 | `/library` | Reference layer, sectioned by `client_type` |
+| `/glossary` · `/glossary/[slug]` | The terms the Brief uses, A to Z; one entry with its approved explainer links. Each Brief section ends with chips to the terms it uses (`lib/glossary.ts`). Both editions |
 | `/prepare` · `/prepare/[slug]` | Board papers, trustee minutes, auditor evidence packs |
 | `/account` | Seats, subscription, disclosure history. Deliberately thin |
 | `/account/how-we-make-money` | Generated from `commercial_relationships`, never hand-maintained. Linked from Account and the footer |

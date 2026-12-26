@@ -45,6 +45,7 @@ export type ReferenceGroup = ReferenceGroupKey;
 export const REFERENCE_GROUPS: ReadonlyArray<{ key: ReferenceGroup; title: string }> = [
   { key: 'markets', title: 'Markets' },
   { key: 'precedent', title: 'Precedent' },
+  { key: 'terms', title: 'Terms' },
 ];
 
 export interface ReferenceSection {
@@ -60,6 +61,7 @@ export const REFERENCE_SECTIONS: ReadonlyArray<ReferenceSection> = [
   { href: '/signals', label: 'Signals', group: 'markets', route: 'signals' },
   { href: '/register', label: 'Register', group: 'precedent', route: 'register' },
   { href: '/library', label: 'Library', group: 'precedent', route: 'library' },
+  { href: '/glossary', label: 'Glossary', group: 'terms', route: 'glossary' },
 ];
 
 export const REFERENCE_HUB = '/reference';

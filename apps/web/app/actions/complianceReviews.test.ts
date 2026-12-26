@@ -37,6 +37,7 @@ beforeEach(() => {
   supabase = createFakeSupabase();
   supabase.__setResponse('prepare_templates', { data: null, error: null });
   supabase.__setResponse('client_library_entries', { data: null, error: null });
+  supabase.__setResponse('client_glossary_entries', { data: null, error: null });
   authed = true;
   revalidatePath.mockClear();
 });
@@ -69,6 +70,15 @@ describe('recordLexReview', () => {
     expect(patchFor('client_library_entries').last_reviewed_at).toEqual(
       expect.any(String),
     );
+  });
+
+  it('publishes a glossary entry with the columns its constraint requires', async () => {
+    await recordLexReview(input({ kind: 'glossary', id: 'g1' }));
+
+    const patch = patchFor('client_glossary_entries');
+    expect(patch.status).toBe('published');
+    expect(patch.last_reviewed_at).toEqual(expect.any(String));
+    expect(patch.lex_reviewed_by).toBe('director-1');
   });
 
   it('does not send last_reviewed_at on a template, which has no such column', async () => {

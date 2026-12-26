@@ -24,6 +24,9 @@ export const SHARED_COPY: ClientEditionConfig['copy'] = {
       + 'reported it. Each fact is dated and sourced, and gaps are marked.',
     // Overridden by each edition.
     library: '',
+    glossary:
+      'Plain explanations of the terms the Brief uses, from the Mayer Multiple to the cash rate, '
+      + 'with links to explainers by other publishers.',
     reference:
       'Past Briefs, the figures and changes behind them, and reference material, in one place.',
     // Overridden by each edition.
@@ -59,10 +62,12 @@ export const SHARED_COPY: ClientEditionConfig['copy'] = {
     signals: 'Dated changes at providers, regulators and standard-setters.',
     register: 'How organisations holding bitcoin handled accounting, custody and disclosure.',
     library: 'Reference notes, each dated and reviewed.',
+    glossary: 'Plain explanations of the terms the Brief uses.',
   },
   referenceCaptions: {
     markets: 'Figures and changes, with dates',
     precedent: 'How others handled accounting, custody and disclosure',
+    terms: 'What the words in Minute mean',
   },
   emptyStates: {
     briefNone: {
@@ -103,6 +108,10 @@ export const SHARED_COPY: ClientEditionConfig['copy'] = {
       headline: 'No reference notes yet',
       detail: 'Notes appear here as each one is reviewed and published.',
     },
+    glossaryNone: {
+      headline: 'No glossary entries yet',
+      detail: 'Entries appear here as each one is reviewed and published.',
+    },
     prepareNone: {
       headline: 'No templates yet',
       detail: 'Templates appear here as each one is reviewed and published.',
@@ -130,6 +139,12 @@ export const SHARED_COPY: ClientEditionConfig['copy'] = {
     accountAcknowledgements:
       'When a new version of the Service Statement is published, you will be asked to read it '
       + 'before you continue. We record which version you read and when.',
+    glossaryLinks:
+      'Other publishers wrote these. Bitcoin Treasury Solutions checked each link and does not '
+      + 'endorse them.',
+    glossaryEntry:
+      'General information about a term: what it means and how it is worked out. It says '
+      + 'nothing about any holding or decision.',
   },
   howWeMakeMoney: [
     {

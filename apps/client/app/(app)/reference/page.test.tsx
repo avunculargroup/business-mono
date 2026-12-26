@@ -17,10 +17,10 @@ beforeEach(() => {
 });
 
 describe('ReferencePage', () => {
-  it('renders the two groups and the five sections', async () => {
+  it('renders the three groups and the six sections', async () => {
     render(await ReferencePage());
 
-    for (const group of ['Markets', 'Precedent']) {
+    for (const group of ['Markets', 'Precedent', 'Terms']) {
       expect(screen.getByRole('heading', { level: 2, name: group })).toBeInTheDocument();
     }
     for (const [label, href] of [
@@ -29,6 +29,7 @@ describe('ReferencePage', () => {
       ['Signals', '/signals'],
       ['Register', '/register'],
       ['Library', '/library'],
+      ['Glossary', '/glossary'],
     ]) {
       expect(screen.getByRole('link', { name: new RegExp(`^${label}`) })).toHaveAttribute(
         'href',

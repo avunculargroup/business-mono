@@ -1,4 +1,5 @@
 import {
+  GLOSSARY_CATEGORIES,
   HEADLINE_CATEGORIES,
   HEADLINES_STALE_AFTER_DAYS,
   compareHeadlines,
@@ -10,6 +11,7 @@ import type {
   ClientAccountRepository,
   ClientBriefRepository,
   ClientComplianceRepository,
+  ClientGlossaryRepository,
   ClientIndicatorRepository,
   ClientLibraryRepository,
   ClientPrepareRepository,
@@ -23,6 +25,10 @@ import type {
   ComplianceClass,
   CompanyProfile,
   ComplianceDocument,
+  GlossaryCategory,
+  GlossaryEntry,
+  GlossaryLinkKind,
+  GlossaryTerm,
   HeadlineCategory,
   IndicatorChange,
   IndicatorReading,
@@ -1059,6 +1065,121 @@ export function createClientLibraryRepository(
         regulatoryReferences: data.regulatory_references ?? [],
         lastReviewedAt: data.last_reviewed_at ?? '',
         reviewDueDate: data.review_due_date,
+      };
+    },
+  };
+}
+
+// ============================================================
+// Glossary
+// ============================================================
+
+const GLOSSARY_LINK_KINDS: readonly GlossaryLinkKind[] = ['article', 'video', 'paper'];
+
+function toGlossaryCategory(value: string): GlossaryCategory {
+  return (GLOSSARY_CATEGORIES as readonly string[]).includes(value)
+    ? (value as GlossaryCategory)
+    : 'bitcoin';
+}
+
+function byTerm<T extends { term: string }>(a: T, b: T): number {
+  return a.term.localeCompare(b.term);
+}
+
+type GlossaryTermRow = {
+  slug: string;
+  term: string;
+  category: string;
+  summary: string;
+  aliases: string[] | null;
+  metric_keys: string[] | null;
+};
+
+function toGlossaryTerm(row: GlossaryTermRow): GlossaryTerm {
+  return {
+    slug: row.slug,
+    term: row.term,
+    category: toGlossaryCategory(row.category),
+    summary: row.summary,
+    aliases: row.aliases ?? [],
+    metricKeys: row.metric_keys ?? [],
+  };
+}
+
+/**
+ * Published entries and their approved links.
+ *
+ * RLS does the filtering a subscriber depends on: a draft entry, or a link
+ * nobody approved, is not readable by a client session at all. The `status`
+ * filters here repeat it so a team session reading through this adapter
+ * gets the subscriber's view, not the editor's.
+ *
+ * Sorted in code, not by the database: the contract says A to Z by
+ * `localeCompare`, and a database collation is a second definition of that.
+ */
+export function createClientGlossaryRepository(
+  adapter: ClientAdapterContext,
+): ClientGlossaryRepository {
+  return {
+    async terms(_ctx: ReadContext): Promise<GlossaryTerm[]> {
+      await requireDisclosure(adapter);
+
+      const { data } = await adapter.client
+        .from('client_glossary_entries')
+        .select('slug, term, category, summary, aliases, metric_keys')
+        .eq('status', 'published');
+
+      return (data ?? []).map(toGlossaryTerm).sort(byTerm);
+    },
+
+    async entry(_ctx: ReadContext, slug: string): Promise<GlossaryEntry | null> {
+      await requireDisclosure(adapter);
+
+      const { data: row } = await adapter.client
+        .from('client_glossary_entries')
+        .select('id, slug, term, category, summary, body, aliases, metric_keys, related_slugs, last_reviewed_at')
+        .eq('status', 'published')
+        .eq('slug', slug)
+        .maybeSingle();
+
+      if (!row) return null;
+
+      // Two more reads, not an embed, for the reason the library gives.
+      const [{ data: links }, { data: related }] = await Promise.all([
+        adapter.client
+          .from('client_glossary_links')
+          .select('kind, title, url, source_name, length_note, checked_at, sort_order')
+          .eq('entry_id', row.id)
+          .eq('status', 'approved')
+          .order('sort_order'),
+        (row.related_slugs ?? []).length > 0
+          ? adapter.client
+              .from('client_glossary_entries')
+              .select('slug, term')
+              .eq('status', 'published')
+              .in('slug', row.related_slugs ?? [])
+          : Promise.resolve({ data: [] as Array<{ slug: string; term: string }> }),
+      ]);
+
+      return {
+        ...toGlossaryTerm(row),
+        body: row.body,
+        lastReviewedAt: row.last_reviewed_at ?? '',
+        links: (links ?? [])
+          .filter((link) => GLOSSARY_LINK_KINDS.includes(link.kind as GlossaryLinkKind))
+          .map((link) => ({
+            kind: link.kind as GlossaryLinkKind,
+            title: link.title,
+            url: link.url,
+            sourceName: link.source_name,
+            lengthNote: link.length_note,
+            checkedAt: link.checked_at ?? '',
+          })),
+        // In the order the entry lists them, which is the author's order.
+        related: (row.related_slugs ?? []).flatMap((relatedSlug) => {
+          const found = (related ?? []).find((one) => one.slug === relatedSlug);
+          return found ? [{ slug: found.slug, term: found.term }] : [];
+        }),
       };
     },
   };

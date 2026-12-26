@@ -38,6 +38,36 @@ describe('BriefPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('ends a section with chips for the glossary terms it uses', async () => {
+    render(await BriefPage());
+
+    // By metric key: the volatility finding, and the cash rate indicator row.
+    const findings = document.getElementById('findings')!;
+    expect(within(findings).getByRole('link', { name: 'Realised volatility' })).toHaveAttribute(
+      'href',
+      '/glossary/realised-volatility',
+    );
+    const indicators = document.getElementById('indicators')!;
+    expect(within(indicators).getByRole('link', { name: 'RBA cash rate' })).toBeInTheDocument();
+
+    // By alias: the headlines name the cash rate and a treasury policy.
+    const news = document.getElementById('news')!;
+    const chips = within(within(news).getByRole('list', { name: 'In the glossary' }))
+      .getAllByRole('link')
+      .map((link) => link.textContent);
+    expect(chips).toEqual(['RBA cash rate', 'Treasury policy']);
+  });
+
+  it('still renders the Brief when the glossary cannot be read', async () => {
+    repositories = withEmptyReads(fakeClientRepositories(), {
+      glossary: { terms: async () => Promise.reject(new Error('down')) },
+    });
+    render(await BriefPage());
+
+    expect(screen.queryByRole('list', { name: 'In the glossary' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Findings/ })).toBeInTheDocument();
+  });
+
   it('renders a finding under the narration', async () => {
     render(await BriefPage());
 

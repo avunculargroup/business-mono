@@ -1687,6 +1687,22 @@ CREATE TABLE paywalled_domains (
 --   v_publisher_queue (security_invoker): unattributed hosts with 2+ strong or
 --     5+ items in 30 days, with sample ids and Brief drop counts.
 --
+-- CLIENT GLOSSARY (migration: 20261227120000_client_glossary)
+-- The terms the Brief links to from the end of each section, at /glossary.
+--   client_glossary_entries(id, slug UNIQUE, term, category indicators|bitcoin|
+--     macro|treasury, summary, body (markdown), aliases[] (matched as whole
+--     words in headlines and the Report), metric_keys[] (findings engine keys),
+--     related_slugs[], status draft|lex_review|published|archived, Lex review
+--     columns as client_library_entries, timestamps). CHECK: published needs a
+--     named Lex review. Client read: published. Both editions read the same.
+--   client_glossary_links(id, entry_id CASCADE, kind article|video|paper, title,
+--     url https, source_name, length_note, status proposed|approved|withdrawn,
+--     publisher_id, checked_at, approved_by/at, sort_order; UNIQUE (entry_id,
+--     url)). CHECK: approved needs approver, time and check date. Client read:
+--     approved, on a published entry.
+--   trigger client_glossary_links_gate (BEFORE INSERT OR UPDATE): an approved
+--     article must be on an approved publisher's host; stamps publisher_id.
+--
 -- BRIEF HEADLINE ACTIONS (migration: 20261224070000_brief_headline_actions;
 -- SECURITY INVOKER, revoked from anon)
 --   brief_headline_reviews.title: the cleaned title Lex judged
