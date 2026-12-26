@@ -6,6 +6,7 @@ import type {
   ComplianceDocument,
   CompanyIdentity,
   CompanyProfile,
+  GlossaryEntry,
   IndicatorReading,
   IndicatorSeries,
   LibrarySection,
@@ -138,6 +139,7 @@ export function briefs(anchor: Date): Brief[] {
           // rather than something a provider stated.
           id: 'finding-2',
           findingType: 'streak',
+          metricKey: 'realized_vol_30d',
           headline: 'Volatility (30d) has held between 46.9 and 51.8 for 10 consecutive days',
           detail: 'The persistence is the story, not the level.',
           evidence: [
@@ -407,6 +409,70 @@ export function registerEntries(anchor: Date): ClientRegisterEntry[] {
           basis: 'reported',
         },
       ],
+    },
+  ];
+}
+
+/**
+ * Published glossary entries, out of A to Z order so the adapter's sort is
+ * what a test sees. Each one links from something else in these fixtures: the
+ * cash rate from an indicator and a headline, volatility from a finding, and
+ * a treasury policy from a headline, so the Brief's chips have work to do.
+ */
+export function glossaryEntries(anchor: Date): GlossaryEntry[] {
+  return [
+    {
+      slug: 'treasury-policy',
+      term: 'Treasury policy',
+      category: 'treasury',
+      summary: 'The document a board approves that sets out how a company holds its reserves.',
+      body: 'It names who may move funds, where they are held and how often the board reviews it.',
+      aliases: ['treasury policy'],
+      metricKeys: [],
+      links: [],
+      related: [],
+      lastReviewedAt: at(anchor, -10),
+    },
+    {
+      slug: 'rba-cash-rate',
+      term: 'RBA cash rate',
+      category: 'macro',
+      summary: 'The interest rate the Reserve Bank of Australia targets for overnight loans between banks.',
+      body: 'The Reserve Bank sets the target and announces each decision in a published statement.',
+      aliases: ['cash rate', 'RBA cash rate'],
+      metricKeys: ['au_cash_rate'],
+      links: [
+        {
+          kind: 'article',
+          title: 'What is Monetary Policy?',
+          url: 'https://example.invalid/monetary-policy',
+          sourceName: 'Reserve Bank of Australia',
+          lengthNote: '5 min read',
+          checkedAt: at(anchor, -10),
+        },
+        {
+          kind: 'video',
+          title: 'How the cash rate works',
+          url: 'https://example.invalid/video',
+          sourceName: 'A channel on YouTube',
+          lengthNote: 'About 8 min',
+          checkedAt: at(anchor, -10),
+        },
+      ],
+      related: [{ slug: 'treasury-policy', term: 'Treasury policy' }],
+      lastReviewedAt: at(anchor, -10),
+    },
+    {
+      slug: 'realised-volatility',
+      term: 'Realised volatility',
+      category: 'indicators',
+      summary: 'How far a price has moved day to day over a set window, as an annual percentage.',
+      body: 'Minute works it out from daily closing prices over the last 30 days.',
+      aliases: ['volatility'],
+      metricKeys: ['realized_vol_30d'],
+      links: [],
+      related: [],
+      lastReviewedAt: at(anchor, -10),
     },
   ];
 }

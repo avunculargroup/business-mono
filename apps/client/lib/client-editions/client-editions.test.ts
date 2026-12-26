@@ -8,6 +8,7 @@ const PAGE_KEYS: PageKey[] = [
   'signals',
   'register',
   'library',
+  'glossary',
   'reference',
   'prepare',
   'prepareTemplate',
@@ -23,6 +24,7 @@ const ALL_ROUTES: RouteKey[] = [
   'signals',
   'register',
   'library',
+  'glossary',
   'prepare',
   'account',
 ];
@@ -40,7 +42,7 @@ describe('CLIENT_EDITIONS', () => {
     }
   });
 
-  it('gives corporate all eight routes', () => {
+  it('gives corporate every route', () => {
     expect([...CLIENT_EDITIONS.corporate.routes].sort()).toEqual([...ALL_ROUTES].sort());
   });
 
@@ -105,6 +107,8 @@ describe('routeFor', () => {
     ['/register', 'register'],
     ['/register/locate-technologies', 'register'],
     ['/library', 'library'],
+    ['/glossary', 'glossary'],
+    ['/glossary/mayer-multiple', 'glossary'],
     ['/prepare/board-paper', 'prepare'],
     ['/account', 'account'],
     ['/account/how-we-make-money', 'account'],

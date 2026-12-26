@@ -151,6 +151,13 @@ export interface Finding {
   evidence: FindingEvidence[];
   asAt: string;
   provenance: ClientProvenance[];
+  /**
+   * The findings engine's key for the indicator this finding is about: an
+   * onchain key such as `mayer_multiple`, or `macro:<slug>`. The glossary
+   * links a finding to its entry by it. Absent when the stored finding names
+   * no indicator.
+   */
+  metricKey?: string;
 }
 
 export interface Brief {
@@ -465,6 +472,61 @@ export interface ClientLibraryRepository {
 }
 
 // ============================================================
+// Glossary
+// ============================================================
+
+export const GLOSSARY_CATEGORIES = ['indicators', 'bitcoin', 'macro', 'treasury'] as const;
+export type GlossaryCategory = (typeof GLOSSARY_CATEGORIES)[number];
+
+/**
+ * One published term, as the A to Z page and the Brief's chips need it.
+ *
+ * `aliases` and `metricKeys` are how a section of the Brief finds its terms:
+ * a finding or indicator carrying one of the `metricKeys`, or a headline or
+ * Report using one of the `aliases`. See `glossaryTermsIn` in the client app.
+ */
+export interface GlossaryTerm {
+  slug: string;
+  term: string;
+  category: GlossaryCategory;
+  summary: string;
+  aliases: string[];
+  metricKeys: string[];
+}
+
+export type GlossaryLinkKind = 'article' | 'video' | 'paper';
+
+/**
+ * An explainer another publisher wrote. Only links a founder approved reach
+ * this read model, and an article only from an approved publisher's host.
+ */
+export interface GlossaryLink {
+  kind: GlossaryLinkKind;
+  title: string;
+  url: string;
+  sourceName: string;
+  lengthNote: string | null;
+  /** When someone last opened the link and found it as described. */
+  checkedAt: string;
+}
+
+export interface GlossaryEntry extends GlossaryTerm {
+  /** Markdown. */
+  body: string;
+  links: GlossaryLink[];
+  /** Published related terms only: a chip to an unpublished entry would lead nowhere. */
+  related: Array<{ slug: string; term: string }>;
+  lastReviewedAt: string;
+}
+
+export interface ClientGlossaryRepository {
+  /** Every published term, by term A to Z. */
+  terms(ctx: ReadContext): Promise<GlossaryTerm[]>;
+  /** One published entry with its approved links, or null. */
+  entry(ctx: ReadContext, slug: string): Promise<GlossaryEntry | null>;
+}
+
+// ============================================================
 // Prepare
 // ============================================================
 
@@ -696,6 +758,7 @@ export interface ClientDataContext {
   indicators: ClientIndicatorRepository;
   register: ClientRegisterRepository;
   library: ClientLibraryRepository;
+  glossary: ClientGlossaryRepository;
   prepare: ClientPrepareRepository;
   compliance: ClientComplianceRepository;
   account: ClientAccountRepository;
@@ -716,6 +779,7 @@ export const CLIENT_READ_DOMAINS = [
   'indicators',
   'register',
   'library',
+  'glossary',
   'prepare',
   'compliance',
   'account',

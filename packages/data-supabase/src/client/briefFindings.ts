@@ -499,5 +499,6 @@ export function toClientFinding(
     evidence: evidenceFor(raw, type, entry),
     asAt,
     provenance,
+    ...(metricKey ? { metricKey } : {}),
   };
 }

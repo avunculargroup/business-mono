@@ -16,6 +16,7 @@ export type RouteKey =
   | 'signals'
   | 'register'
   | 'library'
+  | 'glossary'
   | 'prepare'
   | 'account';
 
@@ -26,6 +27,7 @@ export type PageKey =
   | 'signals'
   | 'register'
   | 'library'
+  | 'glossary'
   | 'reference'
   | 'prepare'
   | 'prepareTemplate'
@@ -44,6 +46,7 @@ export type EmptyStateKey =
   | 'signalsNone'
   | 'registerNone'
   | 'libraryNone'
+  | 'glossaryNone'
   | 'prepareNone';
 
 /** Short lines inside a page: notices, section notes and one-line absences. */
@@ -57,10 +60,12 @@ export type NoteKey =
   | 'registerFacts'
   | 'accountInvoicing'
   | 'accountSeats'
-  | 'accountAcknowledgements';
+  | 'accountAcknowledgements'
+  | 'glossaryLinks'
+  | 'glossaryEntry';
 
 /** The Reference hub's groups. Ecosystem went with the Directory. */
-export type ReferenceGroupKey = 'markets' | 'precedent';
+export type ReferenceGroupKey = 'markets' | 'precedent' | 'terms';
 
 /**
  * One Minute edition: what its subscribers see.

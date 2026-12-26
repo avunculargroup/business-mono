@@ -14,6 +14,42 @@ const principal: Extract<Principal, { kind: 'client' }> = {
 const SERVICE_STATEMENT = { version: '2.1' };
 
 /**
+ * Two published entries and a draft, stored out of A to Z order so the
+ * adapter's sort is what the contract case sees. The draft is the one the
+ * `status` filter has to drop; RLS drops it in production.
+ */
+const GLOSSARY_ROWS = [
+  {
+    id: 'g-mm', slug: 'mayer-multiple', term: 'Mayer Multiple', category: 'indicators',
+    summary: 'Price over its 200-day average.', body: 'Body.', aliases: ['Mayer Multiple'],
+    metric_keys: ['mayer_multiple'], related_slugs: ['200-day-moving-average', 'unpublished-term'],
+    status: 'published', last_reviewed_at: '2026-12-20T00:00:00Z',
+  },
+  {
+    id: 'g-200d', slug: '200-day-moving-average', term: '200-day moving average', category: 'indicators',
+    summary: 'The average of the last 200 closes.', body: 'Body.', aliases: ['200-day moving average'],
+    metric_keys: ['ma_200d'], related_slugs: [], status: 'published', last_reviewed_at: '2026-12-20T00:00:00Z',
+  },
+  {
+    id: 'g-draft', slug: 'unpublished-term', term: 'Unpublished term', category: 'bitcoin',
+    summary: 'Draft.', body: 'Draft.', aliases: [], metric_keys: [], related_slugs: [],
+    status: 'draft', last_reviewed_at: null,
+  },
+];
+
+const GLOSSARY_LINK_ROWS = [
+  {
+    entry_id: 'g-mm', kind: 'article', title: 'Approved', url: 'https://example.invalid/a',
+    source_name: 'Publisher', length_note: '3 min read', checked_at: '2026-12-20T00:00:00Z',
+    status: 'approved', sort_order: 0,
+  },
+  {
+    entry_id: 'g-mm', kind: 'video', title: 'Proposed', url: 'https://example.invalid/b',
+    source_name: 'Channel', length_note: null, checked_at: null, status: 'proposed', sort_order: 1,
+  },
+];
+
+/**
  * The newest day of `v_btc_trend`, where 90-day realised volatility is derived.
  *
  * This fixture used to carry an onchain indicator keyed `realised_vol_90d` with
@@ -290,6 +326,8 @@ function seed(
   });
   client.__setResponse('client_library_sections', { data: [], error: null });
   client.__setResponse('client_library_entries', { data: [], error: null });
+  client.__setDataset('client_glossary_entries', GLOSSARY_ROWS);
+  client.__setDataset('client_glossary_links', GLOSSARY_LINK_ROWS);
   client.__setResponse('prepare_templates', {
     data: TEMPLATE_ROWS.filter(
       (row) => row.client_type === 'both' || row.client_type === clientType,
@@ -788,5 +826,29 @@ describe('the client adapter beyond the conformance suite', () => {
     // One request, not three. A dashboard touching a dozen surfaces should not
     // ask a dozen times.
     expect(client.__buildersFor('compliance_documents')).toHaveLength(1);
+  });
+});
+
+describe('client glossary (supabase adapter)', () => {
+  it('serves an entry with its approved links and published related terms only', async () => {
+    const client = createFakeSupabase();
+    seed(client, true);
+    const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
+
+    const entry = await repos.glossary.entry(testReadContext(), 'mayer-multiple');
+
+    expect(entry?.links.map((link) => link.title)).toEqual(['Approved']);
+    expect(entry?.related).toEqual([{ slug: '200-day-moving-average', term: '200-day moving average' }]);
+    expect(entry?.metricKeys).toEqual(['mayer_multiple']);
+  });
+
+  it('lists no draft term', async () => {
+    const client = createFakeSupabase();
+    seed(client, true);
+    const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
+
+    const terms = await repos.glossary.terms(testReadContext());
+
+    expect(terms.map((term) => term.slug)).toEqual(['200-day-moving-average', 'mayer-multiple']);
   });
 });

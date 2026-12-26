@@ -1261,6 +1261,162 @@ export type Database = {
           },
         ]
       }
+      client_glossary_entries: {
+        Row: {
+          aliases: string[]
+          body: string
+          category: string
+          created_at: string
+          created_by: string | null
+          id: string
+          last_reviewed_at: string | null
+          lex_notes: string | null
+          lex_reviewed_at: string | null
+          lex_reviewed_by: string | null
+          metric_keys: string[]
+          related_slugs: string[]
+          review_due_date: string | null
+          slug: string
+          status: string
+          summary: string
+          term: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          aliases?: string[]
+          body?: string
+          category: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          last_reviewed_at?: string | null
+          lex_notes?: string | null
+          lex_reviewed_at?: string | null
+          lex_reviewed_by?: string | null
+          metric_keys?: string[]
+          related_slugs?: string[]
+          review_due_date?: string | null
+          slug: string
+          status?: string
+          summary: string
+          term: string
+          updated_at?: string
+        }
+        Update: {
+          aliases?: string[]
+          body?: string
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          last_reviewed_at?: string | null
+          lex_notes?: string | null
+          lex_reviewed_at?: string | null
+          lex_reviewed_by?: string | null
+          metric_keys?: string[]
+          related_slugs?: string[]
+          review_due_date?: string | null
+          slug?: string
+          status?: string
+          summary?: string
+          term?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_glossary_entries_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_glossary_entries_lex_reviewed_by_fkey"
+            columns: ["lex_reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_glossary_links: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          checked_at: string | null
+          created_at: string
+          entry_id: string
+          id: string
+          kind: string
+          length_note: string | null
+          publisher_id: string | null
+          sort_order: number
+          source_name: string
+          status: string
+          title: string
+          updated_at: string
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          checked_at?: string | null
+          created_at?: string
+          entry_id: string
+          id?: string
+          kind: string
+          length_note?: string | null
+          publisher_id?: string | null
+          sort_order?: number
+          source_name: string
+          status?: string
+          title: string
+          updated_at?: string
+          url: string
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          checked_at?: string | null
+          created_at?: string
+          entry_id?: string
+          id?: string
+          kind?: string
+          length_note?: string | null
+          publisher_id?: string | null
+          sort_order?: number
+          source_name?: string
+          status?: string
+          title?: string
+          updated_at?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_glossary_links_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_glossary_links_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "client_glossary_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_glossary_links_publisher_id_fkey"
+            columns: ["publisher_id"]
+            isOneToOne: false
+            referencedRelation: "publishers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       client_library_entries: {
         Row: {
           body: string

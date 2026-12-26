@@ -9,6 +9,7 @@ import {
   type ClientBriefRepository,
   type ClientComplianceRepository,
   type ClientDataContext,
+  type ClientGlossaryRepository,
   type ClientIndicatorRepository,
   type ClientLibraryRepository,
   type ClientPrepareRepository,
@@ -35,6 +36,7 @@ import {
   complianceDocuments,
   indicatorLatest,
   indicatorSeries,
+  glossaryEntries,
   librarySections,
   registerEntries,
   signalRows,
@@ -247,6 +249,27 @@ export function createClientFixtureContext(
     },
   };
 
+  /** A to Z by `localeCompare`, the same sort the live adapter applies. */
+  const glossary: ClientGlossaryRepository = {
+    async terms(ctx) {
+      gate();
+      return glossaryEntries(anchorFor(options, ctx))
+        .map(({ slug, term, category, summary, aliases, metricKeys }) => ({
+          slug,
+          term,
+          category,
+          summary,
+          aliases,
+          metricKeys,
+        }))
+        .sort((a, b) => a.term.localeCompare(b.term));
+    },
+    async entry(ctx, slug) {
+      gate();
+      return glossaryEntries(anchorFor(options, ctx)).find((entry) => entry.slug === slug) ?? null;
+    },
+  };
+
   /**
    * The row's `clientType` wins over the body's, mirroring the live adapter.
    *
@@ -386,6 +409,7 @@ export function createClientFixtureContext(
     indicators,
     register,
     library,
+    glossary,
     prepare,
     compliance,
     account,

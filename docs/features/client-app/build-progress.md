@@ -1440,6 +1440,31 @@ section. Audience tagging was deferred, so both editions get the same headlines.
   the figures Minute tracks, so it sits under headlines without contradicting them. The
   report keeps its "Report" label.
 
+### 2026-12-27 — A glossary, linked from each section of the Brief
+
+Chris's ask: after each section, links to its key concepts, each to a glossary entry with a
+definition and good explainers, videos included. Mockups: the Design canvas "Minute glossary
+mockups"; Chris picked chips under each section.
+
+- **Data.** `client_glossary_entries` and `client_glossary_links` (migration
+  `20261227120000`). Read through a tenth client domain, `glossary` (`terms`, `entry`), in both
+  adapters and the contract suite. `Finding` gained an optional `metricKey`, read off the stored
+  `metric_key`, so a finding links to its entry whatever its sentence says.
+- **Matching** (`apps/client/lib/glossary.ts`). Findings and indicator rows by metric key;
+  headlines and the Report by an entry's aliases, as whole words. An alias with no lowercase
+  letter (CPI, M2) matches its exact case only. Nothing per edition is stored, so a term
+  published later links from every past edition that used it. A failed glossary read costs the
+  chips, never the Brief.
+- **Pages.** Reference gains a third group, Terms, holding `/glossary` (A to Z, grouped) and
+  `/glossary/[slug]`. Both editions get the route and read the same glossary. Explainers open in
+  a new tab and a video is a link out, never an embedded player, so no third-party player sets
+  cookies inside Minute.
+- **HQ.** `/compliance` gains a Glossary section: new drafts, links proposed, approved and
+  withdrawn. Entries publish through the existing Lex queue (`ReviewableKind` `glossary`).
+- **Not done.** Visits to `/glossary` are not counted: `client_section_visits` has a CHECK on its
+  sections, and widening it is a change of its own. The Changes section has no chips, because a
+  register change names a provider, not a term.
+
 ## Open, and deliberately so
 
 - **A1, now "was the not-advice position assessed against Minute specifically".** Outstanding,
