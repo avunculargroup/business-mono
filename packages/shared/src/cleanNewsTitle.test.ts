@@ -24,6 +24,22 @@ describe('cleanNewsTitle', () => {
     ).toBe('Cybersecurity Failures');
   });
 
+  it('strips a trailing " · Publication" suffix', () => {
+    expect(cleanNewsTitle('Bitcoin Quantum Upgrade Odds Hit 60% on Polymarket · TFTC')).toBe(
+      'Bitcoin Quantum Upgrade Odds Hit 60% on Polymarket',
+    );
+    expect(cleanNewsTitle('Corporate Bitcoin Treasuries Pivot to Debt and Buybacks · Basis Desk')).toBe(
+      'Corporate Bitcoin Treasuries Pivot to Debt and Buybacks',
+    );
+  });
+
+  it('decodes HTML entities, double-encoded ones too', () => {
+    expect(cleanNewsTitle("Anthropic&#39;s Claude Goes From Crypto Threat to Crypto Researcher")).toBe(
+      "Anthropic's Claude Goes From Crypto Threat to Crypto Researcher",
+    );
+    expect(cleanNewsTitle('S&amp;amp;P 500 hits a record - Reuters')).toBe('S&P 500 hits a record');
+  });
+
   it('trims surrounding whitespace', () => {
     expect(cleanNewsTitle('  Padded title - Source  ')).toBe('Padded title');
   });

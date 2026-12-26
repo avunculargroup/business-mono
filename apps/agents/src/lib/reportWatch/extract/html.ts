@@ -13,6 +13,7 @@
  * rather than only for PDFs.
  */
 
+import { decodeHtmlEntities } from '@platform/shared';
 import TurndownService from 'turndown';
 import { fetchText } from '../http.js';
 import { createLogger } from '../../logger.js';
@@ -34,7 +35,9 @@ function getTurndown(): TurndownService {
 export function htmlTitle(html: string): string | null {
   const h1 = /<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(html)?.[1];
   const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1];
-  const pick = (h1 ?? title ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const pick = decodeHtmlEntities((h1 ?? title ?? '').replace(/<[^>]+>/g, ' '))
+    .replace(/\s+/g, ' ')
+    .trim();
   return pick || null;
 }
 

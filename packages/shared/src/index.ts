@@ -20,3 +20,4 @@ export * from './brandVisual.js';
 export * from './headline.js';
 export * from './minuteEmail/index.js';
 export * from './cleanNewsTitle.js';
+export * from './htmlEntities.js';
