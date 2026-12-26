@@ -192,3 +192,37 @@ export async function sendMailjetCampaign(workflowRunId: string, expectedRecipie
   if (error) return { error: `It was sent, but HQ couldn't record that: ${humanizeError(error)}` };
   return { success: true };
 }
+
+// A run whose hand-off made no Mailjet draft (the agents service was missing
+// its Mailjet settings, or Mailjet refused it) can ask for it again. HQ only
+// writes the request: the agents' newsletter gate listener claims it and runs
+// the same hand-off, which only ever makes a draft.
+const REQUEST_WAIT_MS = 2 * 60 * 1000;
+
+/** Ask the agents to make this issue's Mailjet draft. Makes a draft only, never sends. */
+export async function requestMailjetDraft(workflowRunId: string): Promise<Result> {
+  const auth = await getAuthedClient();
+  if (!auth.ok) return { error: auth.error };
+  const { supabase } = auth;
+  const { data: run, error: findError } = await supabase
+    .from('newsletter_runs')
+    .select('status, mailjet_handoff, mailjet_draft_id, mailjet_draft_requested_at')
+    .eq('workflow_run_id', workflowRunId)
+    .maybeSingle();
+  if (findError) return { error: humanizeError(findError) };
+  if (!run) return { error: 'That newsletter run no longer exists.' };
+  if (run.status !== 'completed') return { error: "This issue isn't finished yet." };
+  if (!run.mailjet_handoff) return { error: "This newsletter isn't set up to go to Mailjet." };
+  if (run.mailjet_draft_id) return { success: true };
+  const asked = run.mailjet_draft_requested_at ? Date.parse(run.mailjet_draft_requested_at as string) : 0;
+  if (asked && Date.now() - asked < REQUEST_WAIT_MS) return { success: true };
+
+  const { error } = await supabase
+    .from('newsletter_runs')
+    .update({ mailjet_draft_requested_at: new Date().toISOString(), mailjet_handoff_error: null })
+    .eq('workflow_run_id', workflowRunId)
+    .is('mailjet_draft_id', null);
+  if (error) return { error: humanizeError(error) };
+  revalidatePath('/content');
+  return { success: true };
+}

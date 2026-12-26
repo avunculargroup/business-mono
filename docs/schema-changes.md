@@ -6,6 +6,17 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-26 — Make a missed Mailjet draft from HQ
+
+`20261226110000_newsletter_mailjet_draft_request.sql` adds `mailjet_draft_requested_at` and
+`mailjet_handoff_error` to `newsletter_runs`. When a run completes but its Mailjet hand-off made no
+draft (the Mailjet settings were missing, or Mailjet refused it), HQ's newsletter review shows the
+issue as "Not in Mailjet" with a "Make Mailjet draft" button. The button writes
+`mailjet_draft_requested_at`; the agents' newsletter gate listener claims it (a conditional clear, so
+it runs once) and runs the same hand-off again. The hand-off now records why it failed in
+`mailjet_handoff_error` and clears it once a draft is made, so HQ can say what went wrong. Nothing
+here sends: the hand-off still only makes a draft.
+
 ## 2026-12-26 — Newsletter issues can be discarded in HQ
 
 `20261226100000_newsletter_runs_discard.sql` adds `discarded_at` and `discarded_by` to

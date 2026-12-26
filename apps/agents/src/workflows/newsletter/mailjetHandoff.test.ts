@@ -68,6 +68,15 @@ describe('handOffToMailjet', () => {
     );
   });
 
+  it('records why no draft was made, so HQ can offer to try again', async () => {
+    const { db, deps } = setup(optedIn, { configured: false });
+    await handOffToMailjet(args, deps as never);
+    const calls = db.__buildersFor('newsletter_runs').flatMap((b) => b.update.mock.calls.map((c) => c[0]));
+    expect(calls).toContainEqual({
+      mailjet_handoff_error: expect.stringContaining('MAILJET_LIST_ID'),
+    });
+  });
+
   it('makes the draft from the saved issue, records it and emails the director', async () => {
     const { db, deps, createDraft, notify } = setup(optedIn);
     await expect(handOffToMailjet(args, deps as never)).resolves.toBe('created');
@@ -79,7 +88,9 @@ describe('handOffToMailjet', () => {
     expect(draft.html).toContain('Bitcoin for Australian balance sheets');
 
     const update = db.__buildersFor('newsletter_runs').find((b) => b.update.mock.calls.length > 0);
-    expect(update?.update).toHaveBeenCalledWith(expect.objectContaining({ mailjet_draft_id: '987' }));
+    expect(update?.update).toHaveBeenCalledWith(
+      expect.objectContaining({ mailjet_draft_id: '987', mailjet_handoff_error: null }),
+    );
     const activity = db.__buildersFor('agent_activity')[0];
     expect(activity?.insert).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'newsletter_mailjet_draft', status: 'auto', entity_id: 'ci-1' }),
@@ -100,5 +111,12 @@ describe('handOffToMailjet', () => {
     expect(notify).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'mailjet_failed', message: expect.stringContaining('Sender is not validated') }),
     );
+  });
+
+  it('records a Mailjet refusal on the run', async () => {
+    const { db, deps } = setup(optedIn, { draftFails: true });
+    await handOffToMailjet(args, deps as never);
+    const calls = db.__buildersFor('newsletter_runs').flatMap((b) => b.update.mock.calls.map((c) => c[0]));
+    expect(calls).toContainEqual({ mailjet_handoff_error: expect.stringContaining('Sender is not validated') });
   });
 });

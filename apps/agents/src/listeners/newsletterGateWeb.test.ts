@@ -13,6 +13,11 @@ vi.mock('../workflows/startNewsletterRun.js', () => ({
   gateStepForStatus: (status: string) => (status === 'suspended_gate1' ? 'gate1' : 'gate2'),
 }));
 
+const handoffSpy = vi.fn(async () => 'created' as const);
+vi.mock('../workflows/newsletter/mailjetHandoff.js', () => ({
+  handOffToMailjet: handoffSpy,
+}));
+
 const { validateWebDecision, handleGateRow } = await import('./newsletterGateWeb.js');
 
 describe('validateWebDecision', () => {
@@ -159,5 +164,60 @@ describe('handleGateRow', () => {
 
     expect(fakeSupabase.from).toHaveBeenCalledWith('newsletter_runs');
     expect(resumeSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('handleGateRow: a Mailjet draft asked for from HQ', () => {
+  beforeEach(() => {
+    resumeSpy.mockClear();
+    handoffSpy.mockClear();
+    fakeSupabase.from.mockClear();
+    fakeSupabase.__responses.clear();
+    fakeSupabase.__builders.length = 0;
+  });
+
+  const completed = {
+    workflow_run_id: 'run-1',
+    status: 'completed',
+    pending_decision: null,
+    mailjet_draft_requested_at: '2026-12-26T06:20:00Z',
+    mailjet_draft_id: null,
+    content_item_id: 'item-1',
+    requested_by_signal: null,
+  };
+
+  it('claims the request and runs the hand-off once', async () => {
+    fakeSupabase.__setResponse('newsletter_runs', { data: [{ workflow_run_id: 'run-1' }], error: null });
+
+    await handleGateRow(completed);
+
+    const builder = fakeSupabase.__buildersFor('newsletter_runs')[0];
+    expect(builder?.update).toHaveBeenCalledWith({ mailjet_draft_requested_at: null });
+    expect(builder?.not).toHaveBeenCalledWith('mailjet_draft_requested_at', 'is', null);
+    expect(handoffSpy).toHaveBeenCalledWith({ runId: 'run-1', contentItemId: 'item-1', signalNumber: null });
+    expect(resumeSpy).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when another handler already claimed it', async () => {
+    fakeSupabase.__setResponse('newsletter_runs', { data: [], error: null });
+
+    await handleGateRow(completed);
+
+    expect(handoffSpy).not.toHaveBeenCalled();
+  });
+
+  it('makes no second draft when the issue is already in Mailjet', async () => {
+    fakeSupabase.__setResponse('newsletter_runs', { data: [{ workflow_run_id: 'run-1' }], error: null });
+
+    await handleGateRow({ ...completed, mailjet_draft_id: '42' });
+
+    expect(handoffSpy).not.toHaveBeenCalled();
+  });
+
+  it('ignores a completed run with no request', async () => {
+    await handleGateRow({ ...completed, mailjet_draft_requested_at: null });
+
+    expect(fakeSupabase.from).not.toHaveBeenCalled();
+    expect(handoffSpy).not.toHaveBeenCalled();
   });
 });
