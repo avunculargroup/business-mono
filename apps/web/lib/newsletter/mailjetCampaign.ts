@@ -63,12 +63,26 @@ export async function call(
   fetchImpl: FetchLike,
 ): Promise<unknown> {
   const auth = Buffer.from(`${keys.apiKey}:${keys.secretKey}`).toString('base64');
-  const res = await fetchImpl(`${API}${path}`, {
+  const init: RequestInit = {
     method,
     headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
     cache: 'no-store',
-  });
+  };
+  // A dropped connection ("fetch failed") is retried, but only for reads and
+  // PUTs, which do the same thing twice. A POST (a test, a schedule, a send)
+  // never is, so nothing goes out twice.
+  const attempts = method === 'GET' || method === 'PUT' ? 3 : 1;
+  let res!: Response;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      res = await fetchImpl(`${API}${path}`, init);
+      break;
+    } catch (err) {
+      if (attempt >= attempts) throw new MailjetCampaignError(`Couldn't reach Mailjet (${networkReason(err)}).`, 0);
+      await new Promise((resolve) => setTimeout(resolve, attempt * 400));
+    }
+  }
   const raw = await res.text();
   if (!res.ok) {
     let detail = raw.slice(0, 300);
@@ -81,6 +95,12 @@ export async function call(
     throw new MailjetCampaignError(`Mailjet said: ${detail || `error ${res.status}`}`, res.status);
   }
   return raw ? JSON.parse(raw) : {};
+}
+
+/** The underlying reason for a failed fetch: undici puts it on the error's cause. */
+function networkReason(err: unknown): string {
+  const cause = (err as { cause?: { code?: string; message?: string } })?.cause;
+  return cause?.code ?? cause?.message ?? (err instanceof Error ? err.message : 'no answer');
 }
 
 function draftPath(draftId: string): string {
