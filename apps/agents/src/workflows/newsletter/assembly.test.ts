@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   countWords,
+  dropRepeatedHeading,
   resolvePlaceholders,
   overLengthStoryIds,
   assembleNewsletter,
@@ -134,3 +135,35 @@ describe('assembleNewsletter — publication', () => {
     expect(md.match(/Further reading:/g)).toHaveLength(1);
   });
 });
+
+describe('dropRepeatedHeading', () => {
+  it('drops a first line that repeats the heading, bold or with a dash', () => {
+    expect(dropRepeatedHeading('**From the team**\n\nThe news this week.', 'From the team')).toBe('The news this week.');
+    expect(dropRepeatedHeading('From the team —\n\nThere is a habit.', 'From the team')).toBe('There is a habit.');
+    expect(dropRepeatedHeading('**Custody gets rules**\n\nBody.', 'Custody gets rules')).toBe('Body.');
+  });
+
+  it('keeps a first line that only starts with the heading words', () => {
+    expect(dropRepeatedHeading('From the team at BTS, a quiet week.', 'From the team')).toBe('From the team at BTS, a quiet week.');
+  });
+
+  it('leaves other text alone', () => {
+    expect(dropRepeatedHeading('  The grey zone is shrinking.\n\nMore.  ', 'Custody')).toBe('The grey zone is shrinking.\n\nMore.');
+  });
+});
+
+describe('assembleNewsletter — repeated headings', () => {
+  it('shows "From the team" once even when the intro repeats it', () => {
+    const md = assembleNewsletter({
+      title: 'The Treasury Note — 29 December 2026',
+      date: new Date('2026-12-29T00:00:00+11:00'),
+      intro: '**From the team**\n\nThe news this week sits at an odd angle.',
+      outro: 'Until next time.',
+      stories: [{ story_id: 's1', title: 'Higher lows', body: '**Higher lows**\n\nEvery cycle leaves a higher floor.', word_count: 6 }] as never,
+      company: { trading_name: 'Bitcoin Treasury Solutions' },
+    });
+    expect(md.match(/From the team/g)).toHaveLength(1);
+    expect(md.match(/Higher lows/g)).toHaveLength(1);
+  });
+});
+

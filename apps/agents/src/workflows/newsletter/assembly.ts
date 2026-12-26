@@ -60,6 +60,28 @@ export function furtherReading(links: SourceLink[] | undefined): string {
   return `Further reading: ${safe.map((l) => `[${label(l.title)}](${l.url})`).join(' · ')}`;
 }
 
+/** A line's words without markdown marks or trailing dashes and colons, for comparing headings. */
+function bareHeading(line: string): string {
+  return line
+    .replace(/[#*_`]/g, '')
+    .replace(/[\s—–:\-]+$/u, '')
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Drop a first line that only repeats the section's own heading. Charlie
+ * sometimes opens the intro with "**From the team**" or a story with its own
+ * title in bold, and the issue then showed the heading twice (26 Dec 2026).
+ */
+export function dropRepeatedHeading(text: string, heading: string): string {
+  const trimmed = text.trim();
+  const newline = trimmed.indexOf('\n');
+  const first = newline === -1 ? trimmed : trimmed.slice(0, newline);
+  if (bareHeading(first) !== bareHeading(heading)) return trimmed;
+  return (newline === -1 ? '' : trimmed.slice(newline + 1)).trim();
+}
+
 function companyName(company: CompanyVars): string {
   return company['trading_name'] || company['legal_name'] || 'Bitcoin Treasury Solutions';
 }
@@ -77,7 +99,7 @@ export function assembleNewsletter(args: AssembleArgs): string {
   const storyBlocks = stories
     .map((s) => {
       const reading = furtherReading(args.links?.[s.story_id]);
-      return `## ${s.title}\n\n${s.body.trim()}${reading ? `\n\n${reading}` : ''}`;
+      return `## ${s.title}\n\n${dropRepeatedHeading(s.body, s.title)}${reading ? `\n\n${reading}` : ''}`;
     })
     .join('\n\n---\n\n');
 
@@ -98,7 +120,7 @@ export function assembleNewsletter(args: AssembleArgs): string {
     '',
     '## From the team',
     '',
-    intro.trim(),
+    dropRepeatedHeading(intro, 'From the team'),
     '',
     '---',
     '',
