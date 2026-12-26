@@ -6,6 +6,15 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-26 — Newsletter issues can be discarded in HQ
+
+`20261226100000_newsletter_runs_discard.sql` adds `discarded_at` and `discarded_by` to
+`newsletter_runs`. HQ's newsletter review now lists every open issue, not only the newest, and each
+one has a Discard button behind a confirm. An issue waiting at a review step also moves to
+`cancelled`, so the gate listener can't resume it. A failed run or an issue already in Mailjet (not
+sent or scheduled) keeps its status and is only hidden; its Mailjet draft stays in Mailjet. HQ
+leaves out every row with `discarded_at` set. A running issue can't be discarded mid-step.
+
 ## 2026-12-26 — The Treasury Note: send a test, schedule or send from HQ
 
 `20261226090000_newsletter_mailjet_send.sql` adds six nullable columns to `newsletter_runs`:

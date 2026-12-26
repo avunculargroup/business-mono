@@ -3,12 +3,17 @@ import { fireEvent, render, screen } from '@testing-library/react';
 
 const orFilter = vi.fn();
 let runRow: Record<string, unknown> | null = null;
+// When set, the runs read returns these (newest first) instead of runRow alone.
+let runList: Record<string, unknown>[] | null = null;
 
 // One builder serves both reads: newsletter_runs (via .or) and
 // workflow_progress (via .eq). Every method chains; maybeSingle resolves.
 function builder(table: string) {
   const b: Record<string, unknown> = {};
-  for (const m of ['select', 'eq', 'order', 'limit']) b[m] = () => b;
+  for (const m of ['select', 'eq', 'is', 'order', 'limit']) b[m] = () => b;
+  // The runs read ends at .limit() and is awaited as a list.
+  b.then = (resolve: (v: unknown) => void) =>
+    resolve({ data: table === 'newsletter_runs' ? (runList ?? (runRow ? [runRow] : [])) : [], error: null });
   b.or = (filter: string) => {
     orFilter(filter);
     return b;
@@ -24,8 +29,10 @@ vi.mock('@/hooks/useRealtimeSubscription', () => ({ useRealtimeSubscription: () 
 const submitNewsletterGateDecision = vi.fn(
   async (..._args: unknown[]) => ({ success: true }) as { success?: boolean; error?: string },
 );
+const discardNewsletterRun = vi.fn(async (..._args: unknown[]) => ({ success: true }) as { success?: boolean; error?: string });
 vi.mock('@/app/actions/newsletter', () => ({
   submitNewsletterGateDecision: (...args: unknown[]) => submitNewsletterGateDecision(...args),
+  discardNewsletterRun: (...args: unknown[]) => discardNewsletterRun(...args),
 }));
 vi.mock('@platform/ui/ToastProvider', () => ({
   useToast: () => ({ success: vi.fn(), error: vi.fn() }),
@@ -33,6 +40,18 @@ vi.mock('@platform/ui/ToastProvider', () => ({
 vi.mock('@/components/company/MarkdownRecordDisplay', () => ({
   MarkdownRecordDisplay: ({ content }: { content: string }) => <div>{content}</div>,
 }));
+
+// jsdom has no <dialog> methods; Discard's confirm is a <dialog>.
+if (!HTMLDialogElement.prototype.showModal) {
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.open = true;
+  };
+}
+if (!HTMLDialogElement.prototype.close) {
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    this.open = false;
+  };
+}
 
 const { NewsletterRunProvider } = await import('./NewsletterRunProvider');
 const { NewsletterReview } = await import('./NewsletterReview');
@@ -90,7 +109,9 @@ describe('NewsletterReview', () => {
   beforeEach(() => {
     orFilter.mockClear();
     submitNewsletterGateDecision.mockClear();
+    discardNewsletterRun.mockClear();
     runRow = null;
+    runList = null;
   });
 
   it('only asks for waiting runs started in the last two weeks', async () => {
@@ -181,5 +202,38 @@ describe('NewsletterReview', () => {
   it('says plainly when nothing is waiting', async () => {
     renderPane();
     expect(await screen.findByText(/No newsletter is waiting for you/)).toBeInTheDocument();
+  });
+
+  it('lists every open issue and switches between them', async () => {
+    runList = [
+      { ...gate1, workflow_run_id: 'run-new', started_at: '2026-12-25T10:17:00Z' },
+      { ...gate2, workflow_run_id: 'run-old', started_at: '2026-12-25T04:55:00Z' },
+    ];
+    renderPane();
+
+    expect(await screen.findByText('2 open issues', { exact: false })).toBeInTheDocument();
+    const list = screen.getByRole('navigation', { name: 'Open issues' });
+    expect(list.querySelector('[aria-current="true"]')?.textContent).toContain('Pick stories');
+    fireEvent.click(screen.getByRole('button', { name: /Final review/ }));
+    expect(await screen.findByText('Does this issue read right?')).toBeInTheDocument();
+  });
+
+  it('discards an issue only after its confirm', async () => {
+    runRow = gate2;
+    renderPane();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+    expect(discardNewsletterRun).not.toHaveBeenCalled();
+    expect(screen.getByText('Discard this issue?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard issue' }));
+    await vi.waitFor(() => expect(discardNewsletterRun).toHaveBeenCalledWith('run-1'));
+  });
+
+  it('offers no Discard while a run is working', async () => {
+    runRow = { ...gate1, status: 'running' };
+    renderPane();
+
+    expect(await screen.findByRole('heading', { name: 'Working on it' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Discard' })).not.toBeInTheDocument();
   });
 });

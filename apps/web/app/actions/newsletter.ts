@@ -4,6 +4,7 @@ import { getAuthedClient } from '@/lib/action';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { humanizeError } from '@/lib/errors';
+import { DISCARD_CANCELS, discardBlock } from '@/lib/content/newsletterReview';
 
 // Triggers an on-demand newsletter run from the /content "Run newsletter"
 // button. We reuse the routines mechanism rather than calling the agents server
@@ -137,6 +138,47 @@ export async function submitNewsletterGateDecision(
     .from('newsletter_runs')
     .update({ pending_decision: parsed.data })
     .eq('workflow_run_id', workflowRunId);
+  if (updateError) return { error: humanizeError(updateError) };
+
+  revalidatePath('/content');
+  return { success: true };
+}
+
+// ── Discarding an issue ──────────────────────────────────────────────────────
+// A director can drop an issue they don't want from the review. One waiting at
+// a review step also moves to 'cancelled', so the gate listener never resumes
+// it. A failed run or an unsent Mailjet draft keeps its status and is hidden;
+// the draft stays in Mailjet. Nothing is deleted.
+
+export async function discardNewsletterRun(workflowRunId: string) {
+  const auth = await getAuthedClient();
+  if (!auth.ok) return { error: auth.error };
+  const { supabase, user } = auth;
+
+  const { data: run, error: findError } = await supabase
+    .from('newsletter_runs')
+    .select('status, mailjet_draft_id, mailjet_scheduled_for, mailjet_sent_at, discarded_at')
+    .eq('workflow_run_id', workflowRunId)
+    .maybeSingle();
+  if (findError) return { error: humanizeError(findError) };
+  if (!run) return { error: 'That newsletter run no longer exists.' };
+  if (run.discarded_at) return { success: true };
+
+  const blocked = discardBlock(run);
+  if (blocked) return { error: blocked };
+
+  const now = new Date().toISOString();
+  const cancels = DISCARD_CANCELS.includes(run.status as string);
+  const { error: updateError } = await supabase
+    .from('newsletter_runs')
+    .update({
+      discarded_at: now,
+      discarded_by: user.id,
+      ...(cancels ? { status: 'cancelled', pending_decision: null, completed_at: now } : {}),
+    })
+    .eq('workflow_run_id', workflowRunId)
+    // Only from the status that was checked, so a run that moved on meanwhile isn't caught.
+    .eq('status', run.status as string);
   if (updateError) return { error: humanizeError(updateError) };
 
   revalidatePath('/content');

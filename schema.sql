@@ -2103,6 +2103,9 @@ CREATE TABLE newsletter_runs (
   mailjet_sent_at         TIMESTAMPTZ,
   mailjet_sent_by         UUID,
   mailjet_recipient_count INT,
+  -- Discarded in HQ (migration: 20261226100000_newsletter_runs_discard).
+  discarded_at          TIMESTAMPTZ,
+  discarded_by          UUID,
   started_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   completed_at        TIMESTAMPTZ,
   updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),

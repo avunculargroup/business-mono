@@ -16,6 +16,7 @@ import {
 } from '@/lib/content/newsletterReview';
 import { GATE_STATUSES, NOTICE_STATUSES, useNewsletterRun, type NewsletterRun } from './NewsletterRunProvider';
 import { NewsletterMailjet } from './NewsletterMailjet';
+import { NewsletterIssueBar } from './NewsletterIssueBar';
 import styles from './NewsletterReview.module.css';
 
 // The newsletter run in the inbox's draft pane (/content?item=newsletter-review).
@@ -84,6 +85,7 @@ export function NewsletterReview() {
     const failed = run.status === 'failed';
     return (
       <div className={styles.pane}>
+        <NewsletterIssueBar />
         <header className={styles.header}>
           <div className={styles.heading}>
             <span className={styles.kicker}>{editionLine(run)}</span>
@@ -113,6 +115,7 @@ export function NewsletterReview() {
       'Newsletter starting…';
     return (
       <div className={styles.pane}>
+        <NewsletterIssueBar />
         <header className={styles.header}>
           <div className={styles.heading}>
             <span className={styles.kicker}>{editionLine(run)}</span>
@@ -159,6 +162,7 @@ function GateReview({ run, onSent }: { run: NewsletterRun; onSent: (decision: st
     const count = shortlist?.picks.length ?? 0;
     return (
       <div className={styles.pane}>
+        <NewsletterIssueBar />
         <header className={styles.header}>
           <div className={styles.heading}>
             <span className={styles.kicker}>{editionLine(run)}</span>
@@ -266,6 +270,7 @@ function GateReview({ run, onSent }: { run: NewsletterRun; onSent: (decision: st
 
   return (
     <div className={styles.pane}>
+      <NewsletterIssueBar />
       <header className={styles.header}>
         <div className={styles.heading}>
           <span className={styles.kicker}>{editionLine(run)}</span>

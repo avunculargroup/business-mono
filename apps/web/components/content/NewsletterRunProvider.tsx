@@ -4,8 +4,9 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { createClient } from '@/lib/supabase/browser';
 import { useRealtimeSubscription } from '@/hooks/useRealtimeSubscription';
 
-// The newest newsletter run worth showing on /content, read once for the whole
-// inbox so its pinned row and the review pane agree. One subscription only:
+// The newsletter runs worth showing on /content, newest first, read once for
+// the whole inbox so its pinned row and the review pane agree. The newest is
+// shown unless the director picks another from the list of open issues. One subscription only:
 // the browser client shares a channel per table, so two components each
 // subscribing to newsletter_runs would share one and the first to unmount
 // would close it for both.
@@ -40,8 +41,16 @@ export interface NewsletterRun {
   mailjet_recipient_count: number | null;
 }
 
+// Enough for any real week; a bound so a pile of stuck runs can't crowd the list.
+const MAX_RUNS = 6;
+
 export interface NewsletterRunState {
+  /** The issue shown: the one picked, or else the newest. */
   run: NewsletterRun | null;
+  /** Every issue worth showing, newest first. */
+  runs: NewsletterRun[];
+  /** Show another issue from the list. */
+  selectRun: (workflowRunId: string) => void;
   /** The workflow's own word on what it is doing, while it runs. */
   stepLabel: string | null;
   /** A decision sent and not yet picked up by the run, or null. */
@@ -52,6 +61,8 @@ export interface NewsletterRunState {
 
 const NewsletterRunContext = createContext<NewsletterRunState>({
   run: null,
+  runs: [],
+  selectRun: () => {},
   stepLabel: null,
   sentDecision: null,
   markSent: () => {},
@@ -62,7 +73,9 @@ export function useNewsletterRun(): NewsletterRunState {
 }
 
 export function NewsletterRunProvider({ children }: { children: React.ReactNode }) {
-  const [run, setRun] = useState<NewsletterRun | null>(null);
+  const [runs, setRuns] = useState<NewsletterRun[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const run = runs.find((r) => r.workflow_run_id === selectedId) ?? runs[0] ?? null;
   const [stepLabel, setStepLabel] = useState<string | null>(null);
   // The decision just sent from this page, until the run's row moves on.
   const [sent, setSent] = useState<{ runId: string; gateKey: string; decision: string } | null>(null);
@@ -86,10 +99,10 @@ export function NewsletterRunProvider({ children }: { children: React.ReactNode 
           `and(status.eq.completed,mailjet_draft_id.not.is.null,started_at.gt.${activeCutoff},or(mailjet_sent_at.is.null,mailjet_sent_at.gt.${cutoff}))`,
         ].join(','),
       )
+      .is('discarded_at', null)
       .order('started_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    setRun((data as NewsletterRun | null) ?? null);
+      .limit(MAX_RUNS);
+    setRuns((data as NewsletterRun[] | null) ?? []);
   }, []);
 
   useEffect(() => {
@@ -159,7 +172,7 @@ export function NewsletterRunProvider({ children }: { children: React.ReactNode 
   );
 
   return (
-    <NewsletterRunContext.Provider value={{ run, stepLabel, sentDecision, markSent }}>
+    <NewsletterRunContext.Provider value={{ run, runs, selectRun: setSelectedId, stepLabel, sentDecision, markSent }}>
       {children}
     </NewsletterRunContext.Provider>
   );
