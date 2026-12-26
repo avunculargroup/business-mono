@@ -11240,7 +11240,10 @@ export type Database = {
           tablename: string
         }[]
       }
-      backfill_host_publisher: { Args: { p_host: string }; Returns: number }
+      backfill_host_publisher: {
+        Args: { p_host: string; p_limit?: number }
+        Returns: number
+      }
       brief_headline_source_name: {
         Args: { p_item_id: string }
         Returns: string

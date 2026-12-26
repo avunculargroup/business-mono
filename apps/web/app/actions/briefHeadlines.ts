@@ -23,6 +23,30 @@ function vettingError(err: unknown, fallback: string): string {
   return humanizeError(err, fallback);
 }
 
+// The vetting functions attribute the first batch of a site's items. The rest
+// follow here, one batch a call, so no call runs into the database's request
+// time limit. The decision is already saved by then, so a batch that fails is
+// logged and left: the next approval or the site's new items catch it up.
+const BACKFILL_BATCH = 25;
+const BACKFILL_MAX_CALLS = 40;
+
+type AuthedSupabase = Extract<Awaited<ReturnType<typeof getAuthedClient>>, { ok: true }>['supabase'];
+
+async function finishBackfill(supabase: AuthedSupabase, host: string, firstBatch: number): Promise<number> {
+  let total = firstBatch;
+  let last = firstBatch;
+  for (let i = 0; i < BACKFILL_MAX_CALLS && last >= BACKFILL_BATCH; i++) {
+    const { data, error } = await supabase.rpc('backfill_host_publisher', { p_host: host, p_limit: BACKFILL_BATCH });
+    if (error) {
+      console.error('[briefHeadlines] backfill stopped', host, error);
+      break;
+    }
+    last = Number(data ?? 0);
+    total += last;
+  }
+  return total;
+}
+
 // Same rules as the paywalled list: lower case, no scheme, path or www.
 function cleanHost(raw: string): string | null {
   const result = normalizePaywalledDomain(raw);
@@ -133,10 +157,11 @@ export async function approvePublisherHost(
     p_name: name,
     p_redistribution: redistribution,
   });
-  if (error) return { error: vettingError(error, "Couldn't approve that publisher.") };
+  if (error) return { error: vettingError(error, `Couldn't approve ${host}.`) };
   const row = Array.isArray(data) ? data[0] : data;
+  const attributed = await finishBackfill(auth.supabase, host, Number(row?.attributed ?? 0));
   revalidatePath(SOURCES);
-  return { success: true, attributed: Number(row?.attributed ?? 0) };
+  return { success: true, attributed };
 }
 
 /** This host is another address of a publisher already on the list. */
@@ -157,11 +182,12 @@ export async function mapHostToPublisher(
   });
   if (error)
     return {
-      error: vettingError(error, "Couldn't add that site to the publisher."),
+      error: vettingError(error, `Couldn't add ${host} to that publisher.`),
     };
   const row = Array.isArray(data) ? data[0] : data;
+  const attributed = await finishBackfill(auth.supabase, host, Number(row?.attributed ?? 0));
   revalidatePath(SOURCES);
-  return { success: true, attributed: Number(row?.attributed ?? 0) };
+  return { success: true, attributed };
 }
 
 /** Keep this host out of the Brief for good, with the reason on record. */
@@ -176,12 +202,14 @@ export async function ignorePublisherHost(rawHost: string, rawName: string, rawR
     return { error: 'Pick why this site stays out of the Brief.' };
   }
 
-  const { error } = await auth.supabase.rpc('ignore_publisher_host', {
+  const { data, error } = await auth.supabase.rpc('ignore_publisher_host', {
     p_host: host,
     p_name: rawName.trim() || host,
     p_reason: reason,
   });
-  if (error) return { error: vettingError(error, "Couldn't ignore that site.") };
+  if (error) return { error: vettingError(error, `Couldn't ignore ${host}.`) };
+  const row = Array.isArray(data) ? data[0] : data;
+  await finishBackfill(auth.supabase, host, Number(row?.attributed ?? 0));
   revalidatePath(SOURCES);
   return { success: true };
 }

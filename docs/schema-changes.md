@@ -6,6 +6,18 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-27 — Approving a site no longer times out
+
+`20261227090000_publisher_backfill_batches.sql`. Approving a site in HQ hit the
+request's 8 second statement timeout on 26 Dec, so the approval failed and nothing was saved.
+`backfill_host_publisher` rewrote every one of the site's items from the last 90 days, twice
+(publisher_id, then source_name), and each rewrite also updates the HNSW embedding index. It is now
+one update that sets both columns, newest items first, `p_limit` (25) at a time. The approve, map and
+ignore functions take the first batch; HQ's actions call `backfill_host_publisher` again until a batch
+comes back short, and a failed batch leaves the decision saved. `reinstate_brief_headline` attributes
+its own story's item before its gate check, so "Approve site" works however far the backfill got. HQ
+now says when a call ran out of time (57014) and names the site when an approval fails.
+
 ## 2026-12-26 — Make a missed Mailjet draft from HQ
 
 `20261226110000_newsletter_mailjet_draft_request.sql` adds `mailjet_draft_requested_at` and

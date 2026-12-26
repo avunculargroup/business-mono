@@ -8,6 +8,12 @@ describe('humanizeError', () => {
     );
   });
 
+  it('maps a statement timeout to try again, with nothing saved', () => {
+    expect(humanizeError({ code: '57014', message: 'canceling statement due to statement timeout' })).toMatch(
+      /took too long.*nothing changed/i,
+    );
+  });
+
   it('maps foreign-key violations to a remove-links message', () => {
     expect(humanizeError({ code: '23503', message: 'violates foreign key constraint' })).toMatch(/still linked/i);
   });
