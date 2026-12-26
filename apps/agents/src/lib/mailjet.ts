@@ -7,8 +7,9 @@
  * HQ's newsletter review (apps/web/lib/newsletter/mailjetCampaign.ts). Keep it
  * that way: no agent sends, so there is deliberately no function here that
  * calls /send, /schedule or /test, and the tests assert the only endpoints hit
- * are the ones below: create a draft, fill in its content, and read a draft's
- * status so its content is only ever replaced while it is still a draft.
+ * are the ones below: create a draft, fill in its content, read a draft's
+ * status so its content is only ever replaced while it is still a draft, and
+ * give each contact on the list its signed unsubscribe token.
  *
  * Env (all on the agents service in Railway):
  *   MAILJET_API_KEY       Public API key (Mailjet → Account settings → API keys)
@@ -18,6 +19,8 @@
  *   MAILJET_SENDER_NAME   Shown as the From name (default: the publication's name)
  *   MAILJET_LOCALE        Campaign locale (default en_US)
  */
+
+import { UNSUB_TOKEN_PROPERTY, makeUnsubToken } from './unsubscribeToken.js';
 
 const API = 'https://api.mailjet.com/v3/REST';
 
@@ -83,10 +86,11 @@ async function call(
   path: string,
   body: unknown,
   fetchImpl: FetchLike,
+  method?: 'PUT',
 ): Promise<unknown> {
   const auth = Buffer.from(`${cfg.apiKey}:${cfg.secretKey}`).toString('base64');
   const res = await fetchImpl(`${API}${path}`, {
-    method: body === undefined ? 'GET' : 'POST',
+    method: method ?? (body === undefined ? 'GET' : 'POST'),
     headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
@@ -167,4 +171,44 @@ export async function updateCampaignDraftContent(
     { Headers: {}, 'Html-part': input.html, 'Text-part': input.text, MJMLContent: '' },
     fetchImpl,
   );
+}
+
+const PAGE = 1000;
+
+/**
+ * Give every contact on the list its signed unsubscribe token, as the contact
+ * property the email's unsubscribe link reads ([[data:unsub_token:""]]).
+ * Creates the property once. Idempotent: a contact's token never changes while
+ * the secret key stays the same. Sends nothing. Returns how many it set.
+ */
+export async function syncUnsubTokens(cfg: MailjetConfig, fetchImpl: FetchLike = fetch): Promise<number> {
+  const meta = (await call(cfg, `/contactmetadata?Limit=${PAGE}`, undefined, fetchImpl)) as {
+    Data?: Array<{ Name?: string }>;
+  };
+  if (!(meta.Data ?? []).some((m) => m.Name === UNSUB_TOKEN_PROPERTY)) {
+    await call(cfg, '/contactmetadata', { Datatype: 'str', Name: UNSUB_TOKEN_PROPERTY, NameSpace: 'static' }, fetchImpl);
+  }
+  let set = 0;
+  for (let offset = 0; ; offset += PAGE) {
+    const page = (await call(
+      cfg,
+      `/contact?ContactsList=${cfg.listId}&Limit=${PAGE}&Offset=${offset}`,
+      undefined,
+      fetchImpl,
+    )) as { Data?: Array<{ ID?: number; Email?: string }> };
+    const contacts = page.Data ?? [];
+    for (const c of contacts) {
+      if (!c.ID || !c.Email) continue;
+      await call(
+        cfg,
+        `/contactdata/${c.ID}`,
+        { Data: [{ Name: UNSUB_TOKEN_PROPERTY, Value: makeUnsubToken(cfg.listId, c.Email, cfg.secretKey) }] },
+        fetchImpl,
+        'PUT',
+      );
+      set++;
+    }
+    if (contacts.length < PAGE) break;
+  }
+  return set;
 }

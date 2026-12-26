@@ -19,6 +19,7 @@ import { createLogger } from '../../lib/logger.js';
 import {
   createCampaignDraft,
   updateCampaignDraftContent,
+  syncUnsubTokens,
   mailjetConfigFromEnv,
   missingMailjetSettings,
   type MailjetConfig,
@@ -48,6 +49,7 @@ export interface HandoffDeps {
   missing: () => string[];
   createDraft: typeof createCampaignDraft;
   updateDraft: typeof updateCampaignDraftContent;
+  syncTokens: typeof syncUnsubTokens;
   company: () => Promise<CompanyFooter>;
   notify: typeof sendGateEmail;
 }
@@ -58,6 +60,7 @@ const defaultDeps: HandoffDeps = {
   missing: () => missingMailjetSettings(),
   createDraft: createCampaignDraft,
   updateDraft: updateCampaignDraftContent,
+  syncTokens: syncUnsubTokens,
   company: loadCompanyFooter,
   notify: sendGateEmail,
 };
@@ -161,6 +164,8 @@ export async function refreshMailjetDraft(
     }
     const publication = run.publication_name?.trim() || 'The newsletter';
     const email = await renderIssue(db, deps, run, contentItemId, publication);
+    // Each reader's unsubscribe link reads their token from Mailjet.
+    await deps.syncTokens(config);
     await deps.updateDraft(config, run.mailjet_draft_id, { html: email.html, text: email.text });
     await db
       .from('newsletter_runs')
@@ -211,6 +216,8 @@ export async function handOffToMailjet(
     }
 
     const email = await renderIssue(db, deps, run, contentItemId, publication);
+    // Each reader's unsubscribe link reads their token from Mailjet.
+    await deps.syncTokens(config);
 
     const { id } = await deps.createDraft(config, {
       title: email.subject,

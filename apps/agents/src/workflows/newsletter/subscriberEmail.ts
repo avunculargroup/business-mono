@@ -10,8 +10,8 @@
  *   - the information-only notice (the active compliance_documents row
  *     verbatim, else the standard line below)
  *   - why the reader gets it, the sender's name, ABN and website, and an
- *     unsubscribe link that works without signing in (Mailjet's own
- *     [[UNSUB_LINK_EN]], filled in by Mailjet at send time)
+ *     unsubscribe link that works without signing in (BTS's own page in HQ,
+ *     with the reader's signed token filled in by Mailjet at send time)
  */
 
 import {
@@ -51,8 +51,13 @@ function rule(color: string, margin: string): string {
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:${margin};"><tr><td height="1" bgcolor="${color}" style="height:1px;background:${color};font-size:0;line-height:0;">&nbsp;</td></tr></table>`;
 }
 
-/** Mailjet swaps this for the reader's own unsubscribe link at send time. */
-export const MAILJET_UNSUBSCRIBE = '[[UNSUB_LINK_EN]]';
+/**
+ * The reader's own unsubscribe link: BTS's page in HQ, with the reader's
+ * signed token, which Mailjet fills in at send time from the contact property
+ * the hand-off sets (lib/unsubscribeToken.ts). A reader with no token yet
+ * lands on the page's "email us" fallback.
+ */
+export const UNSUBSCRIBE_URL = 'https://hq.btreasury.com.au/unsubscribe?t=[[data:unsub_token:""]]';
 
 /** Used when no information_notice is active in compliance_documents. */
 export const DEFAULT_INFORMATION_NOTICE =
@@ -143,7 +148,7 @@ export function renderSubscriberEmail(input: SubscriberEmailInput): RenderedEmai
     notice,
     '',
     reason,
-    `Unsubscribe: ${MAILJET_UNSUBSCRIBE}`,
+    `Unsubscribe: ${UNSUBSCRIBE_URL}`,
     '',
     footerText(company),
   ]
@@ -198,7 +203,7 @@ ${button(fromBtsUrl!, fromBtsLabel)}
 
   const noticeHtml = `<tr><td style="padding:8px 0 16px 0;"><div style="background:${C.surfaceSubtle};border-radius:8px;padding:12px 16px;font-family:${FONT_BODY};font-size:${T.sm};line-height:1.55;color:${C.textSecondary};">${escapeHtml(notice)}</div></td></tr>`;
 
-  const preferences = `<tr><td style="padding:0 0 4px 0;font-family:${FONT_BODY};font-size:${T.sm};line-height:1.5;color:${C.textTertiary};">${escapeHtml(reason)} <a href="${MAILJET_UNSUBSCRIBE}" style="color:${C.accentDark};">Unsubscribe</a></td></tr>`;
+  const preferences = `<tr><td style="padding:0 0 4px 0;font-family:${FONT_BODY};font-size:${T.sm};line-height:1.5;color:${C.textTertiary};">${escapeHtml(reason)} <a href='${UNSUBSCRIBE_URL}' style="color:${C.accentDark};">Unsubscribe</a></td></tr>`;
 
   const html = emailShell({
     subject,

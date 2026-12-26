@@ -7,7 +7,7 @@ vi.mock('../../lib/sendNewsDigest.js', () => ({
 }));
 
 const { assembleNewsletter } = await import('./assembly.js');
-const { renderSubscriberEmail, issueBody, MAILJET_UNSUBSCRIBE, DEFAULT_INFORMATION_NOTICE, FOOTER_LOGO_URL, editionDate } = await import(
+const { renderSubscriberEmail, issueBody, UNSUBSCRIBE_URL, DEFAULT_INFORMATION_NOTICE, FOOTER_LOGO_URL, editionDate } = await import(
   './subscriberEmail.js'
 );
 
@@ -103,8 +103,9 @@ describe('renderSubscriberEmail', () => {
 
   it('always has an unsubscribe link, the reason, the sender and the notice', () => {
     const email = renderSubscriberEmail(base);
-    expect(email.html).toContain(`href="${MAILJET_UNSUBSCRIBE}"`);
-    expect(email.text).toContain(`Unsubscribe: ${MAILJET_UNSUBSCRIBE}`);
+    expect(email.html).toContain(`href='${UNSUBSCRIBE_URL}'`);
+    expect(email.html).not.toContain('UNSUB_LINK');
+    expect(email.text).toContain(`Unsubscribe: ${UNSUBSCRIBE_URL}`);
     expect(email.html).toContain('signed up for it at www.btreasury.com.au');
     expect(email.html).toContain('ABN 82 683 088 173');
     expect(email.html).toContain(DEFAULT_INFORMATION_NOTICE);

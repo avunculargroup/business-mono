@@ -8,7 +8,7 @@ vi.mock('../../lib/sendNewsDigest.js', () => ({
 }));
 
 const { handOffToMailjet, refreshMailjetDraft } = await import('./mailjetHandoff.js');
-const { MAILJET_UNSUBSCRIBE } = await import('./subscriberEmail.js');
+const { UNSUBSCRIBE_URL } = await import('./subscriberEmail.js');
 
 const config = {
   apiKey: 'pub',
@@ -40,6 +40,7 @@ function setup(run: Record<string, unknown> | null, opts: { configured?: boolean
     missing: () => ['MAILJET_API_KEY', 'MAILJET_SECRET_KEY', 'MAILJET_LIST_ID'],
     createDraft,
     updateDraft,
+    syncTokens: vi.fn(async () => 2),
     company: async () => ({ name: 'Bitcoin Treasury Solutions', abn: '82 683 088 173' }),
     notify,
   };
@@ -86,9 +87,10 @@ describe('handOffToMailjet', () => {
     await expect(handOffToMailjet(args, deps as never)).resolves.toBe('created');
 
     expect(createDraft).toHaveBeenCalledTimes(1);
+    expect(deps.syncTokens).toHaveBeenCalledWith(config);
     const [, draft] = createDraft.mock.calls[0] as unknown as [unknown, { subject: string; html: string; text: string }];
     expect(draft.subject).toBe('The Treasury Note — 5 January 2027');
-    expect(draft.html).toContain(MAILJET_UNSUBSCRIBE);
+    expect(draft.html).toContain(UNSUBSCRIBE_URL);
     expect(draft.html).toContain('Bitcoin for Australian balance sheets');
 
     const update = db.__buildersFor('newsletter_runs').find((b) => b.update.mock.calls.length > 0);

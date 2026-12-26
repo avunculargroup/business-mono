@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   createCampaignDraft,
   updateCampaignDraftContent,
+  syncUnsubTokens,
   mailjetConfigFromEnv,
   missingMailjetSettings,
   MailjetError,
@@ -126,5 +127,40 @@ describe('updateCampaignDraftContent', () => {
       ).rejects.toBeInstanceOf(MailjetError);
       expect(fetchImpl).toHaveBeenCalledTimes(1);
     }
+  });
+});
+
+describe('syncUnsubTokens', () => {
+  it('creates the property once and sets each contact its signed token', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ Data: [{ Name: 'firstname' }] }))
+      .mockResolvedValueOnce(jsonResponse({ Data: [{}] }))
+      .mockResolvedValueOnce(jsonResponse({ Data: [{ ID: 11, Email: 'a@example.com' }, { ID: 12, Email: 'b@example.com' }] }))
+      .mockImplementation(async () => jsonResponse({ Data: [{}] }));
+
+    await expect(syncUnsubTokens(cfg, fetchImpl)).resolves.toBe(2);
+
+    const calls = fetchImpl.mock.calls.map((c) => `${(c[1] as RequestInit).method} ${(c[0] as string).split('/REST')[1]}`);
+    expect(calls).toEqual([
+      'GET /contactmetadata?Limit=1000',
+      'POST /contactmetadata',
+      'GET /contact?ContactsList=42&Limit=1000&Offset=0',
+      'PUT /contactdata/11',
+      'PUT /contactdata/12',
+    ]);
+    const body = JSON.parse((fetchImpl.mock.calls[3]![1] as RequestInit).body as string);
+    expect(body.Data[0].Name).toBe('unsub_token');
+    expect(body.Data[0].Value).toMatch(/^[\w-]+\.[\w-]{22}$/);
+    expect(calls.some((c) => /\/(send|schedule|test)\b/.test(c))).toBe(false);
+  });
+
+  it('does not create the property again', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ Data: [{ Name: 'unsub_token' }] }))
+      .mockResolvedValueOnce(jsonResponse({ Data: [] }));
+    await expect(syncUnsubTokens(cfg, fetchImpl)).resolves.toBe(0);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 });

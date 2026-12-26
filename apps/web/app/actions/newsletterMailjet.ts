@@ -12,6 +12,7 @@ import {
   scheduleCampaign,
   sendCampaign,
   sendTest,
+  syncUnsubTokens,
   zonedLocalToDate,
   type CampaignSummary,
   type MailjetKeys,
@@ -47,6 +48,17 @@ async function loadRun(workflowRunId: string) {
   const draftId = (run.mailjet_draft_id as string | null) ?? null;
   if (!draftId) return { error: "This issue isn't in Mailjet yet." } as const;
   return { supabase, user, keys, draftId, run } as const;
+}
+
+/** Give every reader on the list a working unsubscribe link before the email goes anywhere. */
+async function prepareUnsubscribeLinks(keys: MailjetKeys, listId: number): Promise<{ error: string } | null> {
+  try {
+    await syncUnsubTokens(keys, listId);
+    return null;
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : 'Mailjet said no.';
+    return { error: `HQ couldn't prepare the readers' unsubscribe links, so nothing was sent. ${reason}` };
+  }
 }
 
 async function readCampaign(keys: MailjetKeys, draftId: string): Promise<CampaignSummary | { error: string }> {
@@ -86,6 +98,10 @@ export async function sendMailjetTest(workflowRunId: string, addresses: string):
 
   const ctx = await loadRun(workflowRunId);
   if ('error' in ctx) return { error: ctx.error as string };
+  const campaign = await readCampaign(ctx.keys, ctx.draftId);
+  if ('error' in campaign) return campaign;
+  const notReady = await prepareUnsubscribeLinks(ctx.keys, campaign.listId);
+  if (notReady) return notReady;
   try {
     await sendTest(ctx.keys, ctx.draftId, parsed.emails);
   } catch (err) {
@@ -114,6 +130,8 @@ async function checkBeforeSending(keys: MailjetKeys, draftId: string, expectedRe
     };
   }
   if (campaign.recipients === 0) return { error: 'The list has no subscribers, so there is nobody to send to.' };
+  const notReady = await prepareUnsubscribeLinks(keys, campaign.listId);
+  if (notReady) return notReady;
   return campaign;
 }
 
