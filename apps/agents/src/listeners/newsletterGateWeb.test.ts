@@ -14,8 +14,10 @@ vi.mock('../workflows/startNewsletterRun.js', () => ({
 }));
 
 const handoffSpy = vi.fn(async () => 'created' as const);
+const refreshSpy = vi.fn(async () => 'updated' as const);
 vi.mock('../workflows/newsletter/mailjetHandoff.js', () => ({
   handOffToMailjet: handoffSpy,
+  refreshMailjetDraft: refreshSpy,
 }));
 
 const { validateWebDecision, handleGateRow } = await import('./newsletterGateWeb.js');
@@ -171,6 +173,7 @@ describe('handleGateRow: a Mailjet draft asked for from HQ', () => {
   beforeEach(() => {
     resumeSpy.mockClear();
     handoffSpy.mockClear();
+    refreshSpy.mockClear();
     fakeSupabase.from.mockClear();
     fakeSupabase.__responses.clear();
     fakeSupabase.__builders.length = 0;
@@ -206,12 +209,13 @@ describe('handleGateRow: a Mailjet draft asked for from HQ', () => {
     expect(handoffSpy).not.toHaveBeenCalled();
   });
 
-  it('makes no second draft when the issue is already in Mailjet', async () => {
+  it('updates the draft it has instead of making a second one', async () => {
     fakeSupabase.__setResponse('newsletter_runs', { data: [{ workflow_run_id: 'run-1' }], error: null });
 
     await handleGateRow({ ...completed, mailjet_draft_id: '42' });
 
     expect(handoffSpy).not.toHaveBeenCalled();
+    expect(refreshSpy).toHaveBeenCalledWith({ runId: 'run-1', contentItemId: 'item-1' });
   });
 
   it('ignores a completed run with no request', async () => {

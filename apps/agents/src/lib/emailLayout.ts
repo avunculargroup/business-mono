@@ -191,6 +191,8 @@ export interface ShellInput {
    * the padded content: a publication's own header band.
    */
   banner?: string;
+  /** Optional row (`<tr>…</tr>`) in place of the standard company footer. */
+  footer?: string;
   company: CompanyFooter;
 }
 
@@ -217,7 +219,7 @@ ${preheaderHtml(input.preheader)}
             </table>
           </td>
         </tr>
-        ${footerHtml(input.company)}
+        ${input.footer ?? footerHtml(input.company)}
       </table>
     </td>
   </tr>

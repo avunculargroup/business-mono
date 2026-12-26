@@ -18,6 +18,7 @@ import { supabase } from '@platform/db';
 import { createLogger } from '../../lib/logger.js';
 import {
   createCampaignDraft,
+  updateCampaignDraftContent,
   mailjetConfigFromEnv,
   missingMailjetSettings,
   type MailjetConfig,
@@ -46,6 +47,7 @@ export interface HandoffDeps {
   config: () => MailjetConfig | null;
   missing: () => string[];
   createDraft: typeof createCampaignDraft;
+  updateDraft: typeof updateCampaignDraftContent;
   company: () => Promise<CompanyFooter>;
   notify: typeof sendGateEmail;
 }
@@ -55,6 +57,7 @@ const defaultDeps: HandoffDeps = {
   config: () => mailjetConfigFromEnv(),
   missing: () => missingMailjetSettings(),
   createDraft: createCampaignDraft,
+  updateDraft: updateCampaignDraftContent,
   company: loadCompanyFooter,
   notify: sendGateEmail,
 };
@@ -105,6 +108,79 @@ async function logActivity(
   }
 }
 
+/** The subscriber email for a saved issue, as it goes to Mailjet. */
+async function renderIssue(
+  db: AnyClient,
+  deps: HandoffDeps,
+  run: RunRow,
+  contentItemId: string,
+  publication: string,
+) {
+  const { data: item, error } = await db
+    .from('content_items')
+    .select('title, body')
+    .eq('id', contentItemId)
+    .maybeSingle();
+  if (error || !item?.body) throw new Error(`content_item ${contentItemId} not found`);
+
+  const [company, notice] = await Promise.all([deps.company(), activeNotice(db)]);
+  return renderSubscriberEmail({
+    title: (item.title as string) ?? publication,
+    markdown: item.body as string,
+    publicationName: publication,
+    tagline: run.tagline,
+    company,
+    notice,
+    fromBts: run.from_bts,
+  });
+}
+
+/**
+ * Re-render a saved issue and replace its Mailjet draft's content, so a change
+ * to the email's design reaches a draft that was already made. Only while the
+ * campaign is still a draft in Mailjet; sends nothing. HQ asks for it from step
+ * 4 (mailjet_draft_requested_at on a run that has a draft). Never throws.
+ */
+export async function refreshMailjetDraft(
+  args: { runId: string; contentItemId: string },
+  deps: HandoffDeps = defaultDeps,
+): Promise<'skipped' | 'not_set_up' | 'updated' | 'failed'> {
+  const { runId, contentItemId } = args;
+  const { db } = deps;
+  try {
+    const { data: run } = (await db
+      .from('newsletter_runs')
+      .select('*')
+      .eq('workflow_run_id', runId)
+      .maybeSingle()) as { data: RunRow | null };
+    if (!run?.mailjet_handoff || !run.mailjet_draft_id) return 'skipped';
+    const config = deps.config();
+    if (!config) {
+      await recordError(db, runId, `The agents service is missing these Mailjet settings: ${deps.missing().join(', ')}.`);
+      return 'not_set_up';
+    }
+    const publication = run.publication_name?.trim() || 'The newsletter';
+    const email = await renderIssue(db, deps, run, contentItemId, publication);
+    await deps.updateDraft(config, run.mailjet_draft_id, { html: email.html, text: email.text });
+    await db
+      .from('newsletter_runs')
+      .update({ mailjet_handed_off_at: new Date().toISOString(), mailjet_handoff_error: null })
+      .eq('workflow_run_id', runId);
+    await logActivity(db, {
+      runId,
+      contentItemId,
+      status: 'auto',
+      detail: { draft_id: run.mailjet_draft_id, refreshed: true },
+    });
+    return 'updated';
+  } catch (err) {
+    log.warn({ err, runId }, 'Mailjet draft refresh failed (continuing)');
+    const reason = err instanceof Error ? err.message : String(err);
+    await recordError(db, runId, `The draft wasn't updated: ${reason.slice(0, 300)}`);
+    return 'failed';
+  }
+}
+
 export async function handOffToMailjet(
   args: { runId: string; contentItemId: string; signalNumber: string | null },
   deps: HandoffDeps = defaultDeps,
@@ -134,23 +210,7 @@ export async function handOffToMailjet(
       return 'not_set_up';
     }
 
-    const { data: item, error } = await db
-      .from('content_items')
-      .select('title, body')
-      .eq('id', contentItemId)
-      .maybeSingle();
-    if (error || !item?.body) throw new Error(`content_item ${contentItemId} not found`);
-
-    const [company, notice] = await Promise.all([deps.company(), activeNotice(db)]);
-    const email = renderSubscriberEmail({
-      title: (item.title as string) ?? publication,
-      markdown: item.body as string,
-      publicationName: publication,
-      tagline: run.tagline,
-      company,
-      notice,
-      fromBts: run.from_bts,
-    });
+    const email = await renderIssue(db, deps, run, contentItemId, publication);
 
     const { id } = await deps.createDraft(config, {
       title: email.subject,

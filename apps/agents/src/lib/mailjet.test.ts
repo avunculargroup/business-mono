@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   createCampaignDraft,
+  updateCampaignDraftContent,
   mailjetConfigFromEnv,
   missingMailjetSettings,
   MailjetError,
@@ -93,5 +94,37 @@ describe('createCampaignDraft', () => {
     const fetchImpl = vi.fn().mockResolvedValueOnce(jsonResponse({ Count: 0, Data: [] }));
     await expect(createCampaignDraft(cfg, input, fetchImpl)).rejects.toThrow(/no id/);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('updateCampaignDraftContent', () => {
+  it('reads the draft, then replaces its content, and calls nothing else', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ Data: [{ Status: 0 }] }))
+      .mockResolvedValueOnce(jsonResponse({ Data: [{}] }));
+
+    await updateCampaignDraftContent(cfg, '987', { html: '<p>new</p>', text: 'new' }, fetchImpl);
+
+    const calls = fetchImpl.mock.calls.map((c) => `${(c[1] as RequestInit).method} ${c[0] as string}`);
+    expect(calls).toEqual([
+      'GET https://api.mailjet.com/v3/REST/campaigndraft/987',
+      'POST https://api.mailjet.com/v3/REST/campaigndraft/987/detailcontent',
+    ]);
+    expect((fetchImpl.mock.calls[0]![1] as RequestInit).body).toBeUndefined();
+    expect(JSON.parse((fetchImpl.mock.calls[1]![1] as RequestInit).body as string)).toMatchObject({
+      'Html-part': '<p>new</p>',
+      'Text-part': 'new',
+    });
+  });
+
+  it('leaves a scheduled or sent campaign as it is', async () => {
+    for (const Status of [1, 2]) {
+      const fetchImpl = vi.fn().mockResolvedValueOnce(jsonResponse({ Data: [{ Status }] }));
+      await expect(
+        updateCampaignDraftContent(cfg, '987', { html: 'x', text: 'x' }, fetchImpl),
+      ).rejects.toBeInstanceOf(MailjetError);
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    }
   });
 });

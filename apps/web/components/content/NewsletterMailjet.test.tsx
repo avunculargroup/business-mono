@@ -7,6 +7,7 @@ const actions = {
   scheduleMailjetCampaign: vi.fn(async () => ({ success: true, at: '2026-12-28T20:00:00.000Z' })),
   cancelMailjetSchedule: vi.fn(async () => ({ success: true })),
   sendMailjetCampaign: vi.fn(async () => ({ success: true })),
+  requestMailjetDraftUpdate: vi.fn(async () => ({ success: true })),
 };
 vi.mock('@/app/actions/newsletterMailjet', () => actions);
 vi.mock('@platform/ui/ToastProvider', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }));
@@ -130,5 +131,20 @@ describe('NewsletterMailjet', () => {
     renderStep();
     expect(await screen.findByText("HQ isn't connected to Mailjet yet.")).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
+  it('offers to update a draft with the latest design, and shows it updating', async () => {
+    actions.loadMailjetCampaign.mockResolvedValue(campaign('draft'));
+    renderStep();
+    fireEvent.click(await screen.findByRole('button', { name: 'Update with the latest design' }));
+    await waitFor(() => expect(actions.requestMailjetDraftUpdate).toHaveBeenCalledWith('run-1'));
+    expect(await screen.findByText(/Updating the draft in Mailjet/)).toBeTruthy();
+  });
+
+  it('offers no update once the campaign is scheduled', async () => {
+    actions.loadMailjetCampaign.mockResolvedValue(campaign('scheduled', { scheduledFor: '2026-12-28T20:00:00Z' }));
+    renderStep();
+    await screen.findByRole('button', { name: 'Cancel schedule' });
+    expect(screen.queryByRole('button', { name: 'Update with the latest design' })).toBeNull();
   });
 });

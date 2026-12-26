@@ -7,7 +7,7 @@ vi.mock('../../lib/sendNewsDigest.js', () => ({
 }));
 
 const { assembleNewsletter } = await import('./assembly.js');
-const { renderSubscriberEmail, issueBody, MAILJET_UNSUBSCRIBE, DEFAULT_INFORMATION_NOTICE, HEADER_ICON_URL } = await import(
+const { renderSubscriberEmail, issueBody, MAILJET_UNSUBSCRIBE, DEFAULT_INFORMATION_NOTICE, FOOTER_LOGO_URL, editionDate } = await import(
   './subscriberEmail.js'
 );
 
@@ -66,18 +66,26 @@ describe('renderSubscriberEmail', () => {
     expect(email.text).toContain('Reuters (https://www.reuters.com/a)');
   });
 
-  it('opens with the folded-note header band, not the BTS mark', () => {
+  it('opens with the masthead band: the date, the name and the tagline, no icon', () => {
     const email = renderSubscriberEmail(base);
     const bandStart = email.html.indexOf('bgcolor="#1C1B18"');
     // The story title also appears earlier, in the hidden inbox preview line.
     const bodyStart = email.html.indexOf('From the team', bandStart);
     expect(bandStart).toBeGreaterThan(-1);
     expect(bodyStart).toBeGreaterThan(bandStart);
-    expect(email.html).toContain(`src="${HEADER_ICON_URL}"`);
     expect(email.html).not.toContain('/share/');
     const band = email.html.slice(bandStart, bodyStart);
+    expect(band).toContain('5 January 2027');
     expect(band).toContain('The Treasury Note');
     expect(band).toContain('Bitcoin for Australian balance sheets');
+    expect(band).not.toContain('<img');
+  });
+
+  it('ends with the BTS logo and the company name in the footer', () => {
+    const email = renderSubscriberEmail(base);
+    const logoAt = email.html.indexOf(`src="${FOOTER_LOGO_URL}"`);
+    expect(logoAt).toBeGreaterThan(email.html.indexOf('Unsubscribe'));
+    expect(email.html.slice(logoAt)).toContain(base.company.name);
   });
 
   it('leaves the rule and tagline out of the band when there is no tagline', () => {
@@ -85,7 +93,12 @@ describe('renderSubscriberEmail', () => {
     const bandStart = email.html.indexOf('bgcolor="#1C1B18"');
     const band = email.html.slice(bandStart, email.html.indexOf('From the team', bandStart));
     expect(band).toContain('The Treasury Note');
-    expect(band).not.toContain('text-transform:uppercase');
+    expect(band).not.toContain('font-style:italic');
+  });
+
+  it('reads the issue date from the title', () => {
+    expect(editionDate('The Treasury Note — 26 December 2026')).toBe('26 December 2026');
+    expect(editionDate('The Treasury Note')).toBeNull();
   });
 
   it('always has an unsubscribe link, the reason, the sender and the notice', () => {

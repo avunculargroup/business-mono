@@ -7,6 +7,7 @@ import { useToast } from '@platform/ui/ToastProvider';
 import {
   cancelMailjetSchedule,
   loadMailjetCampaign,
+  requestMailjetDraftUpdate,
   scheduleMailjetCampaign,
   sendMailjetCampaign,
   sendMailjetTest,
@@ -39,6 +40,12 @@ export function NewsletterMailjet({ run, edition, Steps }: Props) {
   const [when, setWhen] = useState(() => nextTuesdayMorning());
   const [confirm, setConfirm] = useState<'send' | 'schedule' | null>(null);
   const [isPending, startTransition] = useTransition();
+  // An update of the draft's content, asked for here, until the agents finish it.
+  const [updateAsked, setUpdateAsked] = useState(false);
+  const updating = updateAsked || Boolean(run.mailjet_draft_requested_at);
+  useEffect(() => {
+    setUpdateAsked(false);
+  }, [run.mailjet_handed_off_at, run.mailjet_handoff_error]);
 
   const load = useCallback(async () => {
     const result = await loadMailjetCampaign(run.workflow_run_id);
@@ -137,6 +144,40 @@ export function NewsletterMailjet({ run, edition, Steps }: Props) {
           The campaign isn&apos;t a draft in Mailjet any more (it may have been archived or changed there), so HQ
           won&apos;t send it. Open it in Mailjet to see where it stands.
         </p>
+      )}
+
+      {campaign.state === 'draft' && (
+        <div className={styles.card}>
+          <span className={styles.sectionLabel}>The draft&apos;s design</span>
+          {updating ? (
+            <p className={styles.progress} role="status">
+              Updating the draft in Mailjet with the latest design…
+            </p>
+          ) : (
+            <>
+              <p className={styles.quiet}>
+                {run.mailjet_handed_off_at ? `Last made ${sendTimeLabel(new Date(run.mailjet_handed_off_at))}. ` : ''}
+                If the email&apos;s design has changed since, update the draft. It sends nothing, so send a new test after.
+              </p>
+              {run.mailjet_handoff_error && <p className={styles.reason}>{run.mailjet_handoff_error}</p>}
+              <div>
+                <Button
+                  variant="secondary"
+                  disabled={isPending}
+                  onClick={() =>
+                    startTransition(async () => {
+                      const result = await requestMailjetDraftUpdate(run.workflow_run_id);
+                      if ('error' in result) error(result.error);
+                      else setUpdateAsked(true);
+                    })
+                  }
+                >
+                  Update with the latest design
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
       )}
 
       {campaign.state !== 'sent' && campaign.state !== 'other' && (

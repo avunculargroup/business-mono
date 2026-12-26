@@ -29,6 +29,7 @@ vi.mock('@/lib/action', () => ({
 import {
   cancelMailjetSchedule,
   loadMailjetCampaign,
+  requestMailjetDraftUpdate,
   scheduleMailjetCampaign,
   sendMailjetCampaign,
   sendMailjetTest,
@@ -188,5 +189,19 @@ describe('cancelMailjetSchedule', () => {
   it('does nothing to a campaign that is not scheduled', async () => {
     expect(await cancelMailjetSchedule('run-1')).toEqual({ error: "This issue isn't scheduled." });
     expect(writes()).toEqual([]);
+  });
+});
+
+describe('requestMailjetDraftUpdate', () => {
+  it('asks the agents to re-render a draft, after reading it from Mailjet', async () => {
+    await expect(requestMailjetDraftUpdate('run-1')).resolves.toEqual({ success: true });
+    expect(calls).toEqual(['GET /campaigndraft/42', 'GET /contactslist/7']);
+    expect(updates).toEqual([{ mailjet_draft_requested_at: expect.any(String), mailjet_handoff_error: null }]);
+  });
+
+  it('leaves a scheduled campaign as it is', async () => {
+    draftStatus = 1;
+    await expect(requestMailjetDraftUpdate('run-1')).resolves.toEqual({ error: expect.stringMatching(/Only a draft/) });
+    expect(updates).toEqual([]);
   });
 });

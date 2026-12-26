@@ -226,3 +226,25 @@ export async function requestMailjetDraft(workflowRunId: string): Promise<Result
   revalidatePath('/content');
   return { success: true };
 }
+
+/**
+ * Ask the agents to re-render this issue into the draft it already has in
+ * Mailjet, so a change to the email's design reaches it. Only while Mailjet
+ * still shows the campaign as a draft. Replaces the content only; sends nothing.
+ */
+export async function requestMailjetDraftUpdate(workflowRunId: string): Promise<Result> {
+  const ctx = await loadRun(workflowRunId);
+  if ('error' in ctx) return { error: ctx.error as string };
+  const campaign = await readCampaign(ctx.keys, ctx.draftId);
+  if ('error' in campaign) return campaign;
+  if (campaign.state !== 'draft') {
+    return { error: 'Only a draft can be updated. Cancel the schedule first if it is scheduled.' };
+  }
+  const { error } = await ctx.supabase
+    .from('newsletter_runs')
+    .update({ mailjet_draft_requested_at: new Date().toISOString(), mailjet_handoff_error: null })
+    .eq('workflow_run_id', workflowRunId);
+  if (error) return { error: humanizeError(error) };
+  revalidatePath('/content');
+  return { success: true };
+}
