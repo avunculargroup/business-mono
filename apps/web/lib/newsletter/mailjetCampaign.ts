@@ -54,9 +54,10 @@ export class MailjetCampaignError extends Error {
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
-async function call(
+/** One Mailjet REST call. Exported for mailjetContacts.ts (server-only). */
+export async function call(
   keys: MailjetKeys,
-  method: 'GET' | 'POST' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
   body: unknown,
   fetchImpl: FetchLike,

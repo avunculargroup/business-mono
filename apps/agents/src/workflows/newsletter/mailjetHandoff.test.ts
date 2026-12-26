@@ -7,8 +7,8 @@ vi.mock('../../lib/sendNewsDigest.js', () => ({
   loadCompanyFooter: vi.fn(),
 }));
 
-const { handOffToMailjet } = await import('./mailjetHandoff.js');
-const { MAILJET_UNSUBSCRIBE } = await import('./subscriberEmail.js');
+const { handOffToMailjet, refreshMailjetDraft } = await import('./mailjetHandoff.js');
+const { UNSUBSCRIBE_URL } = await import('./subscriberEmail.js');
 
 const config = {
   apiKey: 'pub',
@@ -30,16 +30,21 @@ function setup(run: Record<string, unknown> | null, opts: { configured?: boolean
     if (opts.draftFails) throw new Error('Sender is not validated');
     return { id: 987 };
   });
+  const updateDraft = vi.fn(async () => {
+    if (opts.draftFails) throw new Error('The campaign is scheduled, so its content was left as it is.');
+  });
   const notify = vi.fn(async (_args: unknown) => undefined);
   const deps = {
     db,
     config: () => (opts.configured === false ? null : config),
     missing: () => ['MAILJET_API_KEY', 'MAILJET_SECRET_KEY', 'MAILJET_LIST_ID'],
     createDraft,
+    updateDraft,
+    syncTokens: vi.fn(async () => 2),
     company: async () => ({ name: 'Bitcoin Treasury Solutions', abn: '82 683 088 173' }),
     notify,
   };
-  return { db, deps, createDraft, notify };
+  return { db, deps, createDraft, updateDraft, notify };
 }
 
 const args = { runId: 'run-1', contentItemId: 'ci-1', signalNumber: '+15551234567' };
@@ -82,9 +87,10 @@ describe('handOffToMailjet', () => {
     await expect(handOffToMailjet(args, deps as never)).resolves.toBe('created');
 
     expect(createDraft).toHaveBeenCalledTimes(1);
+    expect(deps.syncTokens).toHaveBeenCalledWith(config);
     const [, draft] = createDraft.mock.calls[0] as unknown as [unknown, { subject: string; html: string; text: string }];
     expect(draft.subject).toBe('The Treasury Note — 5 January 2027');
-    expect(draft.html).toContain(MAILJET_UNSUBSCRIBE);
+    expect(draft.html).toContain(UNSUBSCRIBE_URL);
     expect(draft.html).toContain('Bitcoin for Australian balance sheets');
 
     const update = db.__buildersFor('newsletter_runs').find((b) => b.update.mock.calls.length > 0);
@@ -118,5 +124,35 @@ describe('handOffToMailjet', () => {
     await handOffToMailjet(args, deps as never);
     const calls = db.__buildersFor('newsletter_runs').flatMap((b) => b.update.mock.calls.map((c) => c[0]));
     expect(calls).toContainEqual({ mailjet_handoff_error: expect.stringContaining('Sender is not validated') });
+  });
+});
+
+describe('refreshMailjetDraft', () => {
+  const withDraft = { ...optedIn, mailjet_draft_id: '987' };
+
+  it('re-renders the issue into the draft it has, and emails nobody', async () => {
+    const { db, deps, createDraft, updateDraft, notify } = setup(withDraft);
+    await expect(refreshMailjetDraft({ runId: 'run-1', contentItemId: 'ci-1' }, deps as never)).resolves.toBe('updated');
+    expect(createDraft).not.toHaveBeenCalled();
+    expect(updateDraft).toHaveBeenCalledWith(config, '987', {
+      html: expect.stringContaining('Bitcoin for Australian balance sheets'),
+      text: expect.any(String),
+    });
+    expect(notify).not.toHaveBeenCalled();
+    const calls = db.__buildersFor('newsletter_runs').flatMap((b) => b.update.mock.calls.map((c) => c[0]));
+    expect(calls).toContainEqual({ mailjet_handed_off_at: expect.any(String), mailjet_handoff_error: null });
+  });
+
+  it('does nothing for a run with no draft', async () => {
+    const { deps, updateDraft } = setup(optedIn);
+    await expect(refreshMailjetDraft({ runId: 'run-1', contentItemId: 'ci-1' }, deps as never)).resolves.toBe('skipped');
+    expect(updateDraft).not.toHaveBeenCalled();
+  });
+
+  it('records why the draft was left as it is', async () => {
+    const { db, deps } = setup(withDraft, { draftFails: true });
+    await expect(refreshMailjetDraft({ runId: 'run-1', contentItemId: 'ci-1' }, deps as never)).resolves.toBe('failed');
+    const calls = db.__buildersFor('newsletter_runs').flatMap((b) => b.update.mock.calls.map((c) => c[0]));
+    expect(calls).toContainEqual({ mailjet_handoff_error: expect.stringContaining('scheduled') });
   });
 });

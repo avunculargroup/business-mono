@@ -193,7 +193,10 @@ describe('raw colour values in CSS modules', () => {
    * True black there is a decision about the medium. Anything joining this list
    * needs the same kind of reason written in the file itself.
    */
-  const ALLOWED = ['PresentMode.module.css'];
+  // unsubscribe.module.css: the public unsubscribe page wears The Treasury
+  // Note's own colours, the same values its email uses
+  // (apps/agents/src/workflows/newsletter/subscriberEmail.ts), not HQ's theme.
+  const ALLOWED = ['PresentMode.module.css', 'unsubscribe/unsubscribe.module.css'];
 
   function cssModules(dir: string, found: string[] = []): string[] {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {

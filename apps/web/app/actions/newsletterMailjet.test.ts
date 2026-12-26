@@ -29,6 +29,7 @@ vi.mock('@/lib/action', () => ({
 import {
   cancelMailjetSchedule,
   loadMailjetCampaign,
+  requestMailjetDraftUpdate,
   scheduleMailjetCampaign,
   sendMailjetCampaign,
   sendMailjetTest,
@@ -56,6 +57,8 @@ beforeEach(() => {
       if (path === '/campaigndraft/42' && init.method === 'GET') {
         return Response.json({ Data: [{ Status: draftStatus, Subject: 'The Treasury Note', ContactsListID: 7 }] });
       }
+      if (path.startsWith('/contactmetadata')) return Response.json({ Data: [{ Name: 'unsub_token' }] });
+      if (path.startsWith('/contact?ContactsList=7')) return Response.json({ Data: [{ ID: 1, Email: 'reader@example.com' }] });
       if (path === '/contactslist/7') return Response.json({ Data: [{ Name: 'The Treasury Note', SubscriberCount: subscribers }] });
       if (path === '/campaigndraft/42/schedule' && init.method === 'GET') return Response.json({ Data: [{ Date: '2026-12-28T20:00:00Z' }] });
       return Response.json({});
@@ -101,7 +104,7 @@ describe('sendMailjetTest', () => {
   it('sends the test to the typed addresses only', async () => {
     const result = await sendMailjetTest('run-1', 'chris@example.com, carri@example.com');
     expect(result).toEqual({ success: true, emails: ['chris@example.com', 'carri@example.com'] });
-    expect(writes()).toEqual(['POST /campaigndraft/42/test']);
+    expect(writes()).toEqual(['PUT /contactdata/1', 'POST /campaigndraft/42/test']);
     expect(updates[0]).toMatchObject({ mailjet_test_recipients: ['chris@example.com', 'carri@example.com'] });
   });
 
@@ -121,7 +124,7 @@ describe('sendMailjetTest', () => {
 describe('sendMailjetCampaign', () => {
   it('sends when the list is the size the director confirmed', async () => {
     expect(await sendMailjetCampaign('run-1', 128)).toEqual({ success: true });
-    expect(writes()).toEqual(['POST /campaigndraft/42/send']);
+    expect(writes()).toEqual(['PUT /contactdata/1', 'POST /campaigndraft/42/send']);
     expect(updates[0]).toMatchObject({ mailjet_sent_by: 'director-1', mailjet_recipient_count: 128 });
   });
 
@@ -161,7 +164,7 @@ describe('scheduleMailjetCampaign', () => {
   it('schedules at the Melbourne time picked', async () => {
     const result = await scheduleMailjetCampaign('run-1', '2026-12-29T07:00', 128);
     expect(result).toEqual({ success: true, at: '2026-12-28T20:00:00.000Z' });
-    expect(writes()).toEqual(['POST /campaigndraft/42/schedule']);
+    expect(writes()).toEqual(['PUT /contactdata/1', 'POST /campaigndraft/42/schedule']);
   });
 
   it('refuses a time in the past', async () => {
@@ -188,5 +191,19 @@ describe('cancelMailjetSchedule', () => {
   it('does nothing to a campaign that is not scheduled', async () => {
     expect(await cancelMailjetSchedule('run-1')).toEqual({ error: "This issue isn't scheduled." });
     expect(writes()).toEqual([]);
+  });
+});
+
+describe('requestMailjetDraftUpdate', () => {
+  it('asks the agents to re-render a draft, after reading it from Mailjet', async () => {
+    await expect(requestMailjetDraftUpdate('run-1')).resolves.toEqual({ success: true });
+    expect(calls).toEqual(['GET /campaigndraft/42', 'GET /contactslist/7']);
+    expect(updates).toEqual([{ mailjet_draft_requested_at: expect.any(String), mailjet_handoff_error: null }]);
+  });
+
+  it('leaves a scheduled campaign as it is', async () => {
+    draftStatus = 1;
+    await expect(requestMailjetDraftUpdate('run-1')).resolves.toEqual({ error: expect.stringMatching(/Only a draft/) });
+    expect(updates).toEqual([]);
   });
 });

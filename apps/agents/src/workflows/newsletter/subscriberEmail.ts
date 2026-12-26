@@ -10,8 +10,8 @@
  *   - the information-only notice (the active compliance_documents row
  *     verbatim, else the standard line below)
  *   - why the reader gets it, the sender's name, ABN and website, and an
- *     unsubscribe link that works without signing in (Mailjet's own
- *     [[UNSUB_LINK_EN]], filled in by Mailjet at send time)
+ *     unsubscribe link that works without signing in (BTS's own page in HQ,
+ *     with the reader's signed token filled in by Mailjet at send time)
  */
 
 import {
@@ -30,17 +30,34 @@ import {
 import { draftToHtml } from './gateEmail.js';
 
 /**
- * The header icon: a folded note in gold, served by HQ without sign-in
+ * The BTS logo for the footer, served by HQ without sign-in
  * (apps/web/public/email-assets). A picture, not inline SVG, because Gmail and
- * Outlook don't show SVG. The file is 138px square, shown at 46px.
+ * Outlook don't show SVG. The file is 120px square with a transparent ground,
+ * shown at 40px.
  */
-export const HEADER_ICON_URL = 'https://hq.btreasury.com.au/email-assets/treasury-note.png';
+export const FOOTER_LOGO_URL = 'https://hq.btreasury.com.au/email-assets/bts-logo.png';
 
 /** The header band's charcoal and its type colours (the Private office look). */
-const BAND = { bg: '#1C1B18', title: '#F5F1E6', tagline: '#CDB574' } as const;
+const BAND = { bg: '#1C1B18', title: '#F5F1E6', tagline: '#CDB574', ruleDim: '#6E5A2A' } as const;
 
-/** Mailjet swaps this for the reader's own unsubscribe link at send time. */
-export const MAILJET_UNSUBSCRIBE = '[[UNSUB_LINK_EN]]';
+/** The issue's date from its title ("The Treasury Note — 26 December 2026"), if it has one. */
+export function editionDate(title: string): string | null {
+  const m = title.match(/[—–-]\s*(\d{1,2}\s+[A-Za-z]+\s+\d{4})\s*$/);
+  return m ? m[1]! : null;
+}
+
+/** A 1px horizontal rule as a table, which every mail client draws the same. */
+function rule(color: string, margin: string): string {
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:${margin};"><tr><td height="1" bgcolor="${color}" style="height:1px;background:${color};font-size:0;line-height:0;">&nbsp;</td></tr></table>`;
+}
+
+/**
+ * The reader's own unsubscribe link: BTS's page in HQ, with the reader's
+ * signed token, which Mailjet fills in at send time from the contact property
+ * the hand-off sets (lib/unsubscribeToken.ts). A reader with no token yet
+ * lands on the page's "email us" fallback.
+ */
+export const UNSUBSCRIBE_URL = 'https://hq.btreasury.com.au/unsubscribe?t=[[data:unsub_token:""]]';
 
 /** Used when no information_notice is active in compliance_documents. */
 export const DEFAULT_INFORMATION_NOTICE =
@@ -131,7 +148,7 @@ export function renderSubscriberEmail(input: SubscriberEmailInput): RenderedEmai
     notice,
     '',
     reason,
-    `Unsubscribe: ${MAILJET_UNSUBSCRIBE}`,
+    `Unsubscribe: ${UNSUBSCRIBE_URL}`,
     '',
     footerText(company),
   ]
@@ -139,17 +156,41 @@ export function renderSubscriberEmail(input: SubscriberEmailInput): RenderedEmai
     .join('\n');
 
   // ── HTML part ────────────────────────────────────────────────────────────
-  // A charcoal band across the top of the card: the folded-note icon, the
-  // name, a short gold rule and the tagline in small capitals, centred.
-  const banner = `<tr><td align="center" bgcolor="${BAND.bg}" style="background:${BAND.bg};border-radius:11px 11px 0 0;padding:32px 28px 26px 28px;text-align:center;">
-<img src="${escapeHtml(HEADER_ICON_URL)}" alt="" width="46" height="46" style="display:block;margin:0 auto 14px auto;width:46px;height:46px;border:0;" />
-<div style="font-family:${FONT_DISPLAY};font-size:${T.xl};line-height:1.2;color:${BAND.title};">${escapeHtml(publicationName)}</div>
+  // The masthead: a charcoal band with the issue date in small capitals, the
+  // name between fine double gold rules, and the tagline in italic. Type and
+  // rules only, no icon.
+  const date = editionDate(subject);
+  const banner = `<tr><td align="center" bgcolor="${BAND.bg}" style="background:${BAND.bg};border-radius:11px 11px 0 0;padding:30px 32px 26px 32px;text-align:center;">
 ${
-  tagline
-    ? `<table role="presentation" align="center" width="40" cellpadding="0" cellspacing="0" style="margin:12px auto;"><tr><td height="1" bgcolor="${C.accent}" style="height:1px;background:${C.accent};font-size:0;line-height:0;">&nbsp;</td></tr></table>
-<div style="font-family:${FONT_BODY};font-size:${T.xs};font-weight:600;line-height:1.5;letter-spacing:0.1em;text-transform:uppercase;color:${BAND.tagline};">${escapeHtml(tagline)}</div>`
+  date
+    ? `<div style="font-family:${FONT_BODY};font-size:${T.xs};font-weight:600;line-height:1.5;letter-spacing:0.16em;text-transform:uppercase;color:${BAND.tagline};">${escapeHtml(date)}</div>`
     : ''
 }
+${rule(C.accent, date ? '16px 0 3px 0' : '0 0 3px 0')}${rule(BAND.ruleDim, '0 0 18px 0')}
+<div style="font-family:${FONT_DISPLAY};font-size:34px;line-height:1.15;letter-spacing:0.01em;color:${BAND.title};">${escapeHtml(publicationName)}</div>
+${rule(BAND.ruleDim, '18px 0 3px 0')}${rule(C.accent, tagline ? '0 0 14px 0' : '0')}
+${
+  tagline
+    ? `<div style="font-family:${FONT_DISPLAY};font-style:italic;font-size:15px;line-height:1.4;color:${BAND.tagline};">${escapeHtml(tagline)}</div>`
+    : ''
+}
+</td></tr>`;
+
+  // The footer: the BTS logo, the company's name and its details, centred.
+  const details = [
+    company.abn ? `ABN ${escapeHtml(company.abn)}` : '',
+    company.website && safeHref(company.website)
+      ? `<a href="${escapeHtml(company.website)}" style="color:${C.accentDark};text-decoration:none;">${escapeHtml(
+          company.website.replace(/^https?:\/\//, '').replace(/\/$/, ''),
+        )}</a>`
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' &nbsp;·&nbsp; ');
+  const footer = `<tr><td align="center" style="padding:26px 28px 28px 28px;text-align:center;border-top:1px solid ${C.border};">
+<img src="${escapeHtml(FOOTER_LOGO_URL)}" alt="${escapeHtml(company.name)}" width="40" height="40" style="display:block;margin:0 auto 10px auto;width:40px;height:40px;border:0;" />
+<div style="font-family:${FONT_DISPLAY};font-size:15px;line-height:1.4;letter-spacing:0.03em;color:${C.textPrimary};">${escapeHtml(company.name)}</div>
+${details ? `<div style="margin-top:4px;font-family:${FONT_BODY};font-size:${T.sm};line-height:1.5;color:${C.textTertiary};">${details}</div>` : ''}
 </td></tr>`;
 
   const slot = fromBts
@@ -162,13 +203,14 @@ ${button(fromBtsUrl!, fromBtsLabel)}
 
   const noticeHtml = `<tr><td style="padding:8px 0 16px 0;"><div style="background:${C.surfaceSubtle};border-radius:8px;padding:12px 16px;font-family:${FONT_BODY};font-size:${T.sm};line-height:1.55;color:${C.textSecondary};">${escapeHtml(notice)}</div></td></tr>`;
 
-  const preferences = `<tr><td style="padding:0 0 4px 0;font-family:${FONT_BODY};font-size:${T.sm};line-height:1.5;color:${C.textTertiary};">${escapeHtml(reason)} <a href="${MAILJET_UNSUBSCRIBE}" style="color:${C.accentDark};">Unsubscribe</a></td></tr>`;
+  const preferences = `<tr><td style="padding:0 0 4px 0;font-family:${FONT_BODY};font-size:${T.sm};line-height:1.5;color:${C.textTertiary};">${escapeHtml(reason)} <a href='${UNSUBSCRIBE_URL}' style="color:${C.accentDark};">Unsubscribe</a></td></tr>`;
 
   const html = emailShell({
     subject,
     preheader,
     company,
     banner,
+    footer,
     rows: `<tr><td>${draftToHtml(body)}</td></tr>${slot}${noticeHtml}${preferences}`,
   });
 

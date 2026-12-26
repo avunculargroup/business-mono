@@ -1,7 +1,7 @@
 import { createRealtimeClient } from '@platform/db';
 import { resumeNewsletterRun, gateStepForStatus } from '../workflows/startNewsletterRun.js';
 import { gate1ResumeSchema, gate2ResumeSchema } from '../workflows/newsletter/schemas.js';
-import { handOffToMailjet } from '../workflows/newsletter/mailjetHandoff.js';
+import { handOffToMailjet, refreshMailjetDraft } from '../workflows/newsletter/mailjetHandoff.js';
 import type { Gate1Resume, Gate2Resume } from '../workflows/newsletter/schemas.js';
 import { subscribeWithReconnect } from './lib/realtimeChannel.js';
 import { createLogger } from '../lib/logger.js';
@@ -100,8 +100,8 @@ export async function handleGateRow(row: NewsletterRunRow): Promise<void> {
 }
 
 /**
- * Make the Mailjet draft for a completed run whose hand-off made none, when HQ
- * asks. Claims the request with a conditional clear so it runs once, then runs
+ * Make the Mailjet draft for a completed run whose hand-off made none, or
+ * update the content of the draft it has, when HQ asks. Claims the request with a conditional clear so it runs once, then runs
  * the same hand-off as a finishing run. The hand-off only ever makes a draft.
  */
 export async function handleDraftRequest(row: NewsletterRunRow): Promise<void> {
@@ -114,7 +114,14 @@ export async function handleDraftRequest(row: NewsletterRunRow): Promise<void> {
     .not('mailjet_draft_requested_at', 'is', null)
     .select('workflow_run_id');
   if (!claimed || claimed.length === 0) return;
-  if (row.mailjet_draft_id || !row.content_item_id) return;
+  if (!row.content_item_id) return;
+
+  // A draft already in Mailjet gets its content replaced with a fresh render.
+  if (row.mailjet_draft_id) {
+    log.info({ runId: row.workflow_run_id }, 'updating the Mailjet draft HQ asked for');
+    await refreshMailjetDraft({ runId: row.workflow_run_id, contentItemId: row.content_item_id });
+    return;
+  }
 
   log.info({ runId: row.workflow_run_id }, 'making the Mailjet draft HQ asked for');
   await handOffToMailjet({

@@ -35,6 +35,7 @@ export interface NewsletterRun {
   mailjet_handoff: boolean | null;
   mailjet_draft_id: string | null;
   mailjet_draft_requested_at?: string | null;
+  mailjet_handed_off_at?: string | null;
   mailjet_handoff_error?: string | null;
   mailjet_test_sent_at: string | null;
   mailjet_test_recipients: string[] | null;
@@ -91,7 +92,7 @@ export function NewsletterRunProvider({ children }: { children: React.ReactNode 
     const { data } = await supabase
       .from('newsletter_runs')
       .select(
-        'workflow_run_id, status, time_range, started_at, gate_message, gate_draft_markdown, notes, pending_decision, shortlist, publication_name, mailjet_handoff, mailjet_draft_id, mailjet_draft_requested_at, mailjet_handoff_error, mailjet_test_sent_at, mailjet_test_recipients, mailjet_scheduled_for, mailjet_sent_at, mailjet_recipient_count',
+        'workflow_run_id, status, time_range, started_at, gate_message, gate_draft_markdown, notes, pending_decision, shortlist, publication_name, mailjet_handoff, mailjet_draft_id, mailjet_draft_requested_at, mailjet_handoff_error, mailjet_handed_off_at, mailjet_test_sent_at, mailjet_test_recipients, mailjet_scheduled_for, mailjet_sent_at, mailjet_recipient_count',
       )
       .or(
         [

@@ -16,6 +16,7 @@ import {
   type CampaignSummary,
   type MailjetKeys,
 } from '@/lib/newsletter/mailjetCampaign';
+import { syncUnsubTokens } from '@/lib/newsletter/mailjetContacts';
 
 // The Treasury Note's last step, after the issue is in Mailjet as a draft:
 // send a test, schedule it or send it, each from a director's own press in
@@ -47,6 +48,17 @@ async function loadRun(workflowRunId: string) {
   const draftId = (run.mailjet_draft_id as string | null) ?? null;
   if (!draftId) return { error: "This issue isn't in Mailjet yet." } as const;
   return { supabase, user, keys, draftId, run } as const;
+}
+
+/** Give every reader on the list a working unsubscribe link before the email goes anywhere. */
+async function prepareUnsubscribeLinks(keys: MailjetKeys, listId: number): Promise<{ error: string } | null> {
+  try {
+    await syncUnsubTokens(keys, listId);
+    return null;
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : 'Mailjet said no.';
+    return { error: `HQ couldn't prepare the readers' unsubscribe links, so nothing was sent. ${reason}` };
+  }
 }
 
 async function readCampaign(keys: MailjetKeys, draftId: string): Promise<CampaignSummary | { error: string }> {
@@ -86,6 +98,10 @@ export async function sendMailjetTest(workflowRunId: string, addresses: string):
 
   const ctx = await loadRun(workflowRunId);
   if ('error' in ctx) return { error: ctx.error as string };
+  const campaign = await readCampaign(ctx.keys, ctx.draftId);
+  if ('error' in campaign) return campaign;
+  const notReady = await prepareUnsubscribeLinks(ctx.keys, campaign.listId);
+  if (notReady) return notReady;
   try {
     await sendTest(ctx.keys, ctx.draftId, parsed.emails);
   } catch (err) {
@@ -114,6 +130,8 @@ async function checkBeforeSending(keys: MailjetKeys, draftId: string, expectedRe
     };
   }
   if (campaign.recipients === 0) return { error: 'The list has no subscribers, so there is nobody to send to.' };
+  const notReady = await prepareUnsubscribeLinks(keys, campaign.listId);
+  if (notReady) return notReady;
   return campaign;
 }
 
@@ -222,6 +240,28 @@ export async function requestMailjetDraft(workflowRunId: string): Promise<Result
     .update({ mailjet_draft_requested_at: new Date().toISOString(), mailjet_handoff_error: null })
     .eq('workflow_run_id', workflowRunId)
     .is('mailjet_draft_id', null);
+  if (error) return { error: humanizeError(error) };
+  revalidatePath('/content');
+  return { success: true };
+}
+
+/**
+ * Ask the agents to re-render this issue into the draft it already has in
+ * Mailjet, so a change to the email's design reaches it. Only while Mailjet
+ * still shows the campaign as a draft. Replaces the content only; sends nothing.
+ */
+export async function requestMailjetDraftUpdate(workflowRunId: string): Promise<Result> {
+  const ctx = await loadRun(workflowRunId);
+  if ('error' in ctx) return { error: ctx.error as string };
+  const campaign = await readCampaign(ctx.keys, ctx.draftId);
+  if ('error' in campaign) return campaign;
+  if (campaign.state !== 'draft') {
+    return { error: 'Only a draft can be updated. Cancel the schedule first if it is scheduled.' };
+  }
+  const { error } = await ctx.supabase
+    .from('newsletter_runs')
+    .update({ mailjet_draft_requested_at: new Date().toISOString(), mailjet_handoff_error: null })
+    .eq('workflow_run_id', workflowRunId);
   if (error) return { error: humanizeError(error) };
   revalidatePath('/content');
   return { success: true };
