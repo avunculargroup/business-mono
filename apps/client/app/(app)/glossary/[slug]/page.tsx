@@ -8,6 +8,7 @@ import { Markdown } from '@/components/Markdown';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { CATEGORY_LABEL, checkedDate } from '@/lib/glossary';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
+import { noteVisit } from '@/lib/usage';
 import styles from '../glossary.module.css';
 
 export const metadata: Metadata = { title: 'Glossary' };
@@ -37,6 +38,7 @@ export default async function GlossaryEntryPage({
     requireClientRepositories(),
     requireClientEdition(),
   ]);
+  noteVisit(repositories, 'glossary');
   const entry = await repositories.glossary.entry(readContext(), slug);
   if (!entry) notFound();
 

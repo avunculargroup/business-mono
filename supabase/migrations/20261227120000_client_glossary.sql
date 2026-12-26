@@ -321,3 +321,57 @@ FROM (VALUES
 ) AS l(slug, kind, title, url, source_name, length_note, sort_order)
 JOIN client_glossary_entries e ON e.slug = l.slug
 ON CONFLICT (entry_id, url) DO NOTHING;
+
+
+-- ------------------------------------------------------------
+-- Usage counts: the glossary is a section
+-- ------------------------------------------------------------
+-- Every route an edition can show is a section a visit is counted
+-- against (CLIENT_SECTIONS in packages/data; apps/client/lib/usage.test.ts
+-- reads this list back from the newest migration that sets it). The
+-- glossary sits in Reference, so its visits count as reference days.
+
+ALTER TABLE client_section_visits DROP CONSTRAINT IF EXISTS client_section_visits_section_check;
+ALTER TABLE client_section_visits ADD CONSTRAINT client_section_visits_section_check
+  CHECK (section IN (
+    'brief',
+    'reference',
+    'editions',
+    'indicators',
+    'signals',
+    'register',
+    'library',
+    'glossary',
+    'prepare',
+    'account'
+  ));
+
+CREATE OR REPLACE VIEW v_client_usage WITH (security_invoker = true) AS
+  SELECT
+    u.id                         AS client_user_id,
+    u.full_name,
+    u.status                     AS seat_status,
+    a.id                         AS account_id,
+    a.display_name               AS account_name,
+    a.client_type,
+    u.last_seen_at,
+    COUNT(v.id) FILTER (WHERE v.section = 'brief')    AS brief_days_28d,
+    COUNT(v.id) FILTER (WHERE v.section IN
+      ('reference', 'editions', 'indicators', 'signals', 'register', 'library', 'glossary'))
+                                                       AS reference_days_28d,
+    COUNT(v.id) FILTER (WHERE v.section = 'prepare')  AS prepare_days_28d,
+    COUNT(v.id) FILTER (WHERE v.section = 'account')  AS account_days_28d,
+    COUNT(DISTINCT v.visited_on)                       AS active_days_28d,
+    (SELECT COUNT(*) FROM prepare_generations g
+      WHERE g.client_user_id = u.id
+        AND g.event = 'exported'
+        AND g.generated_at >= NOW() - INTERVAL '28 days') AS packs_exported_28d,
+    (SELECT COUNT(*) FROM prepare_generations g
+      WHERE g.client_user_id = u.id
+        AND g.event = 'exported')                     AS packs_exported_total
+  FROM client_users u
+  JOIN client_accounts a ON a.id = u.account_id
+  LEFT JOIN client_section_visits v
+    ON v.client_user_id = u.id
+   AND v.visited_on >= CURRENT_DATE - 27
+  GROUP BY u.id, a.id;

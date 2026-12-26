@@ -17,9 +17,28 @@ vi.mock('next/server', () => ({
 const { noteVisit } = await import('./usage');
 
 const APP_ROOT = fileURLToPath(new URL('..', import.meta.url));
-const MIGRATION = fileURLToPath(
-  new URL('../../../supabase/migrations/20261214100000_client_usage_counts.sql', import.meta.url),
-);
+const MIGRATIONS = fileURLToPath(new URL('../../../supabase/migrations/', import.meta.url));
+const MIGRATION = join(MIGRATIONS, '20261214100000_client_usage_counts.sql');
+
+/**
+ * The section CHECK as it stands now: the newest migration that redefines it
+ * by name (the glossary added a section), else the table's own definition.
+ */
+function sectionCheck(): string {
+  const redefinitions = readdirSync(MIGRATIONS)
+    .filter((name) => name.endsWith('.sql'))
+    .sort()
+    .map((name) => readFileSync(join(MIGRATIONS, name), 'utf8'))
+    .filter((text) => /ADD CONSTRAINT client_section_visits_section_check/.test(text));
+  const newest = redefinitions.at(-1);
+  if (newest) {
+    const from = newest.indexOf('ADD CONSTRAINT client_section_visits_section_check');
+    return newest.slice(from, newest.indexOf(');', from) + 2);
+  }
+  const sql = readFileSync(MIGRATION, 'utf8');
+  const start = sql.indexOf('CREATE TABLE client_section_visits');
+  return sql.slice(start, sql.indexOf(');', start));
+}
 
 // Compile-time: every route an edition can show is a section a visit can be
 // recorded against. A new RouteKey that is not a ClientSection fails typecheck.
@@ -47,7 +66,7 @@ describe('the usage-count schema', () => {
   );
 
   it('constrains section to exactly CLIENT_SECTIONS', () => {
-    const list = /section\s+TEXT[\s\S]*?CHECK \(section IN \(([\s\S]*?)\)\)/.exec(table)?.[1] ?? '';
+    const list = /CHECK \(section IN \(([\s\S]*?)\)\)/.exec(sectionCheck())?.[1] ?? '';
     const values = [...list.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]);
 
     expect(values.sort()).toEqual([...CLIENT_SECTIONS].sort());

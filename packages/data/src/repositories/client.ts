@@ -699,6 +699,7 @@ export const CLIENT_SECTIONS = [
   'signals',
   'register',
   'library',
+  'glossary',
   'prepare',
   'account',
 ] as const;

@@ -16,7 +16,8 @@ approved link, and an approved article must be on an approved publisher's host, 
 `client_glossary_links_gate` checks. Videos and papers rely on the per-link approval, since a
 platform like YouTube is not a publisher. Which terms a section uses is not stored: findings and
 indicators link by metric key, headlines and the Report by an entry's aliases when the page renders.
-Seeds eight draft entries and ten proposed links, each opened on 27 Dec 2026.
+Seeds eight draft entries and ten proposed links, each opened on 27 Dec 2026. Also adds `glossary` to
+`client_section_visits_section_check` and counts it as a reference day in `v_client_usage`.
 
 ## 2026-12-27 — Approving a site no longer times out
 

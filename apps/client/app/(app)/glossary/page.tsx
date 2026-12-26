@@ -5,6 +5,7 @@ import { EmptyDay } from '@/components/EmptyDay';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { CATEGORY_LABEL } from '@/lib/glossary';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
+import { noteVisit } from '@/lib/usage';
 import page from '@/components/Page.module.css';
 import styles from './glossary.module.css';
 
@@ -22,6 +23,7 @@ export default async function GlossaryPage() {
     requireClientRepositories(),
     requireClientEdition(),
   ]);
+  noteVisit(repositories, 'glossary');
   const terms = await repositories.glossary.terms(readContext());
 
   const groups = GLOSSARY_CATEGORIES.map((category) => ({

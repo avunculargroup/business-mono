@@ -1461,9 +1461,12 @@ mockups"; Chris picked chips under each section.
   cookies inside Minute.
 - **HQ.** `/compliance` gains a Glossary section: new drafts, links proposed, approved and
   withdrawn. Entries publish through the existing Lex queue (`ReviewableKind` `glossary`).
-- **Not done.** Visits to `/glossary` are not counted: `client_section_visits` has a CHECK on its
-  sections, and widening it is a change of its own. The Changes section has no chips, because a
-  register change names a provider, not a term.
+- **Usage.** `glossary` is a `CLIENT_SECTIONS` member, so both pages count visits. The same
+  migration widens `client_section_visits_section_check` and counts glossary days as reference
+  days in `v_client_usage`; `lib/usage.test.ts` now reads the CHECK from the newest migration
+  that redefines it.
+- **Not done.** The Changes section has no chips, because a register change names a provider,
+  not a term.
 
 ## Open, and deliberately so
 
