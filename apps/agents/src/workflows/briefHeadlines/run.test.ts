@@ -360,6 +360,9 @@ describe('the quote of the day', () => {
         verdict: 'chosen',
       }),
     ]);
+    expect(store.logActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ notes: '3 ready, 0 withheld, 1 dropped, with a quote of the day.' }),
+    );
     expect(notify).toHaveBeenCalledWith(
       expect.objectContaining({
         quote: {

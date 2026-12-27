@@ -366,8 +366,8 @@ export async function runBriefHeadlines(
     trigger_ref: `brief-headlines:${input.editionDate}`,
     entity_type: 'brief_headline_editions',
     entity_id: edition.id,
-    notes: `${notice.ready.length} ready, ${notice.withheld.length} withheld, ${notice.dropped.length} dropped.`,
-    proposed_actions: { ready: notice.ready, withheld: notice.withheld },
+    notes: `${notice.ready.length} ready, ${notice.withheld.length} withheld, ${notice.dropped.length} dropped${quote ? ', with a quote of the day' : ''}.`,
+    proposed_actions: { ready: notice.ready, withheld: notice.withheld, quote },
   });
 
   // Review mode always asks a founder; otherwise the team hears only when Lex
