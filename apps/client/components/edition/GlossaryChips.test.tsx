@@ -22,6 +22,22 @@ describe('GlossaryChips', () => {
     expect(screen.getAllByRole('link')).toHaveLength(2);
   });
 
+  it('adds a row for the law and rulings the section names, under the same hairline', () => {
+    render(
+      <GlossaryChips
+        label="news"
+        chips={[]}
+        law={[{ slug: 'sample-high-court', title: 'Regulator v Sample Lender' }]}
+      />,
+    );
+
+    expect(screen.queryByRole('list', { name: 'In the glossary' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Regulator v Sample Lender' })).toHaveAttribute(
+      'href',
+      '/law/sample-high-court',
+    );
+  });
+
   it('renders nothing when the section uses no term', () => {
     const { container } = render(<GlossaryChips label="news" chips={[]} />);
     expect(container).toBeEmptyDOMElement();

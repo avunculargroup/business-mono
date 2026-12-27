@@ -1,4 +1,4 @@
-import type { Fact, Finding } from '@platform/data';
+import type { Fact, Finding, LawItem } from '@platform/data';
 
 /**
  * The local store. Everything the subscriber writes lives here and nowhere
@@ -15,13 +15,14 @@ import type { Fact, Finding } from '@platform/data';
  */
 
 const DB_NAME = 'bts-prepare';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 const PACKS = 'packs';
 const RESPONSES = 'responses';
 const SNAPSHOTS = 'snapshots';
 const CITATIONS = 'citations';
 const FINDING_CITATIONS = 'finding_citations';
+const LAW_CITATIONS = 'law_citations';
 
 export interface StoredPack {
   id: string;
@@ -73,14 +74,15 @@ export interface StoredFactSnapshot {
 /** A pack and everything belonging to it, for export and import. */
 export interface WorkingCopy {
   /**
-   * 3 on export, 1 to 3 on import.
+   * 4 on export, 1 to 4 on import.
    *
    * Version 1 predates Cite in a pack and carries no `citations`; version 2
-   * predates findings and carries no `findingCitations`. Both still import,
-   * because a hand-off that stops working after an upgrade is a hand-off
-   * nobody trusts — a missing field reads as an empty list.
+   * predates findings and carries no `findingCitations`; version 3 predates
+   * law and rulings and carries no `lawCitations`. All still import, because
+   * a hand-off that stops working after an upgrade is a hand-off nobody
+   * trusts — a missing field reads as an empty list.
    */
-  formatVersion: 1 | 2 | 3;
+  formatVersion: 1 | 2 | 3 | 4;
   pack: StoredPack;
   responses: StoredResponse[];
   snapshot: StoredFactSnapshot | null;
@@ -88,6 +90,8 @@ export interface WorkingCopy {
   citations?: StoredCitation[];
   /** Added at format version 3. */
   findingCitations?: StoredFindingCitation[];
+  /** Added at format version 4. */
+  lawCitations?: StoredLawCitation[];
   exportedAt: string;
 }
 
@@ -116,6 +120,11 @@ function openDatabase(): Promise<IDBDatabase> {
       // Added at version 3, for findings cited from the Brief.
       if (!db.objectStoreNames.contains(FINDING_CITATIONS)) {
         const store = db.createObjectStore(FINDING_CITATIONS, { keyPath: 'id' });
+        store.createIndex('packId', 'packId', { unique: false });
+      }
+      // Added at version 4, for law and rulings.
+      if (!db.objectStoreNames.contains(LAW_CITATIONS)) {
+        const store = db.createObjectStore(LAW_CITATIONS, { keyPath: 'id' });
         store.createIndex('packId', 'packId', { unique: false });
       }
     };
@@ -160,9 +169,10 @@ export async function savePack(pack: StoredPack): Promise<void> {
 }
 
 export async function deletePack(id: string): Promise<void> {
-  const [responses, findingCitations] = await Promise.all([
+  const [responses, findingCitations, lawCitations] = await Promise.all([
     listResponses(id),
     listFindingCitations(id),
+    listLawCitations(id),
   ]);
   await Promise.all([
     run(PACKS, 'readwrite', (store) => store.delete(id)),
@@ -171,6 +181,7 @@ export async function deletePack(id: string): Promise<void> {
       run(RESPONSES, 'readwrite', (store) => store.delete(response.id)),
     ),
     ...findingCitations.map((citation) => removeFindingCitation(citation.id)),
+    ...lawCitations.map((citation) => removeLawCitation(citation.id)),
   ]);
 }
 
@@ -204,23 +215,25 @@ export async function saveSnapshot(snapshot: StoredFactSnapshot): Promise<void> 
  * better than the alternative of putting their prose on a server.
  */
 export async function exportWorkingCopy(packId: string): Promise<WorkingCopy> {
-  const [pack, responses, snapshot, citations, findingCitations] = await Promise.all([
+  const [pack, responses, snapshot, citations, findingCitations, lawCitations] = await Promise.all([
     getPack(packId),
     listResponses(packId),
     getSnapshot(packId),
     listCitations(packId),
     listFindingCitations(packId),
+    listLawCitations(packId),
   ]);
 
   if (!pack) throw new Error(`No pack ${packId} on this device`);
 
   return {
-    formatVersion: 3,
+    formatVersion: 4,
     pack,
     responses,
     snapshot: snapshot ?? null,
     citations,
     findingCitations,
+    lawCitations,
     exportedAt: new Date().toISOString(),
   };
 }
@@ -233,7 +246,7 @@ export async function exportWorkingCopy(packId: string): Promise<WorkingCopy> {
  * two packs side by side is a problem the subscriber can see and solve.
  */
 export async function importWorkingCopy(copy: WorkingCopy, newId: string): Promise<string> {
-  if (![1, 2, 3].includes(copy.formatVersion)) {
+  if (![1, 2, 3, 4].includes(copy.formatVersion)) {
     throw new Error('This working copy was written by a different version of Minute');
   }
 
@@ -266,6 +279,16 @@ export async function importWorkingCopy(copy: WorkingCopy, newId: string): Promi
       saveFindingCitation({
         ...citation,
         id: findingCitationKey(newId, citation.briefId, citation.finding.id),
+        packId: newId,
+      }),
+    ),
+  );
+
+  await Promise.all(
+    (copy.lawCitations ?? []).map((citation) =>
+      saveLawCitation({
+        ...citation,
+        id: lawCitationKey(newId, citation.item.slug),
         packId: newId,
       }),
     ),
@@ -374,4 +397,47 @@ export async function saveFindingCitation(citation: StoredFindingCitation): Prom
 
 export async function removeFindingCitation(id: string): Promise<void> {
   await run(FINDING_CITATIONS, 'readwrite', (store) => store.delete(id));
+}
+
+// ============================================================
+// Law citations — Cite a law and rulings entry into a pack
+// ============================================================
+
+/**
+ * A law and rulings entry carried into a pack: a section, a ruling or a case.
+ *
+ * It lands in the section that declares `accepts_citations`, the precedent
+ * section, beside facts cited from the register, and records no section for
+ * the reason a register citation records none. The entry travels as it stood
+ * when cited, standing included, so a pack can say when the law has moved on
+ * since: the pack compares it with the current list, read whole, on the
+ * device.
+ */
+export interface StoredLawCitation {
+  /** `${packId}:${slug}` — one citation per entry per pack. */
+  id: string;
+  packId: string;
+  /** As served when cited. */
+  item: LawItem;
+  /** The primary source's address, so the export can carry it. */
+  sourceUrl: string | null;
+  citedAt: string;
+}
+
+export function lawCitationKey(packId: string, slug: string): string {
+  return `${packId}:${slug}`;
+}
+
+export function listLawCitations(packId: string): Promise<StoredLawCitation[]> {
+  return run<StoredLawCitation[]>(LAW_CITATIONS, 'readonly', (store) =>
+    store.index('packId').getAll(packId),
+  );
+}
+
+export async function saveLawCitation(citation: StoredLawCitation): Promise<void> {
+  await run(LAW_CITATIONS, 'readwrite', (store) => store.put(citation));
+}
+
+export async function removeLawCitation(id: string): Promise<void> {
+  await run(LAW_CITATIONS, 'readwrite', (store) => store.delete(id));
 }

@@ -1417,6 +1417,192 @@ export type Database = {
           },
         ]
       }
+      client_law_entries: {
+        Row: {
+          aliases: string[]
+          authority: string
+          body: string
+          citation: string
+          client_type: string
+          compilation: string | null
+          created_at: string
+          created_by: string | null
+          dated_on: string | null
+          history: Json
+          id: string
+          in_force_from: string | null
+          kind: string
+          last_reviewed_at: string | null
+          lex_notes: string | null
+          lex_reviewed_at: string | null
+          lex_reviewed_by: string | null
+          related_slugs: string[]
+          review_due_date: string | null
+          slug: string
+          standing: string
+          standing_check_due: string | null
+          standing_checked_at: string | null
+          standing_note: string | null
+          status: string
+          still_open: string
+          summary: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          aliases?: string[]
+          authority: string
+          body?: string
+          citation: string
+          client_type?: string
+          compilation?: string | null
+          created_at?: string
+          created_by?: string | null
+          dated_on?: string | null
+          history?: Json
+          id?: string
+          in_force_from?: string | null
+          kind: string
+          last_reviewed_at?: string | null
+          lex_notes?: string | null
+          lex_reviewed_at?: string | null
+          lex_reviewed_by?: string | null
+          related_slugs?: string[]
+          review_due_date?: string | null
+          slug: string
+          standing: string
+          standing_check_due?: string | null
+          standing_checked_at?: string | null
+          standing_note?: string | null
+          status?: string
+          still_open?: string
+          summary: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          aliases?: string[]
+          authority?: string
+          body?: string
+          citation?: string
+          client_type?: string
+          compilation?: string | null
+          created_at?: string
+          created_by?: string | null
+          dated_on?: string | null
+          history?: Json
+          id?: string
+          in_force_from?: string | null
+          kind?: string
+          last_reviewed_at?: string | null
+          lex_notes?: string | null
+          lex_reviewed_at?: string | null
+          lex_reviewed_by?: string | null
+          related_slugs?: string[]
+          review_due_date?: string | null
+          slug?: string
+          standing?: string
+          standing_check_due?: string | null
+          standing_checked_at?: string | null
+          standing_note?: string | null
+          status?: string
+          still_open?: string
+          summary?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_law_entries_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_law_entries_lex_reviewed_by_fkey"
+            columns: ["lex_reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_law_source_hosts: {
+        Row: {
+          created_at: string
+          host: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          host: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          host?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      client_law_sources: {
+        Row: {
+          created_at: string
+          entry_id: string
+          host: string | null
+          id: string
+          is_primary: boolean
+          sort_order: number
+          source_name: string
+          title: string
+          updated_at: string
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          entry_id: string
+          host?: string | null
+          id?: string
+          is_primary?: boolean
+          sort_order?: number
+          source_name: string
+          title: string
+          updated_at?: string
+          url: string
+        }
+        Update: {
+          created_at?: string
+          entry_id?: string
+          host?: string | null
+          id?: string
+          is_primary?: boolean
+          sort_order?: number
+          source_name?: string
+          title?: string
+          updated_at?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_law_sources_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "client_law_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_law_sources_host_fkey"
+            columns: ["host"]
+            isOneToOne: false
+            referencedRelation: "client_law_source_hosts"
+            referencedColumns: ["host"]
+          },
+        ]
+      }
       client_library_entries: {
         Row: {
           body: string

@@ -70,6 +70,19 @@ vi.mock('./GlossaryEntries', () => ({
   ),
 }));
 
+vi.mock('./LawEntries', () => ({
+  LawEntries: ({
+    entries,
+  }: {
+    entries: Array<{ slug: string; sources: Array<{ title: string }> }>;
+  }) => (
+    <div
+      data-testid="law"
+      data-entries={entries.map((e) => `${e.slug}:${e.sources.map((one) => one.title).join('|')}`).join(',')}
+    />
+  ),
+}));
+
 vi.mock('./ReviewQueue', () => ({
   ReviewQueue: ({
     awaiting,
@@ -169,6 +182,8 @@ beforeEach(() => {
   supabase.__setResponse('company_profile', { data: null, error: null });
   supabase.__setResponse('client_glossary_entries', { data: [], error: null });
   supabase.__setResponse('client_glossary_links', { data: [], error: null });
+  supabase.__setResponse('client_law_entries', { data: [], error: null });
+  supabase.__setResponse('client_law_sources', { data: [], error: null });
 });
 
 describe('CompliancePage', () => {
@@ -248,6 +263,32 @@ describe('CompliancePage', () => {
       'data-entries',
       '200-day-moving-average:,mayer-multiple:First|Second',
     );
+  });
+
+  it('queues a draft law entry and lists its sources, the primary first', async () => {
+    supabase.__setResponse('client_law_entries', {
+      data: [
+        {
+          id: 'l1', slug: 'asic-v-web3-ventures', kind: 'case', title: 'ASIC v Web3 Ventures',
+          citation: '[2026] HCA 21', body: 'Body.', standing: 'current', standing_note: null,
+          standing_checked_at: '2026-12-27T00:00:00Z', standing_check_due: '2027-03-27',
+          client_type: 'both', status: 'draft', lex_reviewed_at: null, review_due_date: null,
+        },
+      ],
+      error: null,
+    });
+    supabase.__setResponse('client_law_sources', {
+      data: [
+        { id: 's2', entry_id: 'l1', title: 'Media release', url: 'https://asic.gov.au/x', source_name: 'ASIC', is_primary: false, sort_order: 0 },
+        { id: 's1', entry_id: 'l1', title: 'Judgment', url: 'https://hcourt.gov.au/x', source_name: 'High Court', is_primary: true, sort_order: 1 },
+      ],
+      error: null,
+    });
+
+    render(await CompliancePage());
+
+    expect(screen.getByTestId('queue')).toHaveAttribute('data-awaiting', 'law:asic-v-web3-ventures');
+    expect(screen.getByTestId('law')).toHaveAttribute('data-entries', 'asic-v-web3-ventures:Judgment|Media release');
   });
 
   it('hands the queue each glossary entry whole, with related terms resolved, so it can be read before review', async () => {

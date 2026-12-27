@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { Fact, PrepareTemplate } from '@platform/data';
+import type { Fact, LawItem, PrepareTemplate } from '@platform/data';
 import { composePack, packProgress, type ComposeInput } from './compose';
 import type {
   StoredCitation,
   StoredFindingCitation,
+  StoredLawCitation,
   StoredPack,
   StoredResponse,
 } from './store';
@@ -116,6 +117,8 @@ function input(overrides: Partial<ComposeInput> = {}): ComposeInput {
     factsFetchedAt: '2026-09-11T00:00:00Z',
     citations: [],
     findingCitations: [],
+    lawCitations: [],
+    lawCurrent: null,
     now: NOW,
     ...overrides,
   };
@@ -430,6 +433,73 @@ describe('cited findings', () => {
 
     expect(markdown).not.toContain('cited from the Brief');
     expect(markdown).not.toContain('### Cited from the Brief');
+  });
+});
+
+describe('cited law and rulings', () => {
+  const CASE: LawItem = {
+    slug: 'full-court-case',
+    kind: 'case',
+    title: 'Sample Lender v Regulator',
+    citation: 'Sample Lender v Regulator [2025] FCAFC 1',
+    authority: 'Full Court of the Federal Court',
+    datedOn: '2025-04-22',
+    summary: 'Found a yield product was not a financial product.',
+    standing: 'current',
+    standingNote: null,
+    standingCheckedAt: '2026-05-01T00:00:00Z',
+    aliases: [],
+  };
+
+  const CITED: StoredLawCitation = {
+    id: 'p1:full-court-case',
+    packId: 'p1',
+    item: CASE,
+    sourceUrl: 'https://example.test/fcafc',
+    citedAt: '2026-05-02T00:00:00Z',
+  };
+
+  it('lands in the precedent section with its citation, summary and standing as cited', () => {
+    const markdown = composePack(input({ lawCitations: [CITED] }));
+    const resolution = markdown.slice(
+      markdown.indexOf('## What was resolved'),
+      markdown.indexOf('## Provenance appendix'),
+    );
+
+    expect(resolution).toContain('Law and rulings, cited from Minute');
+    expect(resolution).toContain(
+      '| Sample Lender v Regulator [2025] FCAFC 1 | Found a yield product was not a financial product.'
+        + ' | Current, checked 2026-05-01 |',
+    );
+  });
+
+  it('says when the standing has moved since it was cited', () => {
+    const now: LawItem = {
+      ...CASE,
+      standing: 'overturned',
+      standingNote: 'Overturned by the High Court.',
+      standingCheckedAt: '2026-06-20T00:00:00Z',
+    };
+    const markdown = composePack(
+      input({ lawCitations: [CITED], lawCurrent: new Map([[CASE.slug, now]]) }),
+    );
+
+    expect(markdown).toContain('Current, checked 2026-05-01. Overturned since cited, checked 2026-06-20');
+  });
+
+  it('lists the source and citation date in the appendix', () => {
+    const markdown = composePack(input({ lawCitations: [CITED] }));
+    const appendix = markdown.slice(markdown.indexOf('## Provenance appendix'));
+
+    expect(appendix).toContain('### Cited from law and rulings');
+    expect(appendix).toContain('| https://example.test/fcafc | 2026-05-02 |');
+  });
+
+  it('adds nothing when nothing is cited', () => {
+    const markdown = composePack(input());
+
+    expect(markdown).not.toContain('cited from Minute');
+    expect(markdown).not.toContain('### Cited from law and rulings');
   });
 });
 

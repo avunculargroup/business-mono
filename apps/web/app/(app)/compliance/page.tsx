@@ -12,6 +12,7 @@ import { CompanyProfileForm } from './CompanyProfileForm';
 import { DocumentList, type DocumentRow } from './DocumentList';
 import { LibrarySections, type LibrarySectionRow } from './LibrarySections';
 import { GlossaryEntries, type GlossaryEntryRow } from './GlossaryEntries';
+import { LawEntries, type LawEntryRow } from './LawEntries';
 import styles from './compliance.module.css';
 
 /**
@@ -85,6 +86,33 @@ type GlossaryLinkRecord = {
   sort_order: number;
 };
 
+type LawRecord = {
+  id: string;
+  slug: string;
+  kind: LawEntryRow['kind'];
+  title: string;
+  citation: string;
+  body: string;
+  standing: string;
+  standing_note: string | null;
+  standing_checked_at: string | null;
+  standing_check_due: string | null;
+  client_type: string;
+  status: string;
+  lex_reviewed_at: string | null;
+  review_due_date: string | null;
+};
+
+type LawSourceRecord = {
+  id: string;
+  entry_id: string;
+  title: string;
+  url: string;
+  source_name: string;
+  is_primary: boolean;
+  sort_order: number;
+};
+
 type LibrarySectionRecord = {
   id: string;
   key: string;
@@ -120,6 +148,8 @@ export default async function CompliancePage() {
     profileRow,
     glossary,
     glossaryLinks,
+    law,
+    lawSources,
   ] = await Promise.all([
     supabase
       .from('prepare_templates')
@@ -155,6 +185,14 @@ export default async function CompliancePage() {
     supabase
       .from('client_glossary_links')
       .select('id, entry_id, kind, title, url, source_name, length_note, status, checked_at, sort_order'),
+    supabase
+      .from('client_law_entries')
+      .select(
+        'id, slug, kind, title, citation, body, standing, standing_note, standing_checked_at, standing_check_due, client_type, status, lex_reviewed_at, review_due_date',
+      ),
+    supabase
+      .from('client_law_sources')
+      .select('id, entry_id, title, url, source_name, is_primary, sort_order'),
   ]);
 
   const generationRows = ((generations.data ?? []) as Array<{
@@ -178,6 +216,13 @@ export default async function CompliancePage() {
   );
   const glossaryLinkRows = ((glossaryLinks.data ?? []) as GlossaryLinkRecord[]).sort(
     (a, b) => a.sort_order - b.sort_order,
+  );
+
+  const lawRows = ((law.data ?? []) as LawRecord[]).sort(
+    (a, b) => a.kind.localeCompare(b.kind) || a.title.localeCompare(b.title),
+  );
+  const lawSourceRows = ((lawSources.data ?? []) as LawSourceRecord[]).sort(
+    (a, b) => Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order,
   );
 
   const items: QueueItem[] = [
@@ -204,7 +249,36 @@ export default async function CompliancePage() {
       detail: 'Glossary entry',
       body: row.body,
     })),
+    ...lawRows.map((row) => ({
+      ...toReviewable(row),
+      kind: 'law' as const,
+      detail: `Law and rulings · ${row.citation}`,
+      body: row.body,
+    })),
   ];
+
+  const lawEntries: LawEntryRow[] = lawRows.map((row) => ({
+    id: row.id,
+    slug: row.slug,
+    kind: row.kind,
+    title: row.title,
+    citation: row.citation,
+    standing: row.standing,
+    standingNote: row.standing_note,
+    standingCheckedAt: row.standing_checked_at,
+    standingCheckDue: row.standing_check_due,
+    clientType: row.client_type,
+    status: row.status,
+    sources: lawSourceRows
+      .filter((source) => source.entry_id === row.id)
+      .map((source) => ({
+        id: source.id,
+        title: source.title,
+        url: source.url,
+        sourceName: source.source_name,
+        isPrimary: source.is_primary,
+      })),
+  }));
 
   const glossaryBySlug = new Map(glossaryRows.map((row) => [row.slug, row]));
   const glossaryEntries: GlossaryEntryRow[] = glossaryRows.map((row) => ({
@@ -269,6 +343,8 @@ export default async function CompliancePage() {
     ?? librarySections.error?.message
     ?? glossary.error?.message
     ?? glossaryLinks.error?.message
+    ?? law.error?.message
+    ?? lawSources.error?.message
     ?? profileRow.error?.message
     ?? null;
 
@@ -382,6 +458,16 @@ export default async function CompliancePage() {
             it, and an article only from a publisher you have approved.
           </p>
           <GlossaryEntries entries={glossaryEntries} />
+        </section>
+
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Law and rulings</h2>
+          <p className={styles.sectionLede}>
+            Legislation, ATO rulings and court decisions, added by hand. Each needs a primary source
+            on an official site before it can publish, and publishes through the review queue
+            below. Check the standing every 90 days, or sooner when an appeal is running.
+          </p>
+          <LawEntries entries={lawEntries} today={new Date().toISOString().slice(0, 10)} />
         </section>
 
         <ReviewQueue

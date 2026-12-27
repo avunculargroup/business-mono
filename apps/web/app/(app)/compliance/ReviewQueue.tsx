@@ -6,6 +6,7 @@ import { recordLexReview } from '@/app/actions/complianceReviews';
 import { createTemplateVersion, updateTemplateBody } from '@/app/actions/complianceEditing';
 import { updateLibraryEntryBody } from '@/app/actions/clientLibrary';
 import { updateGlossaryEntryBody } from '@/app/actions/clientGlossary';
+import { updateLawEntryBody } from '@/app/actions/clientLaw';
 import { BodyEditor } from './BodyEditor';
 import { GlossaryPreview, ReadEntryButton, type GlossaryPreviewEntry } from './GlossaryPreview';
 import {
@@ -128,7 +129,9 @@ export function ReviewQueue({ awaiting, live, glossary = {} }: Props) {
                         ? updateTemplateBody(item.id, body)
                         : item.kind === 'glossary'
                           ? updateGlossaryEntryBody(item.id, body)
-                          : updateLibraryEntryBody(item.id, body)
+                          : item.kind === 'law'
+                            ? updateLawEntryBody(item.id, body)
+                            : updateLibraryEntryBody(item.id, body)
                     }
                     onNewVersion={(version) =>
                       item.kind === 'template'
@@ -138,7 +141,7 @@ export function ReviewQueue({ awaiting, live, glossary = {} }: Props) {
                         // remedy is a new entry — said rather than silently
                         // offering a control that cannot work.
                         : Promise.resolve({
-                            error: `A published ${item.kind === 'glossary' ? 'glossary' : 'library'} entry cannot be revised. Create a new entry and archive this one.`,
+                            error: `A published ${item.kind === 'glossary' ? 'glossary' : item.kind === 'law' ? 'law and rulings' : 'library'} entry cannot be revised. Create a new entry and archive this one.`,
                           })
                     }
                   />

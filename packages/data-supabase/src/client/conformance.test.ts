@@ -50,6 +50,56 @@ const GLOSSARY_LINK_ROWS = [
 ];
 
 /**
+ * Law and rulings: a case for both editions, a section for trustees only, a
+ * corporate-only section and a draft, stored out of index order. The draft
+ * is the one the `status` filter has to drop; RLS drops it in production.
+ */
+const LAW_ENTRY_BASE = {
+  body: 'Body.', still_open: '', standing_note: null, standing_checked_at: '2026-12-20T00:00:00Z',
+  standing_check_due: '2027-03-20', compilation: null, in_force_from: null, history: [],
+  aliases: [], related_slugs: [], last_reviewed_at: '2026-12-20T00:00:00Z',
+};
+
+const LAW_ROWS = [
+  {
+    ...LAW_ENTRY_BASE, id: 'l-sis', slug: 'sole-purpose-test', kind: 'legislation',
+    title: 'Sole purpose test', citation: 'SIS Act s 62', authority: 'Parliament', dated_on: '1993-11-30',
+    summary: 'Purposes.', standing: 'in_force', client_type: 'smsf', status: 'published',
+  },
+  {
+    ...LAW_ENTRY_BASE, id: 'l-hca', slug: 'high-court-case', kind: 'case',
+    title: 'High Court case', citation: '[2026] HCA 21', authority: 'High Court', dated_on: '2026-06-17',
+    summary: 'Found a product was a financial product.', standing: 'current', client_type: 'both',
+    status: 'published', related_slugs: ['full-court-case', 'draft-entry'],
+    history: [{ on: '2026-06-17', note: 'Allowed' }, { on: '2025-04-22', note: 'Earlier' }, { bad: true }],
+  },
+  {
+    ...LAW_ENTRY_BASE, id: 'l-fc', slug: 'full-court-case', kind: 'case',
+    title: 'Full Court case', citation: '[2025] FCAFC 1', authority: 'Federal Court', dated_on: '2025-04-22',
+    summary: 'Found it was not.', standing: 'overturned', client_type: 'both', status: 'published',
+  },
+  {
+    ...LAW_ENTRY_BASE, id: 'l-dap', slug: 'platforms', kind: 'legislation',
+    title: 'Digital asset platforms', citation: 'Corporations Act pt 7.6A', authority: 'Parliament',
+    dated_on: '2026-04-08', summary: 'Licensing.', standing: 'not_yet_in_force', client_type: 'corporate',
+    status: 'published',
+  },
+  {
+    ...LAW_ENTRY_BASE, id: 'l-draft', slug: 'draft-entry', kind: 'ruling', title: 'Draft ruling',
+    citation: 'TD 2099/1', authority: 'ATO', dated_on: null, summary: 'Draft.', standing: 'current',
+    client_type: 'both', status: 'draft',
+  },
+];
+
+const LAW_SOURCE_ROWS = [
+  { entry_id: 'l-hca', title: 'Release', url: 'https://example.invalid/r', source_name: 'ASIC', is_primary: false, sort_order: 0 },
+  { entry_id: 'l-hca', title: 'Judgment', url: 'https://example.invalid/j', source_name: 'High Court', is_primary: true, sort_order: 1 },
+  { entry_id: 'l-fc', title: 'Judgment', url: 'https://example.invalid/f', source_name: 'Federal Court', is_primary: true, sort_order: 0 },
+  { entry_id: 'l-sis', title: 'Act', url: 'https://example.invalid/s', source_name: 'Register', is_primary: true, sort_order: 0 },
+  { entry_id: 'l-dap', title: 'Act', url: 'https://example.invalid/d', source_name: 'Register', is_primary: true, sort_order: 0 },
+];
+
+/**
  * The newest day of `v_btc_trend`, where 90-day realised volatility is derived.
  *
  * This fixture used to carry an onchain indicator keyed `realised_vol_90d` with
@@ -328,6 +378,8 @@ function seed(
   client.__setResponse('client_library_entries', { data: [], error: null });
   client.__setDataset('client_glossary_entries', GLOSSARY_ROWS);
   client.__setDataset('client_glossary_links', GLOSSARY_LINK_ROWS);
+  client.__setDataset('client_law_entries', LAW_ROWS);
+  client.__setDataset('client_law_sources', LAW_SOURCE_ROWS);
   client.__setResponse('prepare_templates', {
     data: TEMPLATE_ROWS.filter(
       (row) => row.client_type === 'both' || row.client_type === clientType,
@@ -850,5 +902,43 @@ describe('client glossary (supabase adapter)', () => {
     const terms = await repos.glossary.terms(testReadContext());
 
     expect(terms.map((term) => term.slug)).toEqual(['200-day-moving-average', 'mayer-multiple']);
+  });
+});
+
+describe('client law and rulings (supabase adapter)', () => {
+  it('lists published entries for the edition, legislation first, then cases newest first', async () => {
+    const client = createFakeSupabase();
+    seed(client, true);
+    const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
+
+    const corporate = await repos.law.entries(testReadContext(), 'corporate');
+    expect(corporate.map((item) => item.slug)).toEqual(['platforms', 'high-court-case', 'full-court-case']);
+
+    const smsf = await repos.law.entries(testReadContext(), 'smsf');
+    expect(smsf.map((item) => item.slug)).toEqual(['sole-purpose-test', 'high-court-case', 'full-court-case']);
+  });
+
+  it('serves an entry with its primary source first, its history in date order and published relations only', async () => {
+    const client = createFakeSupabase();
+    seed(client, true);
+    const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
+
+    const entry = await repos.law.entry(testReadContext(), 'high-court-case');
+
+    expect(entry?.sources.map((source) => source.title)).toEqual(['Judgment', 'Release']);
+    expect(entry?.history).toEqual([
+      { on: '2025-04-22', note: 'Earlier' },
+      { on: '2026-06-17', note: 'Allowed' },
+    ]);
+    expect(entry?.related).toEqual([{ slug: 'full-court-case', title: 'Full Court case', kind: 'case' }]);
+    expect(entry?.appliesTo).toBe('both');
+  });
+
+  it('serves no draft', async () => {
+    const client = createFakeSupabase();
+    seed(client, true);
+    const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
+
+    await expect(repos.law.entry(testReadContext(), 'draft-entry')).resolves.toBeNull();
   });
 });

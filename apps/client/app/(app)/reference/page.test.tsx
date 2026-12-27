@@ -17,7 +17,7 @@ beforeEach(() => {
 });
 
 describe('ReferencePage', () => {
-  it('renders the three groups and the six sections', async () => {
+  it('renders the three groups and the seven sections', async () => {
     render(await ReferencePage());
 
     for (const group of ['Markets', 'Precedent', 'Terms']) {
@@ -29,6 +29,7 @@ describe('ReferencePage', () => {
       ['Signals', '/signals'],
       ['Register', '/register'],
       ['Library', '/library'],
+      ['Law and rulings', '/law'],
       ['Glossary', '/glossary'],
     ]) {
       expect(screen.getByRole('link', { name: new RegExp(`^${label}`) })).toHaveAttribute(
@@ -57,6 +58,7 @@ describe('ReferencePage', () => {
 
     expect(screen.queryByRole('link', { name: /^Register/ })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^Library/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Law and rulings/ })).toBeInTheDocument();
     expect(list).not.toHaveBeenCalled();
   });
 
@@ -64,7 +66,7 @@ describe('ReferencePage', () => {
     render(await ReferencePage());
 
     const precedent = screen.getByRole('region', { name: 'Precedent' });
-    expect(within(precedent).getAllByRole('link')).toHaveLength(2);
+    expect(within(precedent).getAllByRole('link')).toHaveLength(3);
     expect(within(precedent).getByRole('link', { name: /^Register/ })).toBeInTheDocument();
   });
 

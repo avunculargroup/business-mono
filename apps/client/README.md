@@ -77,6 +77,7 @@ Register corporate-only. See [the client edition config spec](../../docs/feature
 | `/register` · `/register/[slug]` | Precedent research. Implementation facts only, each row citable into a pack. Corporate edition only |
 | `/library` | Reference layer, sectioned by `client_type` |
 | `/glossary` · `/glossary/[slug]` | The terms the Brief uses, A to Z; one entry with its approved explainer links. Each Brief section ends with chips to the terms it uses (`lib/glossary.ts`). Both editions |
+| `/law` · `/law/[slug]` | Legislation, ATO rulings and court decisions, each with its standing and official sources; `?kind=` narrows the list. Brief chips link entries by alias (`lib/law.ts`), and an entry can be cited in a pack. Both editions, each seeing `both` or its own entries |
 | `/prepare` · `/prepare/[slug]` | Board papers, trustee minutes, auditor evidence packs |
 | `/account` | Seats, subscription, disclosure history. Deliberately thin |
 | `/account/how-we-make-money` | Generated from `commercial_relationships`, never hand-maintained. Linked from Account and the footer |

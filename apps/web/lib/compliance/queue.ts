@@ -44,6 +44,7 @@ export const LIVE_STATUS = Object.freeze({
   template: 'active',
   library: 'published',
   glossary: 'published',
+  law: 'published',
 } as const);
 
 export type ReviewableKind = keyof typeof LIVE_STATUS;
