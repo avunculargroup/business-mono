@@ -106,7 +106,7 @@ export async function createLawEntry(input: {
     dated_on: datedOn || null,
     summary,
     body: input.body.trim(),
-    still_open: input.stillOpen.trim() || null,
+    still_open: input.stillOpen.trim(),
     standing: input.standing,
     standing_note: input.standingNote.trim() || null,
     standing_checked_at: now.toISOString(),
