@@ -35,6 +35,7 @@ import {
   lintImageBrief,
   normaliseBrief,
   parseModelJson,
+  describeUnparsedText,
   rankConcepts,
   recentImageHistory,
   reviewerRewriteInstruction,
@@ -179,9 +180,10 @@ export async function generateBrief(prompt: string): Promise<BriefResult> {
     const raw = response.object ?? parseModelJson(response.text);
     const truncated = meta.finish_reason === 'length';
     if (raw === undefined) {
+      const reasoningChars = typeof response.reasoningText === 'string' ? response.reasoningText.length : null;
       return truncated
         ? { ok: false, kind: 'truncated', detail: `output stopped at the token limit (${meta.output_tokens ?? '?'} tokens)`, ...meta }
-        : { ok: false, kind: 'schema', detail: 'output was not valid JSON', ...meta };
+        : { ok: false, kind: 'schema', detail: describeUnparsedText(response.text, reasoningChars), ...meta };
     }
     const normalised = normaliseBrief(raw);
     if (!normalised.ok) {
@@ -210,12 +212,19 @@ export async function generateBrief(prompt: string): Promise<BriefResult> {
 }
 
 /**
- * One brief, retried once on a technical failure with the same prompt (text:
- * a fraction of a cent). Never more. Each failure is logged once.
+ * Attempts at one brief. Three since 26 Dec 2026, when two in a row came back
+ * as unreadable text and the morning's posts went out with no image: text
+ * costs a fraction of a cent, and a missing image costs the post.
+ */
+export const MAX_BRIEF_ATTEMPTS = 3;
+
+/**
+ * One brief, retried on a technical failure with the same prompt, up to
+ * MAX_BRIEF_ATTEMPTS in all. Never more. Each failure is logged once.
  */
 async function briefWithRetry(prompt: string): Promise<{ brief: ImageBrief } | { failed: BriefFailure[] }> {
   const failures: BriefFailure[] = [];
-  for (const attempt of [1, 2]) {
+  for (let attempt = 1; attempt <= MAX_BRIEF_ATTEMPTS; attempt++) {
     const result = await generateBrief(prompt);
     if (result.ok) return { brief: result.brief };
     const { ok: _ok, ...failure } = result;

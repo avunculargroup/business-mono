@@ -145,6 +145,21 @@ describe('extractReport — PDF', () => {
   });
 });
 
+describe('extractReport — null characters', () => {
+  it('strips U+0000 from pages, body and title, which Postgres cannot store', async () => {
+    extractTextMock.mockResolvedValue({ totalPages: 2, text: [`${goodPage}\u0000x`, goodPage] });
+    getMetaMock.mockResolvedValue({ info: { Title: 'ECB\u0000 Working Paper' }, metadata: null });
+
+    const out = await extractReport(input());
+
+    expect(out.quality).toBe('good');
+    expect(out.pages.join('')).not.toContain('\u0000');
+    expect(out.body).not.toContain('\u0000');
+    expect(out.body).toContain('x');
+    expect(out.titleHint).toBe('ECB Working Paper');
+  });
+});
+
 describe('extractReport — HTML', () => {
   it('prefers Jina Reader markdown and leaves page_count null', async () => {
     vi.stubGlobal(

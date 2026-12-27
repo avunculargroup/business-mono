@@ -87,7 +87,26 @@ function failed(message: string, pageCount: number | null): ExtractionOutput {
 }
 
 export async function extractReport(input: ExtractionInput): Promise<ExtractionOutput> {
-  return input.fileFormat === 'html' ? extractHtmlReport(input) : extractPdfReport(input);
+  const out = input.fileFormat === 'html' ? await extractHtmlReport(input) : await extractPdfReport(input);
+  return stripNulls(out);
+}
+
+const NUL = /\u0000/g;
+
+/**
+ * Postgres text and jsonb cannot hold U+0000, and PostgREST rejects the whole
+ * insert ("unsupported Unicode escape sequence") if any field carries one. Some
+ * PDF text layers emit it (an ECB working paper did, 26 Dec 2026), so every
+ * string that reaches the report row, its segments or its feed item is cleaned
+ * here, once, before anything downstream sees it.
+ */
+export function stripNulls(out: ExtractionOutput): ExtractionOutput {
+  return {
+    ...out,
+    pages: out.pages.map((p) => p.replace(NUL, '')),
+    body: out.body.replace(NUL, ''),
+    titleHint: out.titleHint?.replace(NUL, '') ?? null,
+  };
 }
 
 async function extractHtmlReport(input: ExtractionInput): Promise<ExtractionOutput> {

@@ -137,15 +137,81 @@ export function summariseIssues(error: z.ZodError, max = 300): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
-/** The model's text as JSON, tolerating a fenced code block around it; undefined when it is not JSON. */
+/**
+ * The model's text as JSON; undefined when no JSON object can be found in it.
+ *
+ * Tolerates a fenced code block, a `<think>` block, and prose before or after
+ * the object. Mastra's own parse already tries a fence and the last balanced
+ * object, but it tracks string quotes from the very start of the text, so one
+ * stray `"` in prose ahead of the JSON can hide the object from it. That is
+ * the likeliest way the 26 Dec 2026 morning run lost both briefs (its text was
+ * not kept, so it is not confirmed). This scan starts afresh at each `{`
+ * instead, and keeps the longest span that parses.
+ */
 export function parseModelJson(text: string | undefined | null): unknown {
   if (!text?.trim()) return undefined;
-  const fenced = /^\s*```(?:json)?\s*([\s\S]*?)\s*```\s*$/i.exec(text);
+  const cleaned = text.replace(/<think>[\s\S]*?<\/think>/gi, '');
+  const fenced = /^\s*```(?:json)?\s*([\s\S]*?)\s*```\s*$/i.exec(cleaned);
   try {
-    return JSON.parse(fenced ? fenced[1]! : text);
+    return JSON.parse(fenced ? fenced[1]! : cleaned);
   } catch {
-    return undefined;
+    return findJsonObject(cleaned);
   }
+}
+
+/** The end index (inclusive) of the object that opens at `start`, or -1 when it never closes. */
+function closingBrace(text: string, start: number): number {
+  let depth = 0;
+  let inString = false;
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      if (ch === '\\') i++;
+      else if (ch === '"') inString = false;
+    } else if (ch === '"') inString = true;
+    else if (ch === '{') depth++;
+    else if (ch === '}' && --depth === 0) return i;
+  }
+  return -1;
+}
+
+function findJsonObject(text: string): unknown {
+  let best: { value: unknown; length: number } | undefined;
+  for (let start = text.indexOf('{'); start !== -1; start = text.indexOf('{', start + 1)) {
+    const end = closingBrace(text, start);
+    if (end === -1) continue;
+    try {
+      const value: unknown = JSON.parse(text.slice(start, end + 1));
+      const length = end + 1 - start;
+      if (value && typeof value === 'object' && (!best || length > best.length)) best = { value, length };
+      // Objects nested inside this one are shorter by definition: skip past it.
+      start = end;
+    } catch {
+      // Not JSON from here: try the next brace.
+    }
+  }
+  return best?.value;
+}
+
+/**
+ * The shape of output that did not parse, for the failure record: its length,
+ * how it opens and whether it holds a brace at all. Never any of its words.
+ */
+export function describeUnparsedText(text: string | undefined | null, reasoningChars?: number | null): string {
+  const t = text ?? '';
+  if (!t.trim()) {
+    return reasoningChars ? `output was empty (${reasoningChars} chars of reasoning only)` : 'output was empty';
+  }
+  const head = t.trimStart();
+  const opens = head.startsWith('{')
+    ? 'opens with {'
+    : head.startsWith('```')
+      ? 'opens with a code fence'
+      : /^<think>/i.test(head)
+        ? 'opens with a think block'
+        : 'opens with prose';
+  const braces = t.includes('{') ? (t.includes('}') ? 'has braces' : 'never closes a brace') : 'no braces';
+  return `output was not valid JSON (${t.length} chars, ${opens}, ${braces})`;
 }
 
 const briefShellSchema = z.object({
