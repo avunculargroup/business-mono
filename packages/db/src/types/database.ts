@@ -1428,7 +1428,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           dated_on: string | null
-          history: Json
+          history: NonNullable<Json>
           id: string
           in_force_from: string | null
           kind: string
@@ -1460,7 +1460,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           dated_on?: string | null
-          history?: Json
+          history?: NonNullable<Json>
           id?: string
           in_force_from?: string | null
           kind: string
@@ -1491,7 +1491,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           dated_on?: string | null
-          history?: Json
+          history?: NonNullable<Json>
           id?: string
           in_force_from?: string | null
           kind?: string
@@ -11598,6 +11598,7 @@ export type Database = {
           full_name: string
         }[]
       }
+      client_law_source_host: { Args: { p_url: string }; Returns: string }
       commit_paper_resolve: { Args: { payload: Json }; Returns: string }
       commit_research_ingest: { Args: { payload: Json }; Returns: Json }
       compute_pipeline_validation: {
