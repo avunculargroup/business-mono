@@ -47,12 +47,13 @@ vi.mock('./LibrarySections', () => ({
   LibrarySections: ({
     sections,
   }: {
-    sections: Array<{ key: string; entries: Array<{ slug: string }> }>;
+    sections: Array<{ key: string; entries: Array<{ slug: string }>; briefs?: Array<{ title: string; status: string }> }>;
   }) => (
     <div
       data-testid="library"
       data-sections={sections.map((s) => s.key).join(',')}
       data-entries={sections.map((s) => s.entries.map((e) => e.slug).join('|')).join(';')}
+      data-briefs={sections.map((s) => (s.briefs ?? []).map((b) => `${b.title}=${b.status}`).join('|')).join(';')}
     />
   ),
 }));
@@ -89,7 +90,7 @@ vi.mock('./ReviewQueue', () => ({
     live,
     glossary = {},
   }: {
-    awaiting: Array<{ slug: string; kind: string }>;
+    awaiting: Array<{ slug: string; kind: string; checks?: { lex: { passes: boolean } | null } | null }>;
     live: Array<{ slug: string }>;
     glossary?: Record<
       string,
@@ -100,6 +101,9 @@ vi.mock('./ReviewQueue', () => ({
       data-testid="queue"
       data-awaiting={awaiting.map((i) => `${i.kind}:${i.slug}`).join(',')}
       data-live={live.map((i) => i.slug).join(',')}
+      data-checks={awaiting
+        .map((i) => `${i.slug}:${i.checks === undefined || i.checks === null ? '-' : i.checks.lex?.passes ? 'pass' : 'flag'}`)
+        .join(',')}
       data-glossary={Object.entries(glossary)
         .map(
           ([id, entry]) =>
@@ -184,6 +188,7 @@ beforeEach(() => {
   supabase.__setResponse('client_glossary_links', { data: [], error: null });
   supabase.__setResponse('client_law_entries', { data: [], error: null });
   supabase.__setResponse('client_law_sources', { data: [], error: null });
+  supabase.__setResponse('client_library_briefs', { data: [], error: null });
 });
 
 describe('CompliancePage', () => {
@@ -490,5 +495,40 @@ describe('the library section', () => {
 
     expect(screen.getByTestId('library')).toHaveAttribute('data-sections', 'custody');
     expect(screen.getByTestId('library')).toHaveAttribute('data-entries', '');
+  });
+
+  it('lists the briefs still on their way under their section, and reads only those', async () => {
+    supabase.__setResponse('client_library_sections', { data: [librarySection()], error: null });
+    supabase.__setResponse('client_library_briefs', {
+      data: [
+        { id: 'b2', section_id: 'sec-1', title: 'Second', status: 'failed', error: 'None read.', created_at: '2026-12-28T02:00:00Z' },
+        { id: 'b1', section_id: 'sec-1', title: 'First', status: 'pending', error: null, created_at: '2026-12-28T01:00:00Z' },
+        { id: 'b3', section_id: 'other', title: 'Elsewhere', status: 'pending', error: null, created_at: '2026-12-28T01:00:00Z' },
+      ],
+      error: null,
+    });
+
+    render(await CompliancePage());
+
+    expect(screen.getByTestId('library')).toHaveAttribute('data-briefs', 'First=pending|Second=failed');
+    expect(supabase.__buildersFor('client_library_briefs')[0]!.in).toHaveBeenCalledWith('status', [
+      'pending',
+      'drafting',
+      'failed',
+    ]);
+  });
+
+  it("carries a drafted entry's checks into the queue, and none for an entry typed by hand", async () => {
+    supabase.__setResponse('client_library_entries', {
+      data: [
+        libraryEntry({ id: 'e1', slug: 'drafted', lex_verdict: { passes: false, rationale: 'r', flags: [] }, copy_flags: [], draft_sources: [] }),
+        libraryEntry({ id: 'e2', slug: 'typed', lex_verdict: null, copy_flags: null, draft_sources: null }),
+      ],
+      error: null,
+    });
+
+    render(await CompliancePage());
+
+    expect(screen.getByTestId('queue')).toHaveAttribute('data-checks', 'drafted:flag,typed:-');
   });
 });

@@ -227,6 +227,7 @@ All other agents (Simon, Archivist, BA, Content Creator, Researcher, RM) are pur
 - `researchMailListener` — JMAP polling every 5 min of each account's research folder for paid email newsletters (`research+{slug}@<domain>`), routed by slug to a `source_type='email'` `news_sources` row, validated (sender allowlist + SPF/DKIM), HTML→markdown, and fed through the shared `ingestNewsItem` pipeline into `news_items`. Separate from `fastmailListener` — never creates `interactions` or dispatches to Della, and deliberately skips the CRM `shouldSkipEmail` filter (newsletters carry the bulk/List-Unsubscribe headers it drops on). See `apps/agents/src/listeners/researchMailListener.ts`.
 - `contentEmbeddingListener` — keeps the `content_embeddings` RAG store in sync (embed-on-write + startup backfill) for the newsletter workflow
 - `newsletterGateWebListener` — Supabase Realtime on `newsletter_runs`; resumes a suspended newsletter gate when the `/content` page writes a `pending_decision` (the web-side counterpart to the Signal gate path)
+- `libraryBriefListener` — Supabase Realtime on `client_library_briefs`; drafts a Minute Library entry from a founder's brief (Charlie from the brief's sources only, then the copy check and Lex) into the `/compliance` queue as `lex_review`. Never publishes. See `apps/agents/src/workflows/libraryDraft/`.
 
 ### Capacity awareness
 

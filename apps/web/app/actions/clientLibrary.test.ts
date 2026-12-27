@@ -18,6 +18,8 @@ vi.mock('@/lib/action', () => ({
 import {
   createLibraryEntry,
   createLibrarySection,
+  requestLibraryDraft,
+  retryLibraryBrief,
   updateLibraryEntryBody,
 } from './clientLibrary';
 
@@ -153,5 +155,81 @@ describe('updateLibraryEntryBody', () => {
     expect(await updateLibraryEntryBody('e1', 'x')).toEqual({
       error: 'You need to be signed in to do that.',
     });
+  });
+});
+
+describe('requestLibraryDraft', () => {
+  it('queues a pending brief with its sources, for the signed-in founder', async () => {
+    supabase.__setResponse('client_library_briefs', { data: null, error: null });
+
+    const result = await requestLibraryDraft({
+      sectionId: 's1',
+      title: ' The sole purpose test ',
+      scope: 'What the test requires.',
+      sourceUrls: ['https://www.ato.gov.au/a', '', ' https://www.ato.gov.au/a ', 'https://www.legislation.gov.au/b'],
+    });
+
+    expect(result).toEqual({ success: true });
+    expect(inserted('client_library_briefs')).toEqual({
+      section_id: 's1',
+      title: 'The sole purpose test',
+      scope: 'What the test requires.',
+      source_urls: ['https://www.ato.gov.au/a', 'https://www.legislation.gov.au/b'],
+      requested_by: 'director-1',
+      status: 'pending',
+    });
+    expect(revalidatePath).toHaveBeenCalledWith('/compliance');
+  });
+
+  it('refuses a brief with no source', async () => {
+    const result = await requestLibraryDraft({ sectionId: 's1', title: 't', scope: 's', sourceUrls: [' '] });
+
+    expect(result.error).toMatch(/at least one source/);
+    expect(supabase.__buildersFor('client_library_briefs')).toEqual([]);
+  });
+
+  it('refuses a source that is not a full https address', async () => {
+    const result = await requestLibraryDraft({
+      sectionId: 's1',
+      title: 't',
+      scope: 's',
+      sourceUrls: ['http://www.ato.gov.au/a'],
+    });
+
+    expect(result.error).toMatch(/not a full https address/);
+  });
+
+  it('refuses more than eight sources', async () => {
+    const sourceUrls = Array.from({ length: 9 }, (_, i) => `https://www.ato.gov.au/${i}`);
+    const result = await requestLibraryDraft({ sectionId: 's1', title: 't', scope: 's', sourceUrls });
+
+    expect(result.error).toMatch(/8 sources at most/);
+  });
+
+  it('refuses a brief with no title or scope', async () => {
+    const urls = ['https://www.ato.gov.au/a'];
+    expect((await requestLibraryDraft({ sectionId: 's1', title: ' ', scope: 's', sourceUrls: urls })).error)
+      .toMatch(/working title/);
+    expect((await requestLibraryDraft({ sectionId: 's1', title: 't', scope: ' ', sourceUrls: urls })).error)
+      .toMatch(/should cover/);
+  });
+});
+
+describe('retryLibraryBrief', () => {
+  it('sends a failed brief back to pending', async () => {
+    supabase.__setResponse('client_library_briefs', { data: [{ id: 'b1' }], error: null });
+
+    const result = await retryLibraryBrief('b1');
+
+    expect(result).toEqual({ success: true });
+    const builder = supabase.__buildersFor('client_library_briefs')[0]!;
+    expect(builder.update).toHaveBeenCalledWith({ status: 'pending', error: null, completed_at: null });
+    expect(builder.eq).toHaveBeenCalledWith('status', 'failed');
+  });
+
+  it('says so when the brief is not failed any more', async () => {
+    supabase.__setResponse('client_library_briefs', { data: [], error: null });
+
+    expect((await retryLibraryBrief('b1')).error).toMatch(/no longer waiting/);
   });
 });

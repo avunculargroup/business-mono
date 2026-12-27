@@ -15,6 +15,7 @@ import {
   type ReviewableKind,
   type ReviewableRow,
 } from '@/lib/compliance/queue';
+import type { DraftChecks } from '@/lib/compliance/draftChecks';
 import styles from './compliance.module.css';
 
 export interface QueueItem extends ReviewableRow {
@@ -26,6 +27,8 @@ export interface QueueItem extends ReviewableRow {
   version?: string;
   /** How far this version already reached. Templates only. */
   reach?: { accounts: number; packs: number; lastGeneratedAt: string | null };
+  /** For a library entry Charlie drafted: Lex's verdict, copy flags, sources. */
+  checks?: DraftChecks | null;
 }
 
 interface Props {
@@ -72,6 +75,8 @@ export function ReviewQueue({ awaiting, live, glossary = {} }: Props) {
                   </div>
                   <span className={styles.statusBadge}>{item.status.replace(/_/g, ' ')}</span>
                 </div>
+
+                {item.checks && <DraftChecksPanel checks={item.checks} />}
 
                 {/* A glossary entry is read in full while its review is open,
                     so the review is of what a subscriber will see. */}
@@ -219,6 +224,83 @@ export function ReviewQueue({ awaiting, live, glossary = {} }: Props) {
         )}
       </section>
     </>
+  );
+}
+
+/**
+ * What the drafting pipeline found, beside the draft it found it in.
+ *
+ * Lex and the copy check are advisory: they tell the founder where to look, and
+ * the founder's review is the gate. A draft with nothing flagged still gets
+ * read in full, which is why this panel says what was checked as well as what
+ * was found.
+ */
+function DraftChecksPanel({ checks }: { checks: DraftChecks }) {
+  const flagged = !checks.lex?.passes || checks.copyFlags.length > 0;
+  const unread = checks.sources.filter((source) => !source.read);
+
+  return (
+    <div className={`${styles.checks} ${flagged ? styles.checksFlagged : ''}`}>
+      <p className={styles.checksHeading}>
+        {checks.lex === null
+          ? 'Drafted by Charlie. Lex did not record a verdict.'
+          : checks.lex.passes
+            ? 'Drafted by Charlie. Lex found no advice risk.'
+            : 'Drafted by Charlie. Lex flagged this draft.'}
+      </p>
+      {checks.lex?.rationale && <p className={styles.checksRewrite}>{checks.lex.rationale}</p>}
+
+      {checks.lex && checks.lex.flags.length > 0 && (
+        <ul className={styles.checksList}>
+          {checks.lex.flags.map((flag, i) => (
+            <li key={i}>
+              &ldquo;{flag.quote}&rdquo;: {flag.issue}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {checks.lex?.suggestedRewrite && (
+        <>
+          <p className={styles.checksHeading}>Lex&rsquo;s suggested wording</p>
+          <p className={styles.checksRewrite}>{checks.lex.suggestedRewrite}</p>
+        </>
+      )}
+
+      <p className={styles.checksHeading}>
+        {checks.copyFlags.length === 0
+          ? 'The copy check found nothing.'
+          : `The copy check found ${checks.copyFlags.length} ${checks.copyFlags.length === 1 ? 'thing' : 'things'}:`}
+      </p>
+      {checks.copyFlags.length > 0 && (
+        <ul className={styles.checksList}>
+          {checks.copyFlags.map((flag) => (
+            <li key={flag.rule}>
+              {flag.rule}, in &ldquo;{flag.match}&rdquo;
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {checks.sources.length > 0 && (
+        <>
+          <p className={styles.checksHeading}>
+            Drafted from {checks.sources.length - unread.length} of {checks.sources.length}{' '}
+            {checks.sources.length === 1 ? 'source' : 'sources'}
+          </p>
+          <ul className={styles.checksList}>
+            {checks.sources.map((source) => (
+              <li key={source.url}>
+                <a href={source.url} target="_blank" rel="noopener noreferrer">
+                  {source.title ?? source.url}
+                </a>
+                {!source.read && ' (could not be read)'}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
   );
 }
 

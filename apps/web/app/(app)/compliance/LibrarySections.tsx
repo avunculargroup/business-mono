@@ -1,8 +1,13 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { Plus } from 'lucide-react';
-import { createLibraryEntry, createLibrarySection } from '@/app/actions/clientLibrary';
+import { Plus, Sparkles, RotateCcw } from 'lucide-react';
+import {
+  createLibraryEntry,
+  createLibrarySection,
+  requestLibraryDraft,
+  retryLibraryBrief,
+} from '@/app/actions/clientLibrary';
 import styles from './compliance.module.css';
 
 export interface LibrarySectionRow {
@@ -11,6 +16,15 @@ export interface LibrarySectionRow {
   title: string;
   clientType: string;
   entries: Array<{ id: string; slug: string; title: string; status: string }>;
+  /** Briefs Charlie has not turned into a draft yet: waiting, drafting or failed. */
+  briefs?: LibraryBriefRow[];
+}
+
+export interface LibraryBriefRow {
+  id: string;
+  title: string;
+  status: string;
+  error: string | null;
 }
 
 /**
@@ -25,6 +39,7 @@ export interface LibrarySectionRow {
 export function LibrarySections({ sections }: { sections: LibrarySectionRow[] }) {
   const [addingSection, setAddingSection] = useState(false);
   const [addingEntryTo, setAddingEntryTo] = useState<string | null>(null);
+  const [briefingFor, setBriefingFor] = useState<string | null>(null);
 
   return (
     <>
@@ -77,17 +92,37 @@ export function LibrarySections({ sections }: { sections: LibrarySectionRow[] })
                 </ul>
               )}
 
+              {(section.briefs ?? []).length > 0 && (
+                <ul className={styles.entryList} aria-label={`Briefs for ${section.title}`}>
+                  {(section.briefs ?? []).map((brief) => (
+                    <BriefRow key={brief.id} brief={brief} />
+                  ))}
+                </ul>
+              )}
+
               {addingEntryTo === section.id ? (
                 <EntryForm sectionId={section.id} onDone={() => setAddingEntryTo(null)} />
+              ) : briefingFor === section.id ? (
+                <BriefForm sectionId={section.id} onDone={() => setBriefingFor(null)} />
               ) : (
-                <button
-                  type="button"
-                  className={styles.ghostButton}
-                  onClick={() => setAddingEntryTo(section.id)}
-                >
-                  <Plus size={16} strokeWidth={1.5} />
-                  Add an entry
-                </button>
+                <div className={styles.formActions}>
+                  <button
+                    type="button"
+                    className={styles.ghostButton}
+                    onClick={() => setBriefingFor(section.id)}
+                  >
+                    <Sparkles size={16} strokeWidth={1.5} />
+                    Draft with Charlie
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.ghostButton}
+                    onClick={() => setAddingEntryTo(section.id)}
+                  >
+                    <Plus size={16} strokeWidth={1.5} />
+                    Add an entry
+                  </button>
+                </div>
               )}
             </li>
           ))}
@@ -254,6 +289,138 @@ function EntryForm({ sectionId, onDone }: { sectionId: string; onDone: () => voi
       <div className={styles.formActions}>
         <button type="submit" className={styles.primaryButton} disabled={pending}>
           {pending ? 'Creating…' : 'Create entry'}
+        </button>
+        <button type="button" className={styles.ghostButton} onClick={onDone} disabled={pending}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+const BRIEF_STATUS: Record<string, string> = {
+  pending: 'Waiting for Charlie',
+  drafting: 'Charlie is drafting',
+  failed: 'Could not draft',
+};
+
+function BriefRow({ brief }: { brief: LibraryBriefRow }) {
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  function retry() {
+    setError(null);
+    startTransition(async () => {
+      const result = await retryLibraryBrief(brief.id);
+      if (result.error) setError(result.error);
+    });
+  }
+
+  return (
+    <li className={styles.entryRow}>
+      <span>
+        {brief.title}
+        {brief.status === 'failed' && brief.error && (
+          <span className={styles.hint}> {brief.error}</span>
+        )}
+        {error && (
+          <span className={styles.error} role="alert">
+            {' '}
+            {error}
+          </span>
+        )}
+      </span>
+      {brief.status === 'failed' ? (
+        <button type="button" className={styles.ghostButton} onClick={retry} disabled={pending}>
+          <RotateCcw size={16} strokeWidth={1.5} />
+          {pending ? 'Sending…' : 'Try again'}
+        </button>
+      ) : (
+        <span className={styles.statusBadge}>{BRIEF_STATUS[brief.status] ?? brief.status}</span>
+      )}
+    </li>
+  );
+}
+
+/**
+ * A brief for Charlie: a working title, what to cover, and the sources.
+ *
+ * The sources are the curation. Charlie drafts from what those pages say and
+ * nothing else, then the copy check and Lex run, and the draft lands in the
+ * review queue below. Nothing publishes until a founder records a review.
+ */
+function BriefForm({ sectionId, onDone }: { sectionId: string; onDone: () => void }) {
+  const [title, setTitle] = useState('');
+  const [scope, setScope] = useState('');
+  const [sources, setSources] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setError(null);
+    startTransition(async () => {
+      const result = await requestLibraryDraft({
+        sectionId,
+        title,
+        scope,
+        sourceUrls: sources.split(/\s+/),
+      });
+      if (result.error) setError(result.error);
+      else onDone();
+    });
+  }
+
+  return (
+    <form className={styles.form} onSubmit={submit}>
+      <label className={styles.label} htmlFor={`brief-title-${sectionId}`}>
+        Working title
+      </label>
+      <input
+        id={`brief-title-${sectionId}`}
+        className={styles.input}
+        value={title}
+        onChange={(event) => setTitle(event.target.value)}
+        placeholder="The sole purpose test"
+      />
+
+      <label className={styles.label} htmlFor={`brief-scope-${sectionId}`}>
+        What to cover
+      </label>
+      <textarea
+        id={`brief-scope-${sectionId}`}
+        className={styles.textarea}
+        rows={3}
+        value={scope}
+        onChange={(event) => setScope(event.target.value)}
+        placeholder="What the test requires, and what it means for a fund holding bitcoin."
+      />
+
+      <label className={styles.label} htmlFor={`brief-sources-${sectionId}`}>
+        Sources
+      </label>
+      <textarea
+        id={`brief-sources-${sectionId}`}
+        className={styles.textarea}
+        rows={4}
+        value={sources}
+        onChange={(event) => setSources(event.target.value)}
+        placeholder="https://www.ato.gov.au/…"
+      />
+      <p className={styles.hint}>
+        One link per line, up to eight. Charlie drafts from what these pages say and nothing else,
+        so choose the regulator&rsquo;s or standard setter&rsquo;s own pages.
+      </p>
+
+      {error && (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      )}
+
+      <div className={styles.formActions}>
+        <button type="submit" className={styles.primaryButton} disabled={pending}>
+          {pending ? 'Sending…' : 'Send to Charlie'}
         </button>
         <button type="button" className={styles.ghostButton} onClick={onDone} disabled={pending}>
           Cancel
