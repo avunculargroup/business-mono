@@ -84,13 +84,13 @@ export function lawEntriesFor(
 export function lawDate(day: string | null): string | null {
   if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
   const [year, month, date] = day.split('-').map(Number) as [number, number, number];
-  return new Intl.DateTimeFormat('en-AU', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(Date.UTC(year, month - 1, date)));
+  const name = MONTHS[month - 1];
+  if (!name || date < 1 || date > 31) return null;
+  return `${date} ${name} ${year}`;
 }
+
+/** Three letters, every month: en-AU's own short form writes June and Sept. */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** The entry's dated line: authority and date, as the index and the entry show it. */
 export function datedLine(item: Pick<LawItem, 'authority' | 'datedOn' | 'kind'>): string {
