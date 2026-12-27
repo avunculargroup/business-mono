@@ -816,6 +816,23 @@ describe('generateBrief', () => {
     expect('brief' in r).toBe(false);
   });
 
+  it('turns Charlie\'s tools off, so the answer comes back as text', async () => {
+    charlieGenerate.mockResolvedValueOnce({ object: BRIEF });
+    await generateBrief('prompt');
+    expect(charlieGenerate.mock.calls[0]![1].toolChoice).toBe('none');
+  });
+
+  it('logs the start of an unreadable answer, and keeps it out of the failure record', async () => {
+    charlieGenerate.mockResolvedValueOnce({ object: undefined, text: 'I will log these concepts first.', finishReason: 'tool-calls' });
+    const r = await generateBrief('prompt');
+    expect(r).toMatchObject({ ok: false, kind: 'schema' });
+    expect(JSON.stringify(r)).not.toContain('log these concepts');
+    expect(logWarn).toHaveBeenCalledWith(
+      { finishReason: 'tool-calls', outputTokens: null, answer: 'I will log these concepts first.' },
+      'image brief unreadable',
+    );
+  });
+
   it('asks for the lenient schema with errorStrategy warn', async () => {
     charlieGenerate.mockResolvedValueOnce({ object: BRIEF });
     const r = await generateBrief('prompt');
