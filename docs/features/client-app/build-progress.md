@@ -1480,6 +1480,26 @@ mockups"; Chris picked chips under each section.
   six-currency DXY. The Fear & Greed entry has no link yet, since its publisher, Alternative.me,
   is not an approved site.
 
+### 2026-12-27 — A quote of the day at the top of In the news
+
+Chris's ask: a quote of the day in the Brief, chosen from the news content, and none when
+nothing is suitable. Mockups: the Design canvas "Minute quote of the day mockups"; Chris
+picked placement B (leading In the news) and the shaded panel.
+
+- **Data.** `brief_quote_candidates` and `brief_quotes` (migration `20261227220000`), on the
+  headlines' pattern: candidates beside a client-safe snapshot and a gate trigger. Read as
+  `quote` on a populated headlines edition (`BriefQuote`), which hangs off one of the edition's
+  own headlines for its publisher, link and date. Both adapters, and a contract case that a
+  quote never shows without its headline.
+- **Picking.** In the morning run, code copies the lines in quote marks out of the passed,
+  unpaywalled stories; Lex judges each by index, so it can't reword one. At most one neutral
+  line from a named person that stands alone is chosen. Review mode holds it in HQ with the
+  headlines (Publish, Drop quote).
+- **Panel.** A shade only, no border, shadow or gold, so it reads as news and the freshness dot
+  stays the section's only gold. Its words also feed the section's glossary and law chips.
+- **No-quote day.** Nothing in its place, and the margin copy is unchanged, so the Brief looks
+  as it did before.
+
 ## Open, and deliberately so
 
 - **A1, now "was the not-advice position assessed against Minute specifically".** Outstanding,

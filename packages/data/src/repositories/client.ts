@@ -199,6 +199,22 @@ export interface BriefHeadline {
 }
 
 /**
+ * The quote of the day: one line a named person said, word for word as one of
+ * the edition's headlines' stories has it. It hangs off that headline, which
+ * carries the publisher, link and date, so a quote never shows without the
+ * story it came from. Most days have none.
+ */
+export interface BriefQuote {
+  id: string;
+  /** The words as the article has them, without the quote marks around them. */
+  text: string;
+  speakerName: string;
+  speakerRole: string | null;
+  /** One of the edition's `headlines`. */
+  headlineId: string;
+}
+
+/**
  * The day's headlines, as one of three states.
  *
  * A union rather than null, for the same reason `latest()` keeps `null` apart
@@ -207,7 +223,7 @@ export interface BriefHeadline {
  * carries the window it covered so the page can say so with a time.
  */
 export type BriefHeadlines =
-  | { state: 'populated'; editionDate: string; asAt: string; headlines: BriefHeadline[] }
+  | { state: 'populated'; editionDate: string; asAt: string; headlines: BriefHeadline[]; quote: BriefQuote | null }
   | { state: 'empty'; editionDate: string; asAt: string }
   | { state: 'not_yet' };
 

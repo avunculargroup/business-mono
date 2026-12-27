@@ -174,7 +174,9 @@ export function createClientFixtureContext(
       if (headlines.length === 0) {
         return { state: 'empty', editionDate: edition.editionDate, asAt: edition.asAt };
       }
-      return { state: 'populated', editionDate: edition.editionDate, asAt: edition.asAt, headlines };
+      // A quote shows only with the headline it came from.
+      const quote = edition.quote && headlines.some((h) => h.id === edition.quote!.headlineId) ? edition.quote : null;
+      return { state: 'populated', editionDate: edition.editionDate, asAt: edition.asAt, headlines, quote };
     },
   };
 

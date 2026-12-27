@@ -371,6 +371,14 @@ export const MODEL_SCOPES: readonly ModelScope[] = [
     fallbackAgent: 'lex',
   },
   {
+    key: 'brief_headlines.quote',
+    type: 'workflow_step',
+    label: 'Brief headlines — quote of the day',
+    description: "Lex judges the lines quoted in the day's stories and picks at most one for Minute's Brief",
+    workflow: 'brief_headlines',
+    fallbackAgent: 'lex',
+  },
+  {
     key: 'social_post.compliance_check',
     type: 'workflow_step',
     label: 'Compliance check',

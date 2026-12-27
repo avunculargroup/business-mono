@@ -293,7 +293,28 @@ export function createClientBriefRepository(
       // Every row withdrawn reads as a quiet day: the edition published and
       // nothing in it stands.
       if (headlines.length === 0) return { state: 'empty', ...base };
-      return { state: 'populated', ...base, headlines };
+
+      // RLS serves a quote only while its headline is live. The check against
+      // the rows above says the same in code, so a quote never shows without
+      // the story it came from.
+      const { data: quoteRow } = await adapter.client
+        .from('brief_quotes')
+        .select('id, quote_text, speaker_name, speaker_role, headline_id')
+        .eq('edition_id', row.id)
+        .is('withdrawn_at', null)
+        .maybeSingle();
+      const q = quoteRow as QuoteRow | null;
+      const quote =
+        q && headlines.some((h) => h.id === q.headline_id)
+          ? {
+              id: q.id,
+              text: q.quote_text,
+              speakerName: q.speaker_name,
+              speakerRole: q.speaker_role,
+              headlineId: q.headline_id,
+            }
+          : null;
+      return { state: 'populated', ...base, headlines, quote };
     },
 
     async archive(ctx: ReadContext, opts?: QueryOptions): Promise<Paginated<Brief>> {
@@ -327,6 +348,14 @@ type HeadlineEditionRow = {
   edition_date: string;
   status: string;
   window_end: string;
+};
+
+type QuoteRow = {
+  id: string;
+  quote_text: string;
+  speaker_name: string;
+  speaker_role: string | null;
+  headline_id: string;
 };
 
 type HeadlineRow = {

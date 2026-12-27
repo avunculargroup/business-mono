@@ -36,6 +36,18 @@ export interface EditionHeadline {
   withdrawn: boolean;
 }
 
+/** A line considered for the quote of the day, as Lex left it. */
+export interface EditionQuote {
+  id: string;
+  text: string;
+  speakerName: string | null;
+  speakerRole: string | null;
+  storyTitle: string | null;
+  verdict: 'chosen' | 'passed' | 'withheld' | 'set_aside' | 'dropped';
+  complianceClass: string | null;
+  notes: string | null;
+}
+
 export interface BriefEdition {
   id: string;
   editionDate: string;
@@ -43,6 +55,10 @@ export interface BriefEdition {
   publishedAt: string | null;
   reviews: EditionReview[];
   headlines: EditionHeadline[];
+  /** Every line Lex judged for the quote of the day; at most one is chosen. */
+  quotes: EditionQuote[];
+  /** Subscribers can see the chosen quote now. */
+  quoteLive: boolean;
 }
 
 /**
@@ -60,11 +76,11 @@ export async function loadBriefEdition(supabase: Supabase, today: string): Promi
     .maybeSingle();
   if (!edition) return null;
 
-  const [{ data: reviews }, { data: headlines }] = await Promise.all([
+  const [{ data: reviews }, { data: headlines }, { data: quotes }, { data: live }] = await Promise.all([
     supabase
       .from('brief_headline_reviews')
       .select(
-        'id, title, eligibility, compliance_class, compliance_notes, verdict, origin, editor_position, created_at, site_host, site_suggestion, site_name, site_reason, story_vetted_at, news_item:news_items(url, canonical_url, source_name, publisher:publishers(name, status))',
+        'id, news_item_id, title, eligibility, compliance_class, compliance_notes, verdict, origin, editor_position, created_at, site_host, site_suggestion, site_name, site_reason, story_vetted_at, news_item:news_items(url, canonical_url, source_name, publisher:publishers(name, status))',
       )
       .eq('edition_id', edition.id)
       .order('editor_position', { ascending: true, nullsFirst: false })
@@ -75,10 +91,22 @@ export async function loadBriefEdition(supabase: Supabase, today: string): Promi
       .eq('edition_id', edition.id)
       .order('category', { ascending: true })
       .order('published_at', { ascending: false }),
+    supabase
+      .from('brief_quote_candidates')
+      .select('id, news_item_id, quote_text, speaker_name, speaker_role, verdict, compliance_class, notes, news_item:news_items(title)')
+      .eq('edition_id', edition.id)
+      .order('created_at', { ascending: true }),
+    supabase
+      .from('brief_quotes')
+      .select('id, headline:brief_headlines(withdrawn_at)')
+      .eq('edition_id', edition.id)
+      .is('withdrawn_at', null)
+      .maybeSingle(),
   ]);
 
   type ReviewRow = {
     id: string;
+    news_item_id: string | null;
     title: string | null;
     eligibility: string;
     compliance_class: string | null;
@@ -97,6 +125,21 @@ export async function loadBriefEdition(supabase: Supabase, today: string): Promi
       publisher: { name: string; status: string } | null;
     } | null;
   };
+
+  type QuoteRow = {
+    id: string;
+    news_item_id: string | null;
+    quote_text: string;
+    speaker_name: string | null;
+    speaker_role: string | null;
+    verdict: EditionQuote['verdict'];
+    compliance_class: string | null;
+    notes: string | null;
+    news_item: { title: string | null } | null;
+  };
+  // The title as the review cleaned it, the one the headline carries.
+  const titleOf = new Map(((reviews ?? []) as unknown as ReviewRow[]).map((r) => [r.news_item_id, r.title]));
+  const liveRow = live as unknown as { headline: { withdrawn_at: string | null } | null } | null;
 
   return {
     id: edition.id,
@@ -136,5 +179,17 @@ export async function loadBriefEdition(supabase: Supabase, today: string): Promi
       paywalled: h.paywalled,
       withdrawn: h.withdrawn_at !== null,
     })),
+    quotes: ((quotes ?? []) as unknown as QuoteRow[]).map((q) => ({
+      id: q.id,
+      text: q.quote_text,
+      speakerName: q.speaker_name,
+      speakerRole: q.speaker_role,
+      storyTitle: titleOf.get(q.news_item_id) ?? q.news_item?.title ?? null,
+      verdict: q.verdict,
+      complianceClass: q.compliance_class,
+      notes: q.notes,
+    })),
+    // A quote whose headline was withdrawn is hidden from subscribers too.
+    quoteLive: liveRow !== null && liveRow.headline?.withdrawn_at === null,
   };
 }
