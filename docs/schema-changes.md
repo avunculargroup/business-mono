@@ -6,6 +6,18 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-28 — A drafting queue for the Library
+
+`20261228100000_client_library_briefs.sql` adds `client_library_briefs` (team only, in the
+`supabase_realtime` publication): a section, a working title, what to cover and one to eight
+https sources (`client_library_briefs_https_sources`). `libraryBriefListener` drafts each pending
+brief into `client_library_entries` as `lex_review`, which gains `brief_id`, `lex_verdict`,
+`copy_flags` and `draft_sources` so the `/compliance` queue reads the checks off the entry. The
+briefs table is separate from the entries because a brief can fail and be tried again without an
+entry existing, and keeps the record of who asked for what from which sources. Nothing about
+publication changed: `published_requires_lex_review` still applies.
+`20261228100100_seed_library_briefs.sql` seeds seven pending briefs from ATO and AUSTRAC pages.
+
 ## 2026-12-27 — A quote of the day in the Brief
 
 `20261227220000_brief_quote_of_the_day.sql` adds `brief_quote_candidates` (team only) and
