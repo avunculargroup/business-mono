@@ -527,6 +527,116 @@ export interface ClientGlossaryRepository {
 }
 
 // ============================================================
+// Law and rulings
+// ============================================================
+
+/** In the order the index lists them: the law, then rulings on it, then cases. */
+export const LAW_KINDS = ['legislation', 'ruling', 'case'] as const;
+export type LawKind = (typeof LAW_KINDS)[number];
+
+/**
+ * Where an entry stands today. Legislation is in force, not yet in force or
+ * repealed; a ruling or a case is current, under appeal, overturned,
+ * withdrawn or superseded. The database checks that the two fit.
+ */
+export const LAW_STANDINGS = [
+  'in_force',
+  'not_yet_in_force',
+  'repealed',
+  'current',
+  'under_appeal',
+  'overturned',
+  'withdrawn',
+  'superseded',
+] as const;
+export type LawStanding = (typeof LAW_STANDINGS)[number];
+
+/**
+ * One published entry, as the index, the Brief's chips and a pack's change
+ * check need it.
+ *
+ * `standingCheckedAt` is when someone last checked the entry against its
+ * source. A pack compares the standing it cited with this one, on the device,
+ * so the list is read whole and nothing says which entries a pack holds.
+ */
+export interface LawItem {
+  slug: string;
+  kind: LawKind;
+  /** The name a reader knows it by. */
+  title: string;
+  /** As the Australian Guide to Legal Citation writes it. */
+  citation: string;
+  authority: string;
+  /** `YYYY-MM-DD`: decided, issued or assented to. Null when not recorded. */
+  datedOn: string | null;
+  summary: string;
+  standing: LawStanding;
+  standingNote: string | null;
+  standingCheckedAt: string;
+  aliases: string[];
+}
+
+export interface LawSource {
+  title: string;
+  url: string;
+  sourceName: string;
+  /** The decision, ruling or legislation itself, as against a release about it. */
+  isPrimary: boolean;
+}
+
+export interface LawEvent {
+  /** `YYYY-MM-DD`. */
+  on: string;
+  note: string;
+}
+
+export interface LawEntry extends LawItem {
+  /** Markdown: what it decided or provides. */
+  body: string;
+  /** Markdown: what it leaves undecided. Empty when nothing is recorded. */
+  stillOpen: string;
+  /** Legislation only: the compilation that was checked. */
+  compilation: string | null;
+  /** Legislation only: `YYYY-MM-DD` it commences, for a section not yet in force. */
+  inForceFrom: string | null;
+  /** Oldest first. */
+  history: LawEvent[];
+  /** The primary source first. */
+  sources: LawSource[];
+  /** Published related entries only: a link to an unpublished one would lead nowhere. */
+  related: Array<{ slug: string; title: string; kind: LawKind }>;
+  appliesTo: ClientType | 'both';
+  lastReviewedAt: string;
+  /** `YYYY-MM-DD` the standing is next due to be checked. */
+  standingCheckDue: string | null;
+}
+
+export interface ClientLawRepository {
+  /**
+   * Every published entry the edition sees: by kind in `LAW_KINDS` order,
+   * then newest first by `datedOn` (undated last), then by title.
+   */
+  entries(ctx: ReadContext, clientType: ClientType): Promise<LawItem[]>;
+  /** One published entry with its sources, or null. */
+  entry(ctx: ReadContext, slug: string): Promise<LawEntry | null>;
+}
+
+/** The order `entries` promises, as a comparator both adapters use. */
+export function compareLawItems(
+  a: Pick<LawItem, 'kind' | 'datedOn' | 'title'>,
+  b: Pick<LawItem, 'kind' | 'datedOn' | 'title'>,
+): number {
+  const byKind = LAW_KINDS.indexOf(a.kind) - LAW_KINDS.indexOf(b.kind);
+  if (byKind !== 0) return byKind;
+  if (a.datedOn !== b.datedOn) {
+    if (a.datedOn === null) return 1;
+    if (b.datedOn === null) return -1;
+    return a.datedOn < b.datedOn ? 1 : -1;
+  }
+  return a.title.localeCompare(b.title);
+}
+
+// ============================================================
 // Prepare
 // ============================================================
 
@@ -700,6 +810,7 @@ export const CLIENT_SECTIONS = [
   'register',
   'library',
   'glossary',
+  'law',
   'prepare',
   'account',
 ] as const;
@@ -760,6 +871,7 @@ export interface ClientDataContext {
   register: ClientRegisterRepository;
   library: ClientLibraryRepository;
   glossary: ClientGlossaryRepository;
+  law: ClientLawRepository;
   prepare: ClientPrepareRepository;
   compliance: ClientComplianceRepository;
   account: ClientAccountRepository;
@@ -781,6 +893,7 @@ export const CLIENT_READ_DOMAINS = [
   'register',
   'library',
   'glossary',
+  'law',
   'prepare',
   'compliance',
   'account',

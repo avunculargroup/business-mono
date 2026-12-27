@@ -2,16 +2,20 @@ import type {
   AbsentFact,
   CompanyIdentity,
   Fact,
+  LawItem,
   PrepareTemplate,
   TemplateSection,
 } from '@platform/data';
 import type {
   StoredCitation,
   StoredFindingCitation,
+  StoredLawCitation,
   StoredPack,
   StoredResponse,
 } from './store';
 import { isPastDue } from '../freshness';
+import { STANDING_LABEL } from '../law';
+import { lawChange } from './lawChanges';
 
 /**
  * Composing a pack into markdown.
@@ -44,6 +48,14 @@ export interface ComposeInput {
   citations: StoredCitation[];
   /** Findings carried over from the Brief. */
   findingCitations: StoredFindingCitation[];
+  /** Legislation, rulings and cases carried over from law and rulings. */
+  lawCitations: StoredLawCitation[];
+  /**
+   * The current published list, keyed by slug, to mark a citation whose
+   * standing has moved since. Null when it could not be read: nothing is
+   * marked then, rather than everything.
+   */
+  lawCurrent: ReadonlyMap<string, LawItem> | null;
   now: Date;
 }
 
@@ -209,6 +221,46 @@ function findingBlock(citations: StoredFindingCitation[]): string {
   ].join('\n');
 }
 
+/** The standing a cited entry is shown with: as cited, or what changed since. */
+function lawStandingCell(
+  citation: StoredLawCitation,
+  current: ReadonlyMap<string, LawItem> | null,
+): string {
+  const asCited = `${STANDING_LABEL[citation.item.standing]}, checked ${isoDate(citation.item.standingCheckedAt)}`;
+  const change = lawChange(citation, current);
+  if (!change) return asCited;
+  return change.kind === 'standing'
+    ? `${asCited}. ${STANDING_LABEL[change.now.standing]} since cited, checked ${isoDate(change.now.standingCheckedAt)}`
+    : `${asCited}. ${change.line}`;
+}
+
+/**
+ * Law and rulings cited into the precedent section. The citation first, as
+ * the source writes it, then Minute's one-line summary, so a reader can tell
+ * the authority from the description of it.
+ */
+function lawBlock(
+  citations: StoredLawCitation[],
+  current: ReadonlyMap<string, LawItem> | null,
+): string {
+  if (citations.length === 0) return '';
+
+  return [
+    '',
+    '**Law and rulings, cited from Minute.** Summaries are by Bitcoin Treasury Solutions.',
+    'The source listed in the appendix is the authority.',
+    '',
+    '| Citation | Summary | Standing |',
+    '|---|---|---|',
+    ...citations.map(
+      (citation) =>
+        `| ${cell(citation.item.citation)} | ${cell(citation.item.summary)}`
+        + ` | ${cell(lawStandingCell(citation, current))} |`,
+    ),
+    '',
+  ].join('\n');
+}
+
 function sectionBody(
   section: TemplateSection,
   response: StoredResponse | undefined,
@@ -216,6 +268,8 @@ function sectionBody(
   absent: AbsentFact[],
   citations: StoredCitation[],
   findingCitations: StoredFindingCitation[],
+  lawCitations: StoredLawCitation[],
+  lawCurrent: ReadonlyMap<string, LawItem> | null,
 ): string {
   const bound = facts.filter((fact) => section.facts.includes(fact.key));
   const boundAbsent = absent.filter((fact) => section.facts.includes(fact.key));
@@ -224,6 +278,8 @@ function sectionBody(
   // twice and none can go missing.
   const cited = section.acceptsCitations ? citations : [];
   const citedFindings = section.acceptsFindings ? findingCitations : [];
+  // Law lands beside register facts: both are precedent the author chose.
+  const citedLaw = section.acceptsCitations ? lawCitations : [];
 
   const parts = [
     `## ${section.prompt.replace(/\?$/, '')}`,
@@ -231,6 +287,7 @@ function sectionBody(
     ...(section.regulatoryReference ? [`*${section.regulatoryReference}*`, ''] : []),
     factBlock(bound, boundAbsent),
     citationBlock(cited),
+    lawBlock(citedLaw, lawCurrent),
     findingBlock(citedFindings),
   ];
 
@@ -348,6 +405,26 @@ function provenanceAppendix(input: ComposeInput): string {
     );
   }
 
+  if (input.lawCitations.length > 0) {
+    lines.push(
+      '### Cited from law and rulings',
+      '',
+      'These were selected by the author from Minute\'s law and rulings. Each row gives the',
+      'source the summary was written from, and where the entry stood when it was checked.',
+      '',
+      '| Citation | Made by | Dated | Standing | Source | Cited |',
+      '|---|---|---|---|---|---|',
+      ...input.lawCitations.map(
+        (citation) =>
+          `| ${cell(citation.item.citation)} | ${cell(citation.item.authority)}`
+          + ` | ${citation.item.datedOn ?? 'not stated'}`
+          + ` | ${cell(lawStandingCell(citation, input.lawCurrent))}`
+          + ` | ${citation.sourceUrl ?? 'not stated'} | ${isoDate(citation.citedAt)} |`,
+      ),
+      '',
+    );
+  }
+
   if (absent.length > 0) {
     lines.push(
       '### Requested and unavailable',
@@ -374,6 +451,8 @@ export function composePack(input: ComposeInput): string {
         absent,
         input.citations,
         input.findingCitations,
+        input.lawCitations,
+        input.lawCurrent,
       ),
     ),
     provenanceAppendix(input),

@@ -61,6 +61,7 @@ export const REFERENCE_SECTIONS: ReadonlyArray<ReferenceSection> = [
   { href: '/signals', label: 'Signals', group: 'markets', route: 'signals' },
   { href: '/register', label: 'Register', group: 'precedent', route: 'register' },
   { href: '/library', label: 'Library', group: 'precedent', route: 'library' },
+  { href: '/law', label: 'Law and rulings', group: 'precedent', route: 'law' },
   { href: '/glossary', label: 'Glossary', group: 'terms', route: 'glossary' },
 ];
 

@@ -58,6 +58,27 @@ describe('BriefPage', () => {
     expect(chips).toEqual(['RBA cash rate', 'Treasury policy']);
   });
 
+  it('links the legislation a headline names, under the glossary chips', async () => {
+    render(await BriefPage());
+
+    const news = document.getElementById('news')!;
+    const law = within(news).getByRole('list', { name: 'In law and rulings' });
+    expect(within(law).getByRole('link', { name: 'Digital asset platforms' })).toHaveAttribute(
+      'href',
+      '/law/digital-asset-platforms',
+    );
+  });
+
+  it('still renders the Brief when law and rulings cannot be read', async () => {
+    repositories = withEmptyReads(fakeClientRepositories(), {
+      law: { entries: async () => Promise.reject(new Error('down')) },
+    });
+    render(await BriefPage());
+
+    expect(screen.queryByRole('list', { name: 'In law and rulings' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Findings/ })).toBeInTheDocument();
+  });
+
   it('still renders the Brief when the glossary cannot be read', async () => {
     repositories = withEmptyReads(fakeClientRepositories(), {
       glossary: { terms: async () => Promise.reject(new Error('down')) },

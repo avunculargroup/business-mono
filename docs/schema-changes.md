@@ -6,6 +6,23 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-27 — Law and rulings for Minute
+
+`20261227200000_client_law.sql` adds `client_law_entries`, `client_law_sources` and
+`client_law_source_hosts`. Each entry is legislation, an ATO ruling or a court decision, read at
+`/law/<slug>`. Its standing fits its kind (`client_law_entries_standing_fits_kind`): legislation is
+in force, not yet in force or repealed, a ruling or case is current, under appeal, overturned,
+withdrawn or superseded. Entries publish through the `/compliance` Lex queue, and publishing also
+needs a standing check (the CHECK) and a primary source (`client_law_entries_publish_gate`).
+`client_law_sources_gate` refuses a source whose host, or a parent of it, is not in
+`client_law_source_hosts`, seeded with the federal and state courts, the tribunal, the ATO and the
+other regulators, AustLII and the legislation registers. `history` is a JSON array of
+`{on, note}`, appended by HQ when a standing check moves the standing. Clients read published
+entries for `both` or their own client type. Seeds two drafts, the High Court's 17 Jun 2026
+decision in ASIC v Web3 Ventures and SIS Act s 62, each with its source, for checking before review.
+Also adds `law` to `client_section_visits_section_check` and counts it as a reference day in
+`v_client_usage`.
+
 ## 2026-12-27 — Ten more glossary entries
 
 `20261227130000_client_glossary_more_entries.sql` seeds ten more draft entries (hash rate, mining

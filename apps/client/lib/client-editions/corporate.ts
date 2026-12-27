@@ -13,6 +13,7 @@ export const CORPORATE: ClientEditionConfig = {
     'register',
     'library',
     'glossary',
+    'law',
     'prepare',
     'account',
   ],

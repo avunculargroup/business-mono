@@ -9,6 +9,7 @@ import { editionDate, editionDay, editionLede, isEditionKey } from '@/lib/editio
 import { allows } from '@/lib/client-editions';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { glossaryTermsFor } from '@/lib/glossary';
+import { lawEntriesFor } from '@/lib/law';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
 import { noteVisit } from '@/lib/usage';
 import styles from './edition.module.css';
@@ -43,9 +44,10 @@ export default async function EditionPage({
   const ctx = readContext();
   // Read today, not stored with the edition, so a term published since links
   // from every past edition that used it. A failed read costs the chips only.
-  const [brief, terms] = await Promise.all([
+  const [brief, terms, law] = await Promise.all([
     repositories.brief.byDate(ctx, date),
     allows(edition, 'glossary') ? repositories.glossary.terms(ctx).catch(() => []) : [],
+    allows(edition, 'law') ? repositories.law.entries(ctx, edition.key).catch(() => []) : [],
   ]);
   if (!brief) notFound();
 
@@ -58,6 +60,12 @@ export default async function EditionPage({
     findings: glossaryTermsFor(terms, {
       texts: brief.findings.flatMap((one) => [one.headline, one.detail]),
       metricKeys: brief.findings.map((one) => one.metricKey),
+    }),
+  };
+  const laws = {
+    report: lawEntriesFor(law, { texts: populated ? [brief.narration] : [] }),
+    findings: lawEntriesFor(law, {
+      texts: brief.findings.flatMap((one) => [one.headline, one.detail]),
     }),
   };
 
@@ -78,7 +86,7 @@ export default async function EditionPage({
             {brief.findings.length === 0 ? (
               <Stated>{edition.copy.notes.reportWithoutFindings}</Stated>
             ) : null}
-            <GlossaryChips label="report" chips={glossary.report} />
+            <GlossaryChips label="report" chips={glossary.report} law={laws.report} />
           </EditionSection>
 
           {brief.findings.length > 0 ? (
@@ -89,7 +97,7 @@ export default async function EditionPage({
               margin={margin.findings}
             >
               <FindingList findings={brief.findings} briefId={brief.id} briefDate={date} />
-              <GlossaryChips label="findings" chips={glossary.findings} />
+              <GlossaryChips label="findings" chips={glossary.findings} law={laws.findings} />
             </EditionSection>
           ) : null}
         </>

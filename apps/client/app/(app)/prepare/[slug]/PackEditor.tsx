@@ -1,14 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   AbsentFact,
   CompanyIdentity,
   Fact,
+  LawItem,
   PrepareTemplate,
   TemplateSection,
 } from '@platform/data';
 import { composePack, packProgress } from '@/lib/prepare/compose';
+import { lawChange, lawIndex } from '@/lib/prepare/lawChanges';
 import {
   exportWorkingCopy,
   getPack,
@@ -16,20 +18,25 @@ import {
   importWorkingCopy,
   listCitations,
   listFindingCitations,
+  listLawCitations,
   listResponses,
   removeCitation,
   removeFindingCitation,
+  removeLawCitation,
   responseKey,
   savePack,
   saveResponse,
+  saveLawCitation,
   saveSnapshot,
   type StoredCitation,
   type StoredFindingCitation,
+  type StoredLawCitation,
   type StoredPack,
   type StoredResponse,
   type WorkingCopy,
 } from '@/lib/prepare/store';
 import { Freshness } from '@/components/Freshness';
+import { LawStanding } from '@/components/LawStanding';
 import styles from '../prepare.module.css';
 
 /**
@@ -58,6 +65,7 @@ export function PackEditor({
   identity,
   informationNotice,
   initialPackId,
+  lawCurrent = null,
   onExport,
 }: {
   template: PrepareTemplate;
@@ -67,12 +75,21 @@ export function PackEditor({
   identity: CompanyIdentity | null;
   informationNotice: string;
   initialPackId?: string;
+  /**
+   * The whole published law and rulings list for this edition, so a cited
+   * entry whose standing has moved can say so. The list is read whole, and
+   * compared here on the device, so nothing tells the server what a pack
+   * cites. Null when it was not read.
+   */
+  lawCurrent?: LawItem[] | null;
   onExport?: () => Promise<void>;
 }) {
   const [pack, setPack] = useState<StoredPack | null>(null);
   const [responses, setResponses] = useState<Map<string, StoredResponse>>(new Map());
   const [citations, setCitations] = useState<StoredCitation[]>([]);
   const [findingCitations, setFindingCitations] = useState<StoredFindingCitation[]>([]);
+  const [lawCitations, setLawCitations] = useState<StoredLawCitation[]>([]);
+  const current = useMemo(() => lawIndex(lawCurrent), [lawCurrent]);
   const [savedAt, setSavedAt] = useState<string | null>(null);
 
   // Open the named pack, or start one. Creating on open rather than on first
@@ -115,6 +132,7 @@ export function PackEditor({
       const snapshot = await getSnapshot(opened.id);
       const cited = await listCitations(opened.id);
       const citedFindings = await listFindingCitations(opened.id);
+      const citedLaw = await listLawCitations(opened.id);
 
       // Snapshot the facts the first time a pack is opened, so a refresh later
       // has something to diff against. Facts refresh; prose persists.
@@ -127,6 +145,7 @@ export function PackEditor({
       setResponses(new Map(stored.map((response) => [response.sectionId, response])));
       setCitations(cited);
       setFindingCitations(citedFindings);
+      setLawCitations(citedLaw);
     }
 
     open().catch(() => {
@@ -194,6 +213,9 @@ export function PackEditor({
           citations={section.acceptsCitations ? citations : []}
           // Likewise the one section that declared accepts_findings.
           findingCitations={section.acceptsFindings ? findingCitations : []}
+          // Law lands beside register facts, in the precedent section.
+          lawCitations={section.acceptsCitations ? lawCitations : []}
+          lawCurrent={current}
           response={responses.get(section.id)}
           onPersist={persist}
           onUncite={async (id) => {
@@ -203,6 +225,17 @@ export function PackEditor({
           onUnciteFinding={async (id) => {
             await removeFindingCitation(id);
             setFindingCitations((current) => current.filter((citation) => citation.id !== id));
+          }}
+          onUnciteLaw={async (id) => {
+            await removeLawCitation(id);
+            setLawCitations((cited) => cited.filter((citation) => citation.id !== id));
+          }}
+          onRefreshLaw={async (citation, now) => {
+            // The entry as it stands now, cited from today. The words written
+            // around it stay the author's to revisit.
+            const next = { ...citation, item: now, citedAt: new Date().toISOString() };
+            await saveLawCitation(next);
+            setLawCitations((cited) => cited.map((one) => (one.id === next.id ? next : one)));
           }}
         />
       ))}
@@ -218,6 +251,8 @@ export function PackEditor({
         informationNotice={informationNotice}
         citations={citations}
         findingCitations={findingCitations}
+        lawCitations={lawCitations}
+        lawCurrent={current}
         {...(onExport ? { onExport } : {})}
       />
     </>
@@ -230,20 +265,28 @@ function Enquiry({
   absent,
   citations,
   findingCitations,
+  lawCitations,
+  lawCurrent,
   response,
   onPersist,
   onUncite,
   onUnciteFinding,
+  onUnciteLaw,
+  onRefreshLaw,
 }: {
   section: TemplateSection;
   facts: Fact[];
   absent: AbsentFact[];
   citations: StoredCitation[];
   findingCitations: StoredFindingCitation[];
+  lawCitations: StoredLawCitation[];
+  lawCurrent: ReadonlyMap<string, LawItem> | null;
   response: StoredResponse | undefined;
   onPersist: (sectionId: string, body: string, skipped: boolean) => Promise<void>;
   onUncite: (id: string) => Promise<void>;
   onUnciteFinding: (id: string) => Promise<void>;
+  onUnciteLaw: (id: string) => Promise<void>;
+  onRefreshLaw: (citation: StoredLawCitation, now: LawItem) => Promise<void>;
 }) {
   const [body, setBody] = useState(response?.body ?? '');
   const [skipped, setSkipped] = useState(response?.skipped ?? false);
@@ -343,6 +386,56 @@ function Enquiry({
         </div>
       ) : null}
 
+      {section.acceptsCitations ? (
+        <div className={styles.citations}>
+          <p className={styles.enquiryLabel}>
+            Law and rulings cited ({lawCitations.length})
+          </p>
+          {lawCitations.length === 0 ? (
+            <p className={styles.citationsEmpty}>
+              Nothing cited yet. In Law and rulings, use <strong>Cite in a pack</strong> on a
+              section, ruling or case to bring it here with its source attached.
+            </p>
+          ) : (
+            lawCitations.map((citation) => {
+              const change = lawChange(citation, lawCurrent);
+              return (
+                <div key={citation.id} className={styles.lawRow}>
+                  <div className={styles.factRow}>
+                    <span className={styles.factLabel}>{citation.item.citation}</span>
+                    <LawStanding standing={citation.item.standing} />
+                    <button
+                      type="button"
+                      className={styles.skip}
+                      onClick={() => void onUnciteLaw(citation.id)}
+                      aria-label={`Remove ${citation.item.title}`}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                  {change ? (
+                    <div className={styles.lawChange} role="status">
+                      <span>
+                        <strong>Changed since you cited it.</strong> {change.line}
+                      </span>
+                      {change.kind === 'standing' ? (
+                        <button
+                          type="button"
+                          className={styles.skip}
+                          onClick={() => void onRefreshLaw(citation, change.now)}
+                        >
+                          Use the current standing
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })
+          )}
+        </div>
+      ) : null}
+
       {section.acceptsFindings ? (
         <div className={styles.citations}>
           <p className={styles.enquiryLabel}>
@@ -416,6 +509,8 @@ function Toolbar({
   informationNotice,
   citations,
   findingCitations,
+  lawCitations,
+  lawCurrent,
   onExport,
 }: {
   pack: StoredPack;
@@ -428,6 +523,8 @@ function Toolbar({
   informationNotice: string;
   citations: StoredCitation[];
   findingCitations: StoredFindingCitation[];
+  lawCitations: StoredLawCitation[];
+  lawCurrent: ReadonlyMap<string, LawItem> | null;
   onExport?: () => Promise<void>;
 }) {
   // Counted, never described: no argument goes with it. A count that fails is
@@ -459,6 +556,8 @@ function Toolbar({
       factsFetchedAt,
       citations,
       findingCitations,
+      lawCitations,
+      lawCurrent,
       now: new Date(),
     });
 

@@ -1703,6 +1703,26 @@ CREATE TABLE paywalled_domains (
 --   trigger client_glossary_links_gate (BEFORE INSERT OR UPDATE): an approved
 --     article must be on an approved publisher's host; stamps publisher_id.
 --
+-- CLIENT LAW AND RULINGS (migration: 20261227200000_client_law)
+-- Legislation, ATO rulings and court decisions at /law, each with its standing.
+--   client_law_entries(id, slug UNIQUE, kind legislation|ruling|case, title,
+--     citation, authority, dated_on, summary, body (markdown), still_open,
+--     standing (CHECK fits the kind: legislation in_force|not_yet_in_force|
+--     repealed; ruling or case current|under_appeal|overturned|withdrawn|
+--     superseded), standing_note, standing_checked_at, standing_check_due,
+--     compilation, in_force_from, history jsonb [{on, note}], client_type
+--     corporate|smsf|both, aliases[], related_slugs[], status draft|lex_review|
+--     published|archived, Lex review columns as client_library_entries,
+--     created_by, timestamps). CHECK: published needs a named Lex review and a
+--     standing check. Client read: published, for both or the reader's type.
+--   client_law_source_hosts(host PK, name): official hosts a source may use.
+--   client_law_sources(id, entry_id CASCADE, title, url https, source_name,
+--     is_primary, host, sort_order; UNIQUE (entry_id, url)). Client read: on a
+--     readable entry.
+--   trigger client_law_sources_gate (BEFORE INSERT OR UPDATE): the url's host,
+--     or a parent of it, must be listed; stamps host.
+--   trigger client_law_entries_publish_gate: publishing needs a primary source.
+--
 -- BRIEF HEADLINE ACTIONS (migration: 20261224070000_brief_headline_actions;
 -- SECURITY INVOKER, revoked from anon)
 --   brief_headline_reviews.title: the cleaned title Lex judged

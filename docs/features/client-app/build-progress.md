@@ -1542,3 +1542,31 @@ mockups"; Chris picked chips under each section.
   old one. The export states both dates so a reader can see it; nothing detects the stale
   sentence, and the spec is right that it is probably unsolvable.
 
+### 2026-12-27 — Law and rulings
+
+Chris's ask: a legal precedent feature for Minute, with legislation too, citable in a pack. He
+picked one Reference section with three kinds, entries added by hand for now; looking at agent
+workflows is a launch plan row for March. Mockups: the canvas "Minute law and rulings".
+
+- **Data.** `client_law_entries`, `client_law_sources` and `client_law_source_hosts` (migration
+  `20261227200000`). An eleventh client domain, `law` (`entries`, `entry`), in both adapters and
+  the contract suite; `compareLawItems` orders legislation, rulings, cases, newest first.
+- **Pages.** `/law` lists the three kinds with each entry's standing, `?kind=` narrows it, and
+  `/law/[slug]` shows what it decided or provides, what is still open, how it got here, the
+  sources (primary first, opening in a new tab) and related entries. Both editions get the route
+  and see entries for `both` or their own type. It sits in the Precedent group beside Library.
+- **Brief.** The glossary chips row gains an "In law and rulings" line, matched on an entry's
+  aliases in headlines and the Report. A failed read costs the chips, never the Brief.
+- **Cite in a pack.** The entry page's Cite in a pack adds it to a pack in progress whose template
+  has a section that takes citations. Citations are stored on the device (IndexedDB version 4,
+  `law_citations`, export format 4). The board paper's precedent section gets a table of cited
+  law, and the appendix lists each with its source and the day it was cited. The pack page reads
+  the whole published list, so the server never learns what a pack cites, and the editor says
+  when a cited entry's standing has moved since, with "Use the current standing".
+- **HQ.** `/compliance` gains a Law and rulings section: new drafts, sources (official hosts only),
+  and a standing check that dates the check, sets the next one 90 days on, and adds a history line
+  when the standing moved. A standing check is allowed on a published entry and does not reopen
+  the Lex review. Entries publish through the queue (`ReviewableKind` `law`).
+- **Not done.** Trustee minutes have no section that takes citations, so law cannot be cited in
+  one yet; that is a template change and a Lex review. Agent workflows for drafting and standing
+  checks wait for the launch plan row.

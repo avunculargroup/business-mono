@@ -3,6 +3,7 @@ import {
   DisclosureRequiredError,
   HEADLINES_STALE_AFTER_DAYS,
   compareHeadlines,
+  compareLawItems,
   type AbsentFact,
   type Brief,
   type ClientAccountRepository,
@@ -11,6 +12,7 @@ import {
   type ClientDataContext,
   type ClientGlossaryRepository,
   type ClientIndicatorRepository,
+  type ClientLawRepository,
   type ClientLibraryRepository,
   type ClientPrepareRepository,
   type ClientRegisterRepository,
@@ -37,6 +39,7 @@ import {
   indicatorLatest,
   indicatorSeries,
   glossaryEntries,
+  lawEntries,
   librarySections,
   registerEntries,
   signalRows,
@@ -271,6 +274,42 @@ export function createClientFixtureContext(
   };
 
   /**
+   * Entries the edition sees, in the contract's order. `entry` honours the
+   * session's edition too, as RLS does for the live adapter.
+   */
+  const visible = (appliesTo: string, clientType: ClientType) =>
+    appliesTo === 'both' || appliesTo === clientType;
+  const law: ClientLawRepository = {
+    async entries(ctx, clientType) {
+      gate();
+      return lawEntries(anchorFor(options, ctx))
+        .filter((entry) => visible(entry.appliesTo, clientType))
+        .map((entry) => ({
+          slug: entry.slug,
+          kind: entry.kind,
+          title: entry.title,
+          citation: entry.citation,
+          authority: entry.authority,
+          datedOn: entry.datedOn,
+          summary: entry.summary,
+          standing: entry.standing,
+          standingNote: entry.standingNote,
+          standingCheckedAt: entry.standingCheckedAt,
+          aliases: entry.aliases,
+        }))
+        .sort(compareLawItems);
+    },
+    async entry(ctx, slug) {
+      gate();
+      return (
+        lawEntries(anchorFor(options, ctx)).find(
+          (entry) => entry.slug === slug && visible(entry.appliesTo, options.clientType),
+        ) ?? null
+      );
+    },
+  };
+
+  /**
    * The row's `clientType` wins over the body's, mirroring the live adapter.
    *
    * There it matters for a real reason: the RLS policy filters on the column,
@@ -410,6 +449,7 @@ export function createClientFixtureContext(
     register,
     library,
     glossary,
+    law,
     prepare,
     compliance,
     account,

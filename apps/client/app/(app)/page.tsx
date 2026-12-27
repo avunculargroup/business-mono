@@ -19,6 +19,7 @@ import {
 import { allows } from '@/lib/client-editions';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { glossaryTermsFor } from '@/lib/glossary';
+import { lawEntriesFor } from '@/lib/law';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
 import { noteVisit } from '@/lib/usage';
 import { signalLabel } from '@/lib/signals';
@@ -59,14 +60,15 @@ export default async function BriefPage() {
 
   // `indicators.latest` is one row per series — the figure and its change,
   // without the history behind them.
-  // The glossary is a nicety on this page: a failed read costs the chips,
-  // never the Brief.
-  const [brief, recent, series, headlines, terms] = await Promise.all([
+  // The glossary and law and rulings are niceties on this page: a failed
+  // read costs the chips, never the Brief.
+  const [brief, recent, series, headlines, terms, law] = await Promise.all([
     repositories.brief.latest(ctx),
     repositories.brief.recent(ctx, 7),
     repositories.indicators.latest(ctx),
     repositories.brief.headlines(ctx),
     allows(edition, 'glossary') ? repositories.glossary.terms(ctx).catch(() => []) : [],
+    allows(edition, 'law') ? repositories.law.entries(ctx, edition.key).catch(() => []) : [],
   ]);
 
   const previous = brief ? previousBrief(brief, recent) : null;
@@ -106,6 +108,17 @@ export default async function BriefPage() {
     indicators: glossaryTermsFor(terms, { metricKeys: series.map((one) => one.key) }),
   };
 
+  // The legislation, rulings and cases each section names, by alias.
+  const laws = {
+    news: lawEntriesFor(law, {
+      texts: headlines.state === 'populated' ? headlines.headlines.map((one) => one.title) : [],
+    }),
+    report: lawEntriesFor(law, { texts: populated ? [brief.narration] : [] }),
+    findings: lawEntriesFor(law, {
+      texts: populated ? brief.findings.flatMap((one) => [one.headline, one.detail]) : [],
+    }),
+  };
+
   const date = brief ? editionDate(brief.publishedAt) : null;
   const lede = brief ? editionLede(brief, changes?.length ?? 0) : null;
 
@@ -125,7 +138,7 @@ export default async function BriefPage() {
 
       <EditionSection id="news" number={number('news')} label="In the news" margin={rail.news}>
         <InTheNews headlines={headlines} quietLine={notes.headlinesQuiet} notYetLine={notes.headlinesNotYet} />
-        <GlossaryChips label="news" chips={glossary.news} />
+        <GlossaryChips label="news" chips={glossary.news} law={laws.news} />
       </EditionSection>
 
       {brief === null ? (
@@ -148,7 +161,7 @@ export default async function BriefPage() {
                  absent from the data rather than from the page. */
               <Stated>{notes.reportWithoutFindings}</Stated>
             ) : null}
-            <GlossaryChips label="report" chips={glossary.report} />
+            <GlossaryChips label="report" chips={glossary.report} law={laws.report} />
           </EditionSection>
 
           {brief.findings.length > 0 ? (
@@ -158,7 +171,7 @@ export default async function BriefPage() {
                 briefId={brief.id}
                 briefDate={editionKey(brief)}
               />
-              <GlossaryChips label="findings" chips={glossary.findings} />
+              <GlossaryChips label="findings" chips={glossary.findings} law={laws.findings} />
             </EditionSection>
           ) : null}
         </>

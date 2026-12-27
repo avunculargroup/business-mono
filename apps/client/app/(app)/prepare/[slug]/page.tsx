@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PackEditor } from './PackEditor';
 import { recordPackExport } from '@/app/actions/usage';
-import { fill } from '@/lib/client-editions';
+import { allows, fill } from '@/lib/client-editions';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
 import { noteVisit } from '@/lib/usage';
@@ -40,10 +40,16 @@ export default async function PackPage({
   const template = await repositories.prepare.template(ctx, slug);
   if (!template) notFound();
 
-  const [resolved, identity, notice] = await Promise.all([
+  // The whole law and rulings list, only for a template with a precedent
+  // section, which is where cited entries land. Read whole so the server never
+  // learns which entries a pack cites; a failed read only drops the notice.
+  const takesLaw =
+    allows(edition, 'law') && template.sections.some((section) => section.acceptsCitations);
+  const [resolved, identity, notice, law] = await Promise.all([
     repositories.prepare.resolveFacts(ctx, template.factsRequired),
     repositories.compliance.identity(ctx),
     repositories.compliance.activeDocument(ctx, 'information_notice'),
+    takesLaw ? repositories.law.entries(ctx, edition.key).catch(() => null) : null,
   ]);
 
   return (
@@ -75,6 +81,7 @@ export default async function PackPage({
             + 'person, and is not a recommendation to acquire, hold or dispose of anything.'
         }
         {...(pack ? { initialPackId: pack } : {})}
+        lawCurrent={law}
         onExport={recordPackExport.bind(null, template.slug)}
       />
     </>

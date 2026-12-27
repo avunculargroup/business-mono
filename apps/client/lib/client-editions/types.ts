@@ -17,6 +17,7 @@ export type RouteKey =
   | 'register'
   | 'library'
   | 'glossary'
+  | 'law'
   | 'prepare'
   | 'account';
 
@@ -28,6 +29,7 @@ export type PageKey =
   | 'register'
   | 'library'
   | 'glossary'
+  | 'law'
   | 'reference'
   | 'prepare'
   | 'prepareTemplate'
@@ -47,6 +49,7 @@ export type EmptyStateKey =
   | 'registerNone'
   | 'libraryNone'
   | 'glossaryNone'
+  | 'lawNone'
   | 'prepareNone';
 
 /** Short lines inside a page: notices, section notes and one-line absences. */
@@ -62,7 +65,9 @@ export type NoteKey =
   | 'accountSeats'
   | 'accountAcknowledgements'
   | 'glossaryLinks'
-  | 'glossaryEntry';
+  | 'glossaryEntry'
+  | 'lawEntry'
+  | 'lawSources';
 
 /** The Reference hub's groups. Ecosystem went with the Directory. */
 export type ReferenceGroupKey = 'markets' | 'precedent' | 'terms';

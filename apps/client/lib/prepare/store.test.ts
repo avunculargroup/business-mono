@@ -1,17 +1,22 @@
 import 'fake-indexeddb/auto';
 import { describe, it, expect, beforeEach } from 'vitest';
-import type { Finding } from '@platform/data';
+import type { Finding, LawItem } from '@platform/data';
 import {
   deletePack,
   exportWorkingCopy,
   findingCitationKey,
   getPack,
   importWorkingCopy,
+  lawCitationKey,
   listFindingCitations,
+  listLawCitations,
   removeFindingCitation,
+  removeLawCitation,
   saveFindingCitation,
+  saveLawCitation,
   savePack,
   type StoredFindingCitation,
+  type StoredLawCitation,
   type StoredPack,
   type WorkingCopy,
 } from './store';
@@ -52,6 +57,30 @@ function citation(packId: string): StoredFindingCitation {
   };
 }
 
+const ruling: LawItem = {
+  slug: 'high-court-case',
+  kind: 'case',
+  title: 'Regulator v Sample Lender',
+  citation: '[2026] HCA 1',
+  authority: 'High Court of Australia',
+  datedOn: '2026-06-17',
+  summary: 'A yield product was a financial product.',
+  standing: 'current',
+  standingNote: null,
+  standingCheckedAt: '2026-12-20T00:00:00Z',
+  aliases: [],
+};
+
+function lawCitation(packId: string): StoredLawCitation {
+  return {
+    id: lawCitationKey(packId, ruling.slug),
+    packId,
+    item: ruling,
+    sourceUrl: 'https://example.invalid/hca',
+    citedAt: '2026-12-21T00:00:00Z',
+  };
+}
+
 beforeEach(() => {
   // A fresh database per test, so nothing one test saves is seen by the next.
   indexedDB = new IDBFactory();
@@ -88,6 +117,23 @@ describe('finding citations', () => {
   });
 });
 
+describe('law citations', () => {
+  it('saves, lists by pack, removes, and goes with its pack', async () => {
+    await savePack(pack);
+    await saveLawCitation(lawCitation('pack-1'));
+    await saveLawCitation({ ...lawCitation('pack-1'), citedAt: '2026-12-22T00:00:00Z' });
+    await saveLawCitation(lawCitation('pack-2'));
+
+    expect((await listLawCitations('pack-1')).map((c) => c.id)).toEqual(['pack-1:high-court-case']);
+
+    await removeLawCitation('pack-2:high-court-case');
+    expect(await listLawCitations('pack-2')).toEqual([]);
+
+    await deletePack('pack-1');
+    expect(await listLawCitations('pack-1')).toEqual([]);
+  });
+});
+
 describe('the upgrade to database version 3', () => {
   it('keeps the packs already on a version 2 device', async () => {
     // A device as it stood before findings: four stores, one pack.
@@ -119,18 +165,21 @@ describe('the upgrade to database version 3', () => {
 });
 
 describe('working copies', () => {
-  it('exports at version 3 with the findings, and imports them under the new id', async () => {
+  it('exports at version 4 with the findings and law, and imports them under the new id', async () => {
     await savePack(pack);
     await saveFindingCitation(citation('pack-1'));
+    await saveLawCitation(lawCitation('pack-1'));
 
     const copy = await exportWorkingCopy('pack-1');
-    expect(copy.formatVersion).toBe(3);
+    expect(copy.formatVersion).toBe(4);
     expect(copy.findingCitations).toHaveLength(1);
+    expect(copy.lawCitations).toHaveLength(1);
 
     await importWorkingCopy(copy, 'pack-9');
     const imported = await listFindingCitations('pack-9');
     expect(imported.map((c) => c.id)).toEqual(['pack-9:brief-1:finding-2']);
     expect(imported[0]!.finding.evidence).toEqual(finding.evidence);
+    expect((await listLawCitations('pack-9')).map((c) => c.id)).toEqual(['pack-9:high-court-case']);
   });
 
   it('still imports a version 2 copy, which has no findings', async () => {
@@ -148,7 +197,7 @@ describe('working copies', () => {
   });
 
   it('refuses a copy from a version it does not know', async () => {
-    const copy = { formatVersion: 4, pack } as unknown as WorkingCopy;
+    const copy = { formatVersion: 5, pack } as unknown as WorkingCopy;
 
     await expect(importWorkingCopy(copy, 'pack-3')).rejects.toThrow(/different version/);
   });

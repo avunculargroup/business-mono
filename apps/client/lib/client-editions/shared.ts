@@ -27,6 +27,9 @@ export const SHARED_COPY: ClientEditionConfig['copy'] = {
     glossary:
       'Plain explanations of the terms the Brief uses, from the Mayer Multiple to the cash rate, '
       + 'with links to explainers by other publishers.',
+    law:
+      'The legislation, ATO rulings and court decisions on bitcoin held by a company or a fund, '
+      + 'each linked to its source and dated with where it stands.',
     reference:
       'Past Briefs, the figures and changes behind them, and reference material, in one place.',
     // Overridden by each edition.
@@ -63,10 +66,11 @@ export const SHARED_COPY: ClientEditionConfig['copy'] = {
     register: 'How organisations holding bitcoin handled accounting, custody and disclosure.',
     library: 'Reference notes, each dated and reviewed.',
     glossary: 'Plain explanations of the terms the Brief uses.',
+    law: 'Legislation, rulings and court decisions, each with where it stands.',
   },
   referenceCaptions: {
     markets: 'Figures and changes, with dates',
-    precedent: 'How others handled accounting, custody and disclosure',
+    precedent: 'How others handled bitcoin, and the law and rulings about it',
     terms: 'What the words in Minute mean',
   },
   emptyStates: {
@@ -112,6 +116,10 @@ export const SHARED_COPY: ClientEditionConfig['copy'] = {
       headline: 'No glossary entries yet',
       detail: 'Entries appear here as each one is reviewed and published.',
     },
+    lawNone: {
+      headline: 'No entries yet',
+      detail: 'Legislation, rulings and cases appear here as each one is reviewed and published.',
+    },
     prepareNone: {
       headline: 'No templates yet',
       detail: 'Templates appear here as each one is reviewed and published.',
@@ -145,6 +153,11 @@ export const SHARED_COPY: ClientEditionConfig['copy'] = {
     glossaryEntry:
       'General information about a term: what it means and how it is worked out. It says '
       + 'nothing about any holding or decision.',
+    lawEntry:
+      'General information about what the law provides or a decision found, and where to read '
+      + 'it. It says nothing about any holding or decision.',
+    lawSources:
+      'Summaries are by Bitcoin Treasury Solutions. The source linked here is the authority.',
   },
   howWeMakeMoney: [
     {

@@ -20,6 +20,9 @@ import {
   CLIENT_READ_DOMAINS,
   GLOSSARY_CATEGORIES,
   HEADLINE_CATEGORIES,
+  LAW_KINDS,
+  LAW_STANDINGS,
+  compareLawItems,
   compareHeadlines,
   type ClientDataContext,
   type ClientReadDomain,
@@ -439,6 +442,33 @@ export function describeClientContract(adapter: ClientAdapterUnderTest): void {
     });
 
     // --------------------------------------------------------
+    // Law and rulings — not one of the bundle's eight assertions. The order,
+    // the round trip and the edition each entry is for are properties of the
+    // contract, so both adapters answer them.
+    // --------------------------------------------------------
+    it.each(['corporate', 'smsf'] as const)(
+      'lists %s law and rulings in kind then date order, each readable and for that edition',
+      async (clientType) => {
+        const ctx = await adapter.createContext(clientType);
+        const read = testReadContext();
+
+        const items = await ctx.law.entries(read, clientType);
+        expect(items).toEqual([...items].sort(compareLawItems));
+
+        for (const item of items) {
+          expect(LAW_KINDS).toContain(item.kind);
+          expect(LAW_STANDINGS).toContain(item.standing);
+          const entry = await ctx.law.entry(read, item.slug);
+          expect(entry?.slug, item.slug).toBe(item.slug);
+          expect(['both', clientType]).toContain(entry?.appliesTo);
+          expect(entry?.sources.some((source) => source.isPrimary), item.slug).toBe(true);
+        }
+
+        await expect(ctx.law.entry(read, 'no-such-entry')).resolves.toBeNull();
+      },
+    );
+
+    // --------------------------------------------------------
     // 8 — a stale disclosure rejects every read
     // --------------------------------------------------------
     it('rejects every read when the disclosure is not current', async () => {
@@ -462,6 +492,8 @@ export function describeClientContract(adapter: ClientAdapterUnderTest): void {
         ['library.entry', () => ctx.library.entry(read, 'any')],
         ['glossary.terms', () => ctx.glossary.terms(read)],
         ['glossary.entry', () => ctx.glossary.entry(read, 'any')],
+        ['law.entries', () => ctx.law.entries(read, 'corporate')],
+        ['law.entry', () => ctx.law.entry(read, 'any')],
         ['prepare.templates', () => ctx.prepare.templates(read, 'corporate')],
         ['prepare.template', () => ctx.prepare.template(read, 'any')],
         ['prepare.resolveFacts', () => ctx.prepare.resolveFacts(read, [])],

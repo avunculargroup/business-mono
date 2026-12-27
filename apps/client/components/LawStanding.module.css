@@ -1,0 +1,28 @@
+/* Where a law and rulings entry stands: green as it stands, amber while not
+   settled, red once it no longer stands as published. Text carries the
+   meaning; the colour only repeats it. */
+
+.standing {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.current {
+  background: var(--color-agent-approved);
+  color: var(--color-stage-client-fg);
+}
+
+.pending {
+  background: var(--color-warning-subtle);
+  color: var(--color-stage-warm-fg);
+}
+
+.ended {
+  background: var(--color-agent-rejected);
+  color: var(--color-destructive);
+}

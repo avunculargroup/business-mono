@@ -17,6 +17,10 @@
   color: var(--color-text-secondary);
 }
 
+.labelAfter {
+  margin-top: var(--space-4);
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;

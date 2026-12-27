@@ -26,6 +26,7 @@ const TABLE = {
   template: 'prepare_templates',
   library: 'client_library_entries',
   glossary: 'client_glossary_entries',
+  law: 'client_law_entries',
 } as const satisfies Record<ReviewableKind, string>;
 
 export interface RecordReviewInput {
@@ -62,7 +63,7 @@ export async function recordLexReview(input: RecordReviewInput) {
     review_due_date: input.reviewDueDate,
   };
 
-  // `last_reviewed_at` is on the library and glossary tables, where the
+  // `last_reviewed_at` is on the library, glossary and law tables, where the
   // constraint requires it alongside the Lex columns. Templates have no such
   // column.
   const patch =

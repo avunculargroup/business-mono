@@ -2,6 +2,9 @@ import {
   GLOSSARY_CATEGORIES,
   HEADLINE_CATEGORIES,
   HEADLINES_STALE_AFTER_DAYS,
+  LAW_KINDS,
+  LAW_STANDINGS,
+  compareLawItems,
   compareHeadlines,
 } from '@platform/data';
 import type {
@@ -13,6 +16,7 @@ import type {
   ClientComplianceRepository,
   ClientGlossaryRepository,
   ClientIndicatorRepository,
+  ClientLawRepository,
   ClientLibraryRepository,
   ClientPrepareRepository,
   ClientRegisterEntry,
@@ -33,6 +37,11 @@ import type {
   IndicatorChange,
   IndicatorReading,
   IndicatorSeries,
+  LawEntry,
+  LawEvent,
+  LawItem,
+  LawKind,
+  LawStanding,
   LibrarySection,
   PrepareTemplate,
   Paginated,
@@ -1180,6 +1189,151 @@ export function createClientGlossaryRepository(
           const found = (related ?? []).find((one) => one.slug === relatedSlug);
           return found ? [{ slug: found.slug, term: found.term }] : [];
         }),
+      };
+    },
+  };
+}
+
+// ============================================================
+// Law and rulings
+// ============================================================
+
+function toLawKind(value: string): LawKind {
+  return (LAW_KINDS as readonly string[]).includes(value) ? (value as LawKind) : 'legislation';
+}
+
+function toLawStanding(value: string): LawStanding {
+  return (LAW_STANDINGS as readonly string[]).includes(value) ? (value as LawStanding) : 'current';
+}
+
+/** `history` is JSONB: keep only well-formed events, oldest first. */
+function toLawHistory(value: unknown): LawEvent[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(
+      (event): event is LawEvent =>
+        typeof event === 'object'
+        && event !== null
+        && typeof (event as LawEvent).on === 'string'
+        && typeof (event as LawEvent).note === 'string',
+    )
+    .map(({ on, note }) => ({ on, note }))
+    .sort((a, b) => (a.on < b.on ? -1 : a.on > b.on ? 1 : 0));
+}
+
+type LawItemRow = {
+  slug: string;
+  kind: string;
+  title: string;
+  citation: string;
+  authority: string;
+  dated_on: string | null;
+  summary: string;
+  standing: string;
+  standing_note: string | null;
+  standing_checked_at: string | null;
+  aliases: string[] | null;
+};
+
+function toLawItem(row: LawItemRow): LawItem {
+  return {
+    slug: row.slug,
+    kind: toLawKind(row.kind),
+    title: row.title,
+    citation: row.citation,
+    authority: row.authority,
+    datedOn: row.dated_on,
+    summary: row.summary,
+    standing: toLawStanding(row.standing),
+    standingNote: row.standing_note,
+    standingCheckedAt: row.standing_checked_at ?? '',
+    aliases: row.aliases ?? [],
+  };
+}
+
+/**
+ * Published entries for an edition, and one entry with its sources.
+ *
+ * RLS is the filter a subscriber depends on: a draft, or an entry for the
+ * other edition, is not readable by a client session at all. The `status` and
+ * `client_type` filters here repeat it so a team session reading through this
+ * adapter gets the subscriber's view.
+ *
+ * Sorted in code by `compareLawItems`, the one definition of the order.
+ */
+export function createClientLawRepository(adapter: ClientAdapterContext): ClientLawRepository {
+  return {
+    async entries(_ctx: ReadContext, clientType: ClientType): Promise<LawItem[]> {
+      await requireDisclosure(adapter);
+
+      const { data } = await adapter.client
+        .from('client_law_entries')
+        .select(
+          'slug, kind, title, citation, authority, dated_on, summary, standing, standing_note, standing_checked_at, aliases',
+        )
+        .eq('status', 'published')
+        .in('client_type', ['both', clientType]);
+
+      return (data ?? []).map(toLawItem).sort(compareLawItems);
+    },
+
+    async entry(_ctx: ReadContext, slug: string): Promise<LawEntry | null> {
+      await requireDisclosure(adapter);
+
+      const { data: row } = await adapter.client
+        .from('client_law_entries')
+        .select(
+          'id, slug, kind, title, citation, authority, dated_on, summary, body, still_open, standing, standing_note, standing_checked_at, standing_check_due, compilation, in_force_from, history, client_type, aliases, related_slugs, last_reviewed_at',
+        )
+        .eq('status', 'published')
+        .eq('slug', slug)
+        .maybeSingle();
+
+      if (!row) return null;
+
+      // Two more reads, not an embed, for the reason the library gives.
+      const [{ data: sources }, { data: related }] = await Promise.all([
+        adapter.client
+          .from('client_law_sources')
+          .select('title, url, source_name, is_primary, sort_order')
+          .eq('entry_id', row.id)
+          .order('sort_order'),
+        (row.related_slugs ?? []).length > 0
+          ? adapter.client
+              .from('client_law_entries')
+              .select('slug, title, kind')
+              .eq('status', 'published')
+              .in('slug', row.related_slugs ?? [])
+          : Promise.resolve({ data: [] as Array<{ slug: string; title: string; kind: string }> }),
+      ]);
+
+      const appliesTo = row.client_type === 'corporate' || row.client_type === 'smsf'
+        ? row.client_type
+        : 'both';
+
+      return {
+        ...toLawItem(row),
+        body: row.body,
+        stillOpen: row.still_open,
+        compilation: row.compilation,
+        inForceFrom: row.in_force_from,
+        history: toLawHistory(row.history),
+        // The primary source first, then the author's order.
+        sources: [...(sources ?? [])]
+          .sort((a, b) => Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order)
+          .map((source) => ({
+            title: source.title,
+            url: source.url,
+            sourceName: source.source_name,
+            isPrimary: source.is_primary,
+          })),
+        related: (row.related_slugs ?? []).flatMap((relatedSlug) => {
+          const found = (related ?? []).find((one) => one.slug === relatedSlug);
+          return found ? [{ slug: found.slug, title: found.title, kind: toLawKind(found.kind) }] : [];
+        }),
+        appliesTo,
+        lastReviewedAt: row.last_reviewed_at ?? '',
+        standingCheckDue: row.standing_check_due,
       };
     },
   };
