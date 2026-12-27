@@ -380,6 +380,22 @@ export function describeClientContract(adapter: ClientAdapterUnderTest): void {
       );
     });
 
+    it('serves a quote only with the headline it came from, word for word and named', async () => {
+      const ctx = await adapter.createContext('corporate');
+      const read = testReadContext();
+
+      const result = await ctx.brief.headlines(read);
+      if (result.state !== 'populated') return;
+      expect(result, 'a populated edition says whether it has a quote, never leaves it out').toHaveProperty('quote');
+      if (result.quote === null) return;
+
+      expect(result.headlines.map((h) => h.id), 'a quote hangs off one of its own headlines').toContain(
+        result.quote.headlineId,
+      );
+      expect(result.quote.text.trim()).toBeTruthy();
+      expect(result.quote.speakerName.trim(), 'a quote of the day always names who said it').toBeTruthy();
+    });
+
     // --------------------------------------------------------
     // 5 — unpromoted signals never appear
     // --------------------------------------------------------

@@ -736,6 +736,133 @@ export type Database = {
           },
         ]
       }
+      brief_quote_candidates: {
+        Row: {
+          compliance_class: string | null
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          edition_id: string
+          id: string
+          news_item_id: string | null
+          notes: string | null
+          quote_text: string
+          speaker_name: string | null
+          speaker_role: string | null
+          verdict: string
+        }
+        ComputedFields: never
+        Insert: {
+          compliance_class?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          edition_id: string
+          id?: string
+          news_item_id?: string | null
+          notes?: string | null
+          quote_text: string
+          speaker_name?: string | null
+          speaker_role?: string | null
+          verdict: string
+        }
+        Update: {
+          compliance_class?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          edition_id?: string
+          id?: string
+          news_item_id?: string | null
+          notes?: string | null
+          quote_text?: string
+          speaker_name?: string | null
+          speaker_role?: string | null
+          verdict?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "brief_quote_candidates_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "brief_quote_candidates_edition_id_fkey"
+            columns: ["edition_id"]
+            isOneToOne: false
+            referencedRelation: "brief_headline_editions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "brief_quote_candidates_news_item_id_fkey"
+            columns: ["news_item_id"]
+            isOneToOne: false
+            referencedRelation: "news_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      brief_quotes: {
+        Row: {
+          candidate_id: string | null
+          created_at: string
+          edition_id: string
+          headline_id: string
+          id: string
+          quote_text: string
+          speaker_name: string
+          speaker_role: string | null
+          withdrawn_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          candidate_id?: string | null
+          created_at?: string
+          edition_id: string
+          headline_id: string
+          id?: string
+          quote_text: string
+          speaker_name: string
+          speaker_role?: string | null
+          withdrawn_at?: string | null
+        }
+        Update: {
+          candidate_id?: string | null
+          created_at?: string
+          edition_id?: string
+          headline_id?: string
+          id?: string
+          quote_text?: string
+          speaker_name?: string
+          speaker_role?: string | null
+          withdrawn_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "brief_quotes_candidate_id_fkey"
+            columns: ["candidate_id"]
+            isOneToOne: false
+            referencedRelation: "brief_quote_candidates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "brief_quotes_edition_id_fkey"
+            columns: ["edition_id"]
+            isOneToOne: true
+            referencedRelation: "brief_headline_editions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "brief_quotes_headline_id_fkey"
+            columns: ["headline_id"]
+            isOneToOne: false
+            referencedRelation: "brief_headlines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaign_accounts: {
         Row: {
           campaign_id: string
@@ -11628,6 +11755,7 @@ export type Database = {
         Args: { p_social_account_id: string }
         Returns: undefined
       }
+      drop_brief_quote: { Args: { p_edition_id: string }; Returns: number }
       ignore_publisher_host: {
         Args: { p_host: string; p_name: string; p_reason: string }
         Returns: {
@@ -11636,6 +11764,7 @@ export type Database = {
         }[]
       }
       insert_brief_headline: { Args: { p_review_id: string }; Returns: number }
+      insert_brief_quote: { Args: { p_edition_id: string }; Returns: number }
       is_team_member: { Args: Record<PropertyKey, never>; Returns: boolean }
       keep_brief_story: { Args: { p_review_id: string }; Returns: string }
       map_host_to_publisher: {

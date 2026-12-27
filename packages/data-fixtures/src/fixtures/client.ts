@@ -1,6 +1,7 @@
 import type {
   Brief,
   BriefHeadline,
+  BriefQuote,
   ClientRegisterEntry,
   ClientSubscription,
   ComplianceDocument,
@@ -202,10 +203,18 @@ export function headlineEdition(anchor: Date): {
   editionDate: string;
   asAt: string;
   headlines: BriefHeadline[];
+  quote: BriefQuote | null;
 } {
   return {
     editionDate: onDate(anchor, -0.5),
     asAt: at(anchor, -0.5),
+    quote: {
+      id: 'quote-corporate',
+      text: 'Our board asked who holds the keys before it asked anything else.',
+      speakerName: 'Alex Example',
+      speakerRole: 'Chief financial officer, Example Miner',
+      headlineId: 'headline-corporate',
+    },
     headlines: [
       {
         id: 'headline-macro-older',

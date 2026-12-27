@@ -10,6 +10,7 @@ import { stepRequestContext } from '../../config/model.js';
 import { createLogger } from '../../lib/logger.js';
 import { deliverTeamEmail, loadCompanyFooter } from '../../lib/sendNewsDigest.js';
 import { CLASSIFY_SCOPE_KEY, headlineVerdictsSchema } from './classify.js';
+import { QUOTE_SCOPE_KEY, quoteVerdictsSchema } from './quote.js';
 import { renderEditionEmail, renderVetEmail } from './email.js';
 import {
   parseSettings,
@@ -72,6 +73,11 @@ export const supabaseHeadlinesStore: BriefHeadlinesStore = {
         .delete()
         .eq('edition_id', existing.id);
       fail('clearing a pending edition', clearError);
+      const { error: clearQuotesError } = await supabase
+        .from('brief_quote_candidates')
+        .delete()
+        .eq('edition_id', existing.id);
+      fail('clearing a pending edition\'s quotes', clearQuotesError);
       const { error: windowError } = await supabase
         .from('brief_headline_editions')
         .update({ window_start: input.windowStart, window_end: input.windowEnd })
@@ -131,6 +137,29 @@ export const supabaseHeadlinesStore: BriefHeadlinesStore = {
     return { status: row?.status ?? 'empty', headlines: row?.headlines ?? 0 };
   },
 
+  async loadQuoteStories(ids) {
+    if (ids.length === 0) return [];
+    const { data, error } = await supabase
+      .from('news_items')
+      .select('id, title, source_name, body_markdown, paywalled')
+      .in('id', ids);
+    fail('loading story text for the quote', error);
+    return (data ?? [])
+      .filter((r) => r.paywalled !== true && typeof r.body_markdown === 'string' && r.body_markdown.length > 0)
+      .map((r) => ({
+        newsItemId: r.id as string,
+        title: r.title as string,
+        publisher: (r.source_name as string | null) ?? '',
+        body: r.body_markdown as string,
+      }));
+  },
+
+  async insertQuoteCandidates(rows) {
+    if (rows.length === 0) return;
+    const { error } = await supabase.from('brief_quote_candidates').insert(rows);
+    fail('writing quote candidates', error);
+  },
+
   async logActivity(row) {
     const { error } = await supabase.from('agent_activity').insert(row as never);
     if (error) log.error({ error: error.message }, 'failed to log brief headlines activity');
@@ -151,6 +180,24 @@ async function classifyWithLex(prompt: string): Promise<unknown> {
     return response.object ?? null;
   } catch (err) {
     log.warn({ err }, 'Lex headline classification failed — withholding every title');
+    return null;
+  }
+}
+
+/** Lex over the quote candidates; null when the call fails, which means no quote. */
+async function judgeQuotesWithLex(prompt: string): Promise<unknown> {
+  try {
+    const response = await lex.generate([{ role: 'user', content: prompt }], {
+      requestContext: stepRequestContext(QUOTE_SCOPE_KEY),
+      structuredOutput: {
+        schema: quoteVerdictsSchema,
+        errorStrategy: 'fallback',
+        fallbackValue: { verdicts: [], pick: null },
+      },
+    });
+    return response.object ?? null;
+  } catch (err) {
+    log.warn({ err }, 'Lex quote judging failed — no quote today');
     return null;
   }
 }
@@ -185,6 +232,7 @@ export async function startBriefHeadlines(input: {
     const result = await runBriefHeadlines(runInput, {
       store: supabaseHeadlinesStore,
       classify: classifyWithLex,
+      judgeQuotes: judgeQuotesWithLex,
       notify: async (notice) => {
         const company = await loadCompanyFooter();
         await deliverTeamEmail(

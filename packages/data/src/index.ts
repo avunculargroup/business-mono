@@ -68,6 +68,7 @@ export type {
   Brief,
   BriefHeadline,
   BriefHeadlines,
+  BriefQuote,
   ClientAccountRepository,
   ClientBriefRepository,
   ClientComplianceRepository,

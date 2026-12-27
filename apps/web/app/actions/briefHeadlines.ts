@@ -116,6 +116,20 @@ export async function withdrawBriefHeadline(headlineId: string): Promise<Result>
   return { success: true };
 }
 
+/**
+ * Take the quote of the day out. Before publishing it never goes out; after,
+ * subscribers stop seeing it straight away. Either way the edition stays.
+ */
+export async function dropBriefQuote(editionId: string): Promise<Result> {
+  const auth = await getAuthedClient();
+  if (!auth.ok) return { error: auth.error };
+
+  const { error } = await auth.supabase.rpc('drop_brief_quote', { p_edition_id: editionId });
+  if (error) return { error: humanizeError(error, "Couldn't take the quote out.") };
+  revalidatePath(DAILY);
+  return { success: true };
+}
+
 /** Pull a whole edition. Minute then shows the previous day's, if still fresh. */
 export async function withdrawBriefEdition(editionId: string): Promise<Result> {
   const auth = await getAuthedClient();

@@ -7,7 +7,9 @@ const publish = vi.fn();
 const reinstate = vi.fn();
 const approve = vi.fn();
 const keep = vi.fn();
+const dropQuote = vi.fn();
 vi.mock('@/app/actions/briefHeadlines', () => ({
+  dropBriefQuote: (...a: unknown[]) => dropQuote(...a),
   publishBriefEdition: (...a: unknown[]) => publish(...a),
   reinstateBriefHeadline: (...a: unknown[]) => reinstate(...a),
   approvePublisherHost: (...a: unknown[]) => approve(...a),
@@ -49,11 +51,14 @@ function edition(overrides: Partial<BriefEdition> = {}): BriefEdition {
       review('d', { verdict: 'dropped', eligibility: 'unvetted_publisher', complianceClass: null }),
     ],
     headlines: [],
+    quotes: [],
+    quoteLive: false,
     ...overrides,
   };
 }
 
 beforeEach(() => {
+  dropQuote.mockReset();
   publish.mockReset();
   reinstate.mockReset();
   approve.mockReset();
@@ -174,5 +179,69 @@ describe('BriefHeadlinesReview', () => {
   it('says when there is no edition yet', () => {
     render(<BriefHeadlinesReview edition={null} today="2026-12-24" />);
     expect(screen.getByText(/No edition yet/)).toBeInTheDocument();
+  });
+});
+
+describe('BriefHeadlinesReview, the quote of the day', () => {
+  const chosen = {
+    id: 'q1',
+    text: 'Our board asked who holds the keys before it asked anything else.',
+    speakerName: 'Jane Citizen',
+    speakerRole: 'CFO, Example Holdings',
+    storyTitle: 'Headline a',
+    verdict: 'chosen' as const,
+    complianceClass: 'neutral',
+    notes: null,
+  };
+  const forecast = {
+    ...chosen,
+    id: 'q2',
+    text: 'Bitcoin will be far higher by the end of next year, mark my words.',
+    verdict: 'withheld' as const,
+    complianceClass: 'valuation_adjacent',
+  };
+
+  it('shows the chosen quote with the headlines and names it on the Publish button', () => {
+    render(<BriefHeadlinesReview edition={edition({ quotes: [chosen, forecast] })} today="2026-12-24" />);
+
+    expect(screen.getByText('“Our board asked who holds the keys before it asked anything else.”')).toBeInTheDocument();
+    expect(screen.getByText('Jane Citizen, CFO, Example Holdings')).toBeInTheDocument();
+    expect(screen.getByText('Goes out with the headlines when you publish')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Publish 2 and the quote' })).toBeInTheDocument();
+    expect(screen.getByText('1 other line set aside')).toBeInTheDocument();
+    // Once for the withheld headline, once for the withheld line.
+    expect(screen.getAllByText('Talks about price or valuation')).toHaveLength(2);
+  });
+
+  it('drops the quote before it goes out', async () => {
+    dropQuote.mockResolvedValue({ success: true });
+    render(<BriefHeadlinesReview edition={edition({ quotes: [chosen] })} today="2026-12-24" />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Drop quote' }));
+
+    expect(dropQuote).toHaveBeenCalledWith('ed-1');
+    expect(screen.getByText('You dropped today’s quote.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Publish 2' })).toBeInTheDocument();
+  });
+
+  it('withdraws a live quote', async () => {
+    dropQuote.mockResolvedValue({ success: true });
+    render(
+      <BriefHeadlinesReview
+        edition={edition({ status: 'published', quotes: [chosen], quoteLive: true })}
+        today="2026-12-24"
+      />,
+    );
+
+    expect(screen.getByText('Subscribers can see it now')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Withdraw quote' }));
+    expect(dropQuote).toHaveBeenCalledWith('ed-1');
+  });
+
+  it('says so on a day with no quote', () => {
+    render(<BriefHeadlinesReview edition={edition()} today="2026-12-24" />);
+
+    expect(screen.getByText('No quote today. Nothing in the stories was suitable.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Publish 2' })).toBeInTheDocument();
   });
 });

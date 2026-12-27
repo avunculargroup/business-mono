@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import type { Brief, IndicatorReading, Signal } from '@platform/data';
+import type { Brief, BriefHeadlines, IndicatorReading, Signal } from '@platform/data';
 import { ChangeFigure } from '@/components/ChangeFigure';
 import { EmptyDay } from '@/components/EmptyDay';
 import { EditionSection, FindingList, Masthead, Stated } from '@/components/edition/Edition';
@@ -98,7 +98,7 @@ export default async function BriefPage() {
   // The terms each section uses, read off what the section shows.
   const glossary = {
     news: glossaryTermsFor(terms, {
-      texts: headlines.state === 'populated' ? headlines.headlines.map((one) => one.title) : [],
+      texts: headlines.state === 'populated' ? newsTexts(headlines) : [],
     }),
     report: glossaryTermsFor(terms, { texts: populated ? [brief.narration] : [] }),
     findings: glossaryTermsFor(terms, {
@@ -111,7 +111,7 @@ export default async function BriefPage() {
   // The legislation, rulings and cases each section names, by alias.
   const laws = {
     news: lawEntriesFor(law, {
-      texts: headlines.state === 'populated' ? headlines.headlines.map((one) => one.title) : [],
+      texts: headlines.state === 'populated' ? newsTexts(headlines) : [],
     }),
     report: lawEntriesFor(law, { texts: populated ? [brief.narration] : [] }),
     findings: lawEntriesFor(law, {
@@ -200,6 +200,12 @@ export default async function BriefPage() {
 }
 
 type SectionId = 'news' | 'report' | 'findings' | 'changes' | 'indicators';
+
+/** What In the news shows in words: its titles, and the quote when there is one. */
+function newsTexts(headlines: Extract<BriefHeadlines, { state: 'populated' }>): string[] {
+  const titles = headlines.headlines.map((one) => one.title);
+  return headlines.quote ? [...titles, headlines.quote.text] : titles;
+}
 
 /**
  * How each section was produced, stated in the margin.

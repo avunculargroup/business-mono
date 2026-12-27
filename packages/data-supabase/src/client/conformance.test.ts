@@ -329,6 +329,10 @@ const HEADLINE_ROWS: Record<string, unknown>[] = [
   { id: 'h-pending', edition_id: 'edition-pending', title: 'Not yet reviewed', source_name: 'Coindesk', source_url: 'https://coindesk.com/e', category: 'regulatory', published_at: '2025-12-30T11:00:00Z', withdrawn_at: null },
 ];
 
+const QUOTE_ROWS: Record<string, unknown>[] = [
+  { id: 'q-1', edition_id: 'edition-published', headline_id: 'h-corporate', quote_text: 'Our board asked who holds the keys first.', speaker_name: 'Jane Citizen', speaker_role: 'CFO, Example Holdings', withdrawn_at: null },
+];
+
 /**
  * `clientType` shapes what the templates table returns, because the canned-
  * response fake cannot honour the adapter's own `.in('client_type', …)`.
@@ -358,6 +362,7 @@ function seed(
   client.__setDataset('market_reports', REPORT_ROWS);
   client.__setDataset('brief_headline_editions', EDITION_ROWS);
   client.__setDataset('brief_headlines', HEADLINE_ROWS);
+  client.__setDataset('brief_quotes', QUOTE_ROWS);
   client.__setResponse('ecosystem_changes', {
     // The adapter's own `.eq('client_relevant', true)` is not honoured by the
     // canned-response fake, so the unpromoted row is handed back here
@@ -822,6 +827,27 @@ describe('the client adapter beyond the conformance suite', () => {
     expect(result.headlines.map((h) => h.id)).toEqual(['h-corporate', 'h-macro-new', 'h-macro-old']);
     // The paywall flag comes through; a row without it reads as open.
     expect(result.headlines.map((h) => h.paywalled)).toEqual([false, false, true]);
+    expect(result.quote).toEqual({
+      id: 'q-1',
+      text: 'Our board asked who holds the keys first.',
+      speakerName: 'Jane Citizen',
+      speakerRole: 'CFO, Example Holdings',
+      headlineId: 'h-corporate',
+    });
+  });
+
+  it('serves no quote on a day without one, or once its headline is withdrawn', async () => {
+    const none = createFakeSupabase();
+    seed(none, true);
+    none.__setDataset('brief_quotes', []);
+    const quiet = await createClientRepositories(none as unknown as ClientSupabaseClient, principal).brief.headlines(ctx);
+    expect(quiet.state === 'populated' && quiet.quote).toBeNull();
+
+    const orphan = createFakeSupabase();
+    seed(orphan, true);
+    orphan.__setDataset('brief_quotes', [{ ...QUOTE_ROWS[0]!, headline_id: 'h-withdrawn' }]);
+    const result = await createClientRepositories(orphan as unknown as ClientSupabaseClient, principal).brief.headlines(ctx);
+    expect(result.state === 'populated' && result.quote).toBeNull();
   });
 
   it('reads an empty edition as the empty state, not as not yet', async () => {

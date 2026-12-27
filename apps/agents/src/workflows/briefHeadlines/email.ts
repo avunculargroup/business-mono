@@ -73,8 +73,12 @@ export function renderEditionEmail(notice: EditionNotice, company: CompanyFooter
   const vetLines = notice.toVet.map(
     (v) => `${v.title} (${v.host}): ${v.platform ? 'keep or leave this one story' : 'approve the site, or keep just this story'}`,
   );
+  const quoteLines = notice.quote
+    ? [`“${notice.quote.text}” ${notice.quote.speaker}, from ${notice.quote.title}`]
+    : [];
   const sections: Array<[string, string[]]> = [
     ['Ready', readyLines],
+    ['Quote of the day', quoteLines],
     ['New sites to vet', vetLines],
     ['Withheld by Lex', withheldLines],
     ['Dropped', droppedLines],
