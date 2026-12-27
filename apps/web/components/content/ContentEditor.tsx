@@ -208,6 +208,18 @@ export function ContentEditor({
     return () => observer.disconnect();
   }, []);
 
+  // Web fonts can land after the first measurement and move every line break.
+  const [fontsTick, setFontsTick] = useState(0);
+  useLayoutEffect(() => {
+    let cancelled = false;
+    document.fonts?.ready.then(() => {
+      if (!cancelled) setFontsTick((t) => t + 1);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   useLayoutEffect(() => {
     const marker = markerRef.current;
     const mirror = mirrorRef.current;
@@ -217,7 +229,7 @@ export function ContentEditor({
     }
     const lineHeight = parseFloat(getComputedStyle(mirror).lineHeight) || 24;
     setFoldTop(marker.offsetTop + lineHeight);
-  }, [cut, body, wrapWidth]);
+  }, [cut, body, wrapWidth, fontsTick]);
 
   const account = item.accountName ? accountOwner(item.accountName) : null;
   const platform = platformLabel(item.platform, item.type);
@@ -558,12 +570,20 @@ export function ContentEditor({
                   <div className={styles.schedulePanel}>
                     <label className={styles.scheduleLabel}>
                       {isScheduled ? 'Reschedule to LinkedIn' : 'Schedule to LinkedIn'}
-                      <input
-                        type="datetime-local"
-                        className={styles.datetimeInput}
-                        value={scheduleAt}
-                        onChange={(e) => setScheduleAt(e.target.value)}
-                      />
+                      <span className={styles.datetimeField}>
+                        <input
+                          type="datetime-local"
+                          className={styles.datetimeInput}
+                          value={scheduleAt}
+                          onChange={(e) => setScheduleAt(e.target.value)}
+                        />
+                        {/* iOS draws an empty date field as a blank box; say what it is for. */}
+                        {!scheduleAt && (
+                          <span className={styles.datetimePlaceholder} aria-hidden="true">
+                            Pick a date and time
+                          </span>
+                        )}
+                      </span>
                     </label>
                     <div className={styles.scheduleActions}>
                       <Button variant="primary" size="sm" onClick={handleSchedule} loading={isPending}>

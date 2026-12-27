@@ -170,6 +170,20 @@ describe('ContentEditor', () => {
     expect(screen.queryByRole('button', { name: /Approve|Submit for review|Mark published/ })).not.toBeInTheDocument();
   });
 
+  it('says what the empty schedule field is for, and drops the hint once a time is picked', () => {
+    const { container } = render(
+      <ContentEditor
+        item={{ ...baseItem, type: 'linkedin', isThread: false, body: 'Post.', status: 'draft' }}
+        threadSegments={[]}
+      />,
+    );
+
+    expect(screen.getByText('Pick a date and time')).toBeInTheDocument();
+    const input = container.querySelector('input[type="datetime-local"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '2026-12-30T09:00' } });
+    expect(screen.queryByText('Pick a date and time')).not.toBeInTheDocument();
+  });
+
   it('offers Mark posted on a draft the poller does not publish', () => {
     render(
       <ContentEditor

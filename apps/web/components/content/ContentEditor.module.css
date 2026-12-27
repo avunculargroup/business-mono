@@ -393,6 +393,47 @@
   background: var(--color-bg);
 }
 
+.datetimeField {
+  position: relative;
+  display: block;
+}
+
+.datetimeField .datetimeInput {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Hidden where the browser draws its own empty-field hint (dd/mm/yyyy). */
+.datetimePlaceholder {
+  display: none;
+  position: absolute;
+  left: var(--space-2);
+  top: 50%;
+  transform: translateY(-50%);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-text-tertiary);
+  pointer-events: none;
+}
+
+/* iOS Safari: an empty datetime field is a blank box with its value centred. */
+@supports (-webkit-touch-callout: none) {
+  .datetimePlaceholder {
+    display: block;
+  }
+
+  .datetimeInput {
+    -webkit-appearance: none;
+    appearance: none;
+    display: flex;
+    align-items: center;
+  }
+
+  .datetimeInput::-webkit-date-and-time-value {
+    text-align: left;
+  }
+}
+
 .datetimeInput:focus {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 1px;

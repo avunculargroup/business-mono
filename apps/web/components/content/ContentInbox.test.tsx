@@ -12,7 +12,7 @@ import { fakeContentCard } from '@/test/mocks/repositories';
 vi.mock('@/app/actions/content', () => ({
   updateContentStatus: vi.fn(async () => ({ success: true })),
 }));
-vi.mock('./NewsletterInboxRow', () => ({ NewsletterInboxRow: () => null }));
+vi.mock('./NewsletterInboxRow', () => ({ NewsletterInboxRow: () => <p>Newsletter run row</p> }));
 vi.mock('./NewsletterRunProvider', () => ({
   NewsletterRunProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -112,6 +112,18 @@ describe('ContentInbox stage tabs', () => {
     expect(tabs.getByRole('link', { name: /Scheduled/ })).toHaveAttribute('aria-current', 'page');
     expect(tabs.getByRole('link', { name: /Drafts/ })).not.toHaveAttribute('aria-current');
     expect(tabs.getByRole('link', { name: /Archive/ })).toHaveAttribute('href', '/content?stage=archive&account=Chris');
+  });
+});
+
+describe('ContentInbox newsletter row', () => {
+  it('shows the waiting newsletter run on Drafts only', () => {
+    renderInbox();
+    expect(screen.getByText('Newsletter run row')).toBeInTheDocument();
+  });
+
+  it.each(['scheduled', 'published', 'archive'] as const)('leaves it off the %s tab', (stage) => {
+    renderInbox({ stage });
+    expect(screen.queryByText('Newsletter run row')).not.toBeInTheDocument();
   });
 });
 
