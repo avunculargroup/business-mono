@@ -1473,6 +1473,12 @@ mockups"; Chris picked chips under each section.
   that redefines it.
 - **Not done.** The Changes section has no chips, because a register change names a provider,
   not a term.
+- **Ten more entries** (migration `20261227130000`). Hash rate, mining difficulty, halving,
+  MVRV ratio, realised price, 50-day moving average, spot bitcoin ETFs, Fear & Greed Index,
+  federal funds rate and US dollar index, all drafts, with eleven proposed links. The US dollar
+  index entry says Minute's "DXY" row is the Fed's broad dollar index, which differs from ICE's
+  six-currency DXY. The Fear & Greed entry has no link yet, since its publisher, Alternative.me,
+  is not an approved site.
 
 ## Open, and deliberately so
 

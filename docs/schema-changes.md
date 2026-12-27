@@ -6,6 +6,14 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-27 — Ten more glossary entries
+
+`20261227130000_client_glossary_more_entries.sql` seeds ten more draft entries (hash rate, mining
+difficulty, halving, MVRV ratio, realised price, 50-day moving average, spot bitcoin ETFs, Fear &
+Greed Index, federal funds rate, US dollar index) and eleven proposed links, each opened on 27 Dec
+2026 and on an approved publisher's host. Data only. Inserts skip a slug or link that already
+exists, and two older entries gain a related slug only when they don't list it yet.
+
 ## 2026-12-27 — A glossary for Minute's Brief
 
 `20261227120000_client_glossary.sql` adds `client_glossary_entries` and `client_glossary_links`.
