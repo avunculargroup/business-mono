@@ -62,7 +62,9 @@ type GlossaryRecord = {
   slug: string;
   term: string;
   category: string;
+  summary: string;
   body: string;
+  related_slugs: string[] | null;
   status: string;
   aliases: string[] | null;
   metric_keys: string[] | null;
@@ -148,7 +150,7 @@ export default async function CompliancePage() {
     supabase
       .from('client_glossary_entries')
       .select(
-        'id, slug, term, category, body, status, aliases, metric_keys, lex_reviewed_at, review_due_date',
+        'id, slug, term, category, summary, body, related_slugs, status, aliases, metric_keys, lex_reviewed_at, review_due_date',
       ),
     supabase
       .from('client_glossary_links')
@@ -204,11 +206,18 @@ export default async function CompliancePage() {
     })),
   ];
 
+  const glossaryBySlug = new Map(glossaryRows.map((row) => [row.slug, row]));
   const glossaryEntries: GlossaryEntryRow[] = glossaryRows.map((row) => ({
     id: row.id,
     slug: row.slug,
     term: row.term,
     category: row.category,
+    summary: row.summary ?? '',
+    body: row.body ?? '',
+    related: (row.related_slugs ?? []).map((slug) => {
+      const other = glossaryBySlug.get(slug);
+      return { slug, term: other?.term ?? null, status: other?.status ?? null };
+    }),
     status: row.status,
     aliases: row.aliases ?? [],
     metricKeys: row.metric_keys ?? [],
@@ -375,7 +384,11 @@ export default async function CompliancePage() {
           <GlossaryEntries entries={glossaryEntries} />
         </section>
 
-        <ReviewQueue awaiting={awaiting} live={live} />
+        <ReviewQueue
+          awaiting={awaiting}
+          live={live}
+          glossary={Object.fromEntries(glossaryEntries.map((entry) => [entry.id, entry]))}
+        />
       </div>
     </>
   );

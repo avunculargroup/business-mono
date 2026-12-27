@@ -74,14 +74,25 @@ vi.mock('./ReviewQueue', () => ({
   ReviewQueue: ({
     awaiting,
     live,
+    glossary = {},
   }: {
     awaiting: Array<{ slug: string; kind: string }>;
     live: Array<{ slug: string }>;
+    glossary?: Record<
+      string,
+      { summary: string; related: Array<{ slug: string; term: string | null; status: string | null }> }
+    >;
   }) => (
     <div
       data-testid="queue"
       data-awaiting={awaiting.map((i) => `${i.kind}:${i.slug}`).join(',')}
       data-live={live.map((i) => i.slug).join(',')}
+      data-glossary={Object.entries(glossary)
+        .map(
+          ([id, entry]) =>
+            `${id}:${entry.summary}:${entry.related.map((r) => `${r.slug}=${r.term ?? '-'}/${r.status ?? '-'}`).join('|')}`,
+        )
+        .join(',')}
     />
   ),
 }));
@@ -189,12 +200,28 @@ describe('CompliancePage', () => {
           slug: 'mayer-multiple',
           term: 'Mayer Multiple',
           category: 'indicators',
+          summary: 'Price over its 200-day average.',
           body: 'Body.',
+          related_slugs: ['200-day-moving-average', 'not-written-yet'],
           status: 'draft',
           aliases: ['Mayer Multiple'],
           metric_keys: ['mayer_multiple'],
           lex_reviewed_at: null,
           review_due_date: null,
+        },
+        {
+          id: 'g2',
+          slug: '200-day-moving-average',
+          term: '200-day moving average',
+          category: 'indicators',
+          summary: 'The average of the last 200 closes.',
+          body: 'Body.',
+          related_slugs: [],
+          status: 'published',
+          aliases: [],
+          metric_keys: ['ma_200d'],
+          lex_reviewed_at: '2026-12-27T00:00:00Z',
+          review_due_date: '2027-12-27',
         },
       ],
       error: null,
@@ -217,7 +244,36 @@ describe('CompliancePage', () => {
     render(await CompliancePage());
 
     expect(screen.getByTestId('queue')).toHaveAttribute('data-awaiting', 'glossary:mayer-multiple');
-    expect(screen.getByTestId('glossary')).toHaveAttribute('data-entries', 'mayer-multiple:First|Second');
+    expect(screen.getByTestId('glossary')).toHaveAttribute(
+      'data-entries',
+      '200-day-moving-average:,mayer-multiple:First|Second',
+    );
+  });
+
+  it('hands the queue each glossary entry whole, with related terms resolved, so it can be read before review', async () => {
+    supabase.__setResponse('client_glossary_entries', {
+      data: [
+        {
+          id: 'g1', slug: 'mayer-multiple', term: 'Mayer Multiple', category: 'indicators',
+          summary: 'Price over its 200-day average.', body: 'Body.',
+          related_slugs: ['200-day-moving-average', 'not-written-yet'], status: 'draft',
+          aliases: [], metric_keys: [], lex_reviewed_at: null, review_due_date: null,
+        },
+        {
+          id: 'g2', slug: '200-day-moving-average', term: '200-day moving average', category: 'indicators',
+          summary: 'The average of the last 200 closes.', body: 'Body.', related_slugs: [],
+          status: 'published', aliases: [], metric_keys: [],
+          lex_reviewed_at: '2026-12-27T00:00:00Z', review_due_date: '2027-12-27',
+        },
+      ],
+      error: null,
+    });
+
+    render(await CompliancePage());
+
+    expect(screen.getByTestId('queue').getAttribute('data-glossary')).toContain(
+      'g1:Price over its 200-day average.:200-day-moving-average=200-day moving average/published|not-written-yet=-/-',
+    );
   });
 
   it('reads active as live for a template and published as live for a library entry', async () => {

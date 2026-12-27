@@ -1461,6 +1461,12 @@ mockups"; Chris picked chips under each section.
   cookies inside Minute.
 - **HQ.** `/compliance` gains a Glossary section: new drafts, links proposed, approved and
   withdrawn. Entries publish through the existing Lex queue (`ReviewableKind` `glossary`).
+- **Reading an entry in HQ.** Chris could not read a whole entry before reviewing it, on his
+  phone above all. Each glossary card, in the Glossary section and the review queue, now has
+  Read entry, which lays the entry out as Minute shows it: summary, rendered body, where it
+  links from, every explainer marked shown or not approved yet, and related terms marked when
+  they won't show yet. Opening Record review on a glossary entry opens it too. Action rows and
+  link rows wrap on a phone, and the page pads less below 640px.
 - **Usage.** `glossary` is a `CLIENT_SECTIONS` member, so both pages count visits. The same
   migration widens `client_section_visits_section_check` and counts glossary days as reference
   days in `v_client_usage`; `lib/usage.test.ts` now reads the CHECK from the newest migration
