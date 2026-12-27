@@ -1,3 +1,5 @@
+import { decodeHtmlEntities } from './htmlEntities.js';
+
 /**
  * News article titles ingested from aggregators (Tavily / Google News) usually
  * carry a trailing source suffix, e.g. "Bitcoin hits new high - The Manila Times".
@@ -12,12 +14,15 @@
  *
  * Only a short, source-like trailing segment is removed — separators must be
  * space-padded (so "U.S.-Iran" is never split) and the remaining title must keep
- * some content.
+ * some content. A middle dot counts as a separator too ("… on Polymarket · TFTC").
+ *
+ * HTML entities are decoded first: titles read from a page's <title> or <h1>
+ * can arrive as "Anthropic&#39;s Claude".
  */
-const SOURCE_SUFFIX = /\s+[-–—|]\s+([^-–—|]{1,60})$/;
+const SOURCE_SUFFIX = /\s+[-–—|·]\s+([^-–—|·]{1,60})$/;
 
 export function cleanNewsTitle(title: string): string {
-  let current = title.trim();
+  let current = decodeHtmlEntities(title).replace(/\s+/g, ' ').trim();
 
   for (;;) {
     const match = SOURCE_SUFFIX.exec(current);

@@ -6,6 +6,7 @@
 // links the landing page but encloses the PDF), and it must never throw across
 // the discovery seam. Going through the shared http helper keeps both properties.
 
+import { decodeHtmlEntities } from '@platform/shared';
 import type {
   ReportAdapterInput,
   ReportAdapterResult,
@@ -28,23 +29,13 @@ function tagText(block: string, tag: string): string | null {
   const re = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, 'i');
   const m = re.exec(block);
   if (!m) return null;
-  return decodeEntities(m[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')).trim() || null;
+  return decodeHtmlEntities(m[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')).trim() || null;
 }
 
 function attr(block: string, tag: string, name: string): string | null {
   const re = new RegExp(`<${tag}\\b[^>]*\\b${name}\\s*=\\s*["']([^"']+)["'][^>]*>`, 'i');
   const m = re.exec(block);
-  return m ? decodeEntities(m[1]).trim() || null : null;
-}
-
-function decodeEntities(text: string): string {
-  return text
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#0?39;/g, "'")
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, '&');
+  return m ? decodeHtmlEntities(m[1]).trim() || null : null;
 }
 
 /**

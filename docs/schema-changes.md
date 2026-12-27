@@ -27,6 +27,19 @@ indicators link by metric key, headlines and the Report by an entry's aliases wh
 Seeds eight draft entries and ten proposed links, each opened on 27 Dec 2026. Also adds `glossary` to
 `client_section_visits_section_check` and counts it as a reference day in `v_client_usage`.
 
+## 2026-12-27 — Headline titles: HTML entities decoded, trailing " · Publisher" removed
+
+`20261227100000_decode_title_entities.sql` is a data fix, with no schema change. Minute showed
+"Anthropic&#39;s Claude Goes From Crypto Threat to Crypto Researcher" (Galaxy — Research). Report
+watch reads an HTML article's title from its `<h1>` or `<title>`, stripped the tags and never decoded
+entities, and `cleanNewsTitle`, which the headlines run uses, didn't decode them either. Both now use
+`decodeHtmlEntities` from `@platform/shared` (numeric and named entities, double-encoded ones too), as
+does the report-watch RSS adapter in place of its own partial decoder. The migration decodes the
+titles already stored in `news_items` (24 rows, mostly RBA and Galaxy), `brief_headline_reviews` and
+`brief_headlines`. It also takes a trailing " · Publisher" off Brief titles ("… on Polymarket ·
+TFTC"), which `cleanNewsTitle` now strips for new ones. The two helper functions are `pg_temp` and
+are dropped at the end.
+
 ## 2026-12-27 — Approving a site no longer times out
 
 `20261227090000_publisher_backfill_batches.sql`. Approving a site in HQ hit the

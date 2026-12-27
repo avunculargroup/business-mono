@@ -1723,6 +1723,8 @@ CREATE TABLE paywalled_domains (
 --     host's unattributed items (publisher_id and source_name in one update),
 --     newest first; HQ calls it again until a batch comes back short
 --     (20261227090000). reinstate_brief_headline attributes its own item first
+--   20261227100000 is data only: decodes HTML entities in stored titles and
+--     takes a trailing " · Publisher" off Brief titles
 --   publishers.status gains 'platform' (Facebook, X, LinkedIn, YouTube, Medium,
 --     Substack...): never approved as a whole; each story is vetted on its own
 --   brief_headline_reviews.site_host / site_suggestion (approve|ignore) /
