@@ -8,6 +8,7 @@ import {
   createGlossaryEntry,
   withdrawGlossaryLink,
 } from '@/app/actions/clientGlossary';
+import { GlossaryPreview, ReadEntryButton, type GlossaryPreviewEntry } from './GlossaryPreview';
 import styles from './compliance.module.css';
 
 export interface GlossaryLinkRow {
@@ -21,14 +22,10 @@ export interface GlossaryLinkRow {
   checkedAt: string | null;
 }
 
-export interface GlossaryEntryRow {
+export interface GlossaryEntryRow extends GlossaryPreviewEntry {
   id: string;
   slug: string;
-  term: string;
-  category: string;
   status: string;
-  aliases: string[];
-  metricKeys: string[];
   links: GlossaryLinkRow[];
 }
 
@@ -70,6 +67,7 @@ export function GlossaryEntries({ entries }: { entries: GlossaryEntryRow[] }) {
 
 function EntryCard({ entry }: { entry: GlossaryEntryRow }) {
   const [addingLink, setAddingLink] = useState(false);
+  const [reading, setReading] = useState(false);
   const matches = [...entry.aliases, ...entry.metricKeys];
 
   return (
@@ -98,11 +96,16 @@ function EntryCard({ entry }: { entry: GlossaryEntryRow }) {
       {addingLink ? (
         <LinkForm entryId={entry.id} onDone={() => setAddingLink(false)} />
       ) : (
-        <button type="button" className={styles.ghostButton} onClick={() => setAddingLink(true)}>
-          <Plus size={16} strokeWidth={1.5} />
-          Add a link
-        </button>
+        <div className={styles.formActions}>
+          <ReadEntryButton reading={reading} onToggle={() => setReading((open) => !open)} />
+          <button type="button" className={styles.ghostButton} onClick={() => setAddingLink(true)}>
+            <Plus size={16} strokeWidth={1.5} />
+            Add a link
+          </button>
+        </div>
       )}
+
+      {reading && <GlossaryPreview entry={entry} />}
     </li>
   );
 }

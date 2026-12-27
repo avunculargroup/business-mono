@@ -7,6 +7,7 @@ import { createTemplateVersion, updateTemplateBody } from '@/app/actions/complia
 import { updateLibraryEntryBody } from '@/app/actions/clientLibrary';
 import { updateGlossaryEntryBody } from '@/app/actions/clientGlossary';
 import { BodyEditor } from './BodyEditor';
+import { GlossaryPreview, ReadEntryButton, type GlossaryPreviewEntry } from './GlossaryPreview';
 import {
   daysUntilReview,
   reviewUrgency,
@@ -29,6 +30,8 @@ export interface QueueItem extends ReviewableRow {
 interface Props {
   awaiting: QueueItem[];
   live: QueueItem[];
+  /** Glossary entries by id, for reading the whole entry before reviewing it. */
+  glossary?: Record<string, GlossaryPreviewEntry>;
 }
 
 /** A year out. A default, not a rule — the field is editable and required. */
@@ -38,9 +41,13 @@ function defaultDueDate(): string {
   return date.toISOString().slice(0, 10);
 }
 
-export function ReviewQueue({ awaiting, live }: Props) {
+export function ReviewQueue({ awaiting, live, glossary = {} }: Props) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [readingId, setReadingId] = useState<string | null>(null);
+
+  const previewFor = (item: QueueItem) => (item.kind === 'glossary' ? glossary[item.id] : undefined);
+  const toggleReading = (key: string) => setReadingId((current) => (current === key ? null : key));
 
   return (
     <>
@@ -65,10 +72,24 @@ export function ReviewQueue({ awaiting, live }: Props) {
                   <span className={styles.statusBadge}>{item.status.replace(/_/g, ' ')}</span>
                 </div>
 
+                {/* A glossary entry is read in full while its review is open,
+                    so the review is of what a subscriber will see. */}
+                {previewFor(item)
+                  && (readingId === `${item.kind}-${item.id}` || openId === `${item.kind}-${item.id}`) && (
+                  <GlossaryPreview entry={previewFor(item)!} />
+                )}
+
                 {openId === `${item.kind}-${item.id}` ? (
                   <ReviewForm item={item} onCancel={() => setOpenId(null)} />
                 ) : (
                   <div className={styles.formActions}>
+                    {previewFor(item) && (
+                      <ReadEntryButton
+                        reading={readingId === `${item.kind}-${item.id}`}
+                        onToggle={() => toggleReading(`${item.kind}-${item.id}`)}
+                      />
+                    )}
+
                     <button
                       type="button"
                       className={styles.primaryButton}
@@ -155,6 +176,16 @@ export function ReviewQueue({ awaiting, live }: Props) {
                   </div>
 
                   {item.reach && <Reach reach={item.reach} />}
+
+                  {previewFor(item) && (
+                    <>
+                      <ReadEntryButton
+                        reading={readingId === `${item.kind}-${item.id}`}
+                        onToggle={() => toggleReading(`${item.kind}-${item.id}`)}
+                      />
+                      {readingId === `${item.kind}-${item.id}` && <GlossaryPreview entry={previewFor(item)!} />}
+                    </>
+                  )}
 
                   {item.kind === 'template' && item.body !== undefined && (
                     <>

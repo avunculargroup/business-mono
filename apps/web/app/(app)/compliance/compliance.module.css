@@ -196,6 +196,7 @@
 
 .formActions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
   margin-top: var(--space-2);
 }
@@ -479,12 +480,125 @@
 
 .entryRow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+  overflow-wrap: anywhere;
   font-family: var(--font-body);
   font-size: var(--text-sm);
   color: var(--color-text-primary);
   padding-bottom: var(--space-2);
   border-bottom: 1px solid var(--color-border);
+}
+
+/* ── Glossary preview ────────────────────────────────────── */
+
+/*
+ * The whole entry, set the way Minute sets it: rendered prose at reading size,
+ * not the monospace source the body editor shows. A reviewer is signing off on
+ * what a subscriber reads, so this is what they read. Nothing in it is wider
+ * than the card, so a phone shows all of it by scrolling down, never across.
+ */
+.glossaryPreview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-4);
+  font-family: var(--font-body);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.previewCrumb {
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-tertiary);
+  margin: 0;
+}
+
+.previewTerm {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: var(--text-lg);
+  margin: 0;
+}
+
+.previewSummary {
+  font-size: var(--text-md);
+  line-height: 1.55;
+  color: var(--color-text-secondary);
+  margin: 0;
+  max-width: 68ch;
+}
+
+.previewBody {
+  font-size: var(--text-sm);
+  line-height: 1.65;
+  max-width: 68ch;
+  min-width: 0;
+}
+
+.previewBody code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.previewPart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.previewPartTitle {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  margin: 0;
+}
+
+.previewText {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  margin: 0;
+  line-height: 1.55;
+}
+
+.previewList {
+  margin: 0;
+  padding-left: var(--space-5);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.previewLinks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.previewLink {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 640px) {
+  .container {
+    padding: var(--space-4);
+  }
+
+  .card {
+    padding: var(--space-4);
+  }
 }
