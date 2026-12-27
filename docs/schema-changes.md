@@ -6,6 +6,18 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-27 — A quote of the day in the Brief
+
+`20261227220000_brief_quote_of_the_day.sql` adds `brief_quote_candidates` (team only) and
+`brief_quotes` (client-safe), on the same pattern as the headlines. The morning run copies every
+line in quote marks out of the passed stories' text, Lex judges each (who said it, whether it
+stands alone, how it reads) and at most one is `chosen`. `publish_brief_headline_edition` now
+copies the chosen line into `brief_quotes` after the headlines, through `insert_brief_quote`;
+`brief_quotes_gate` refuses anything that is not that line, word for word, on a live headline of
+the same story. `drop_brief_quote` takes it out before or after publishing. A subscriber reads a
+quote only while its edition is published and its headline live, so withdrawing the headline takes
+the quote with it. A day with no chosen line has no row, and the Brief shows nothing in its place.
+
 ## 2026-12-27 — Law and rulings for Minute
 
 `20261227200000_client_law.sql` adds `client_law_entries`, `client_law_sources` and

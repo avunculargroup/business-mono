@@ -1760,6 +1760,22 @@ CREATE TABLE paywalled_domains (
 --     {enabled, review_mode, min_items, max_items, vet_notify_ids}, seeded on, in
 --     review mode, with the "sites to vet" email going to Chris
 
+-- QUOTE OF THE DAY (migration: 20261227220000_brief_quote_of_the_day)
+--   brief_quote_candidates(team only): every line Lex judged for an edition,
+--     copied word for word from a published story's body_markdown. verdict
+--     chosen | passed | withheld | set_aside | dropped; at most one chosen per
+--     edition (uniq_brief_quote_candidates_chosen), and a chosen one names its
+--     speaker (brief_quote_candidates_chosen_named)
+--   brief_quotes(edition_id UNIQUE, headline_id → brief_headlines, candidate_id,
+--     quote_text, speaker_name, speaker_role, withdrawn_at): the client-safe
+--     snapshot. Trigger brief_quotes_gate refuses a row that is not the
+--     edition's chosen candidate, word for word, on a live headline of the same
+--     story. Clients read it while the edition is published and its headline live
+--   insert_brief_quote(edition_id): called by publish_brief_headline_edition
+--     after the headlines; drop_brief_quote(edition_id): marks the chosen line
+--     dropped and withdraws a live quote
+--   routines.action_config.brief_headlines.quote_of_the_day: on unless false
+
 -- RPC: semantic search on news_items. plpgsql so the published_at window can use
 -- its index under a generic plan (20261224090000_vector_search_news_fast.sql). An
 -- undated item counts by fetched_at (20261225050000_vector_search_news_undated_window.sql).

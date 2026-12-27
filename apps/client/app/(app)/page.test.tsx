@@ -388,6 +388,7 @@ describe('BriefPage, In the news', () => {
       { id: 'm2', title: 'Later macro story', sourceName: 'Reuters', sourceUrl: 'https://reuters.com/c', category: 'macro', publishedAt: '2026-12-23T23:00:00Z', paywalled: false },
       { id: 'm1', title: 'Earlier macro story', sourceName: 'Bloomberg', sourceUrl: 'https://bloomberg.com/d', category: 'macro', publishedAt: '2026-12-23T10:00:00Z', paywalled: false },
     ],
+    quote: null,
   };
 
   it('comes first, with its margin, as the first numbered section', async () => {
@@ -460,6 +461,41 @@ describe('BriefPage, In the news', () => {
     expect(screen.getByText('Regulator publishes custody guidance')).toBeInTheDocument();
     expect(screen.getByText(rail.emptyStates.briefQuiet.headline)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/nothing (happened|was reported)/i);
+  });
+
+  it('leads with the quote of the day, credited and linked to the story it came from', async () => {
+    withHeadlines({
+      ...populated,
+      quote: {
+        id: 'q1',
+        text: 'Our board asked who holds the keys before it asked anything else.',
+        speakerName: 'Jane Citizen',
+        speakerRole: 'Chief financial officer, Example Holdings',
+        headlineId: 'm2',
+      },
+    });
+    render(await BriefPage());
+
+    const news = document.getElementById('news')!;
+    const quote = within(news).getByRole('figure', { name: 'Quote of the day' });
+    expect(within(quote).getByText('“Our board asked who holds the keys before it asked anything else.”')).toBeInTheDocument();
+    expect(within(quote).getByText('Jane Citizen, Chief financial officer, Example Holdings')).toBeInTheDocument();
+    expect(within(quote).getByText('From Later macro story')).toBeInTheDocument();
+    const source = within(quote).getByRole('link', { name: /Quoted in Reuters/ });
+    expect(source).toHaveAttribute('href', 'https://reuters.com/c');
+    expect(source).toHaveAttribute('target', '_blank');
+    // It comes before the first group of headlines.
+    const first = within(news).getAllByRole('heading', { level: 3 })[0]!;
+    expect(quote.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('shows nothing in the quote\'s place on a day without one', async () => {
+    withHeadlines(populated);
+    render(await BriefPage());
+
+    const news = document.getElementById('news')!;
+    expect(within(news).queryByRole('figure')).toBeNull();
+    expect(within(news).queryByText(/quote/i)).toBeNull();
   });
 
   it('shows how old a stale edition is, and still shows it', async () => {

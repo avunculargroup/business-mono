@@ -1,5 +1,11 @@
 import { ArrowUpRight, Building2, Globe, Landmark, LineChart, type LucideIcon } from 'lucide-react';
-import { HEADLINE_CATEGORIES, type BriefHeadline, type BriefHeadlines, type HeadlineCategory } from '@platform/data';
+import {
+  HEADLINE_CATEGORIES,
+  type BriefHeadline,
+  type BriefHeadlines,
+  type BriefQuote,
+  type HeadlineCategory,
+} from '@platform/data';
 import { Freshness } from '@/components/Freshness';
 import { shortDate, windowEnd } from '@/lib/edition';
 import { Stated } from './Edition';
@@ -24,6 +30,10 @@ const CATEGORY: Record<HeadlineCategory, { label: string; icon: LucideIcon }> = 
  * Every state says something. A day with no headlines, or none published yet,
  * gets a line, because a section that vanishes reads as one that was never
  * there.
+ *
+ * The quote of the day, when there is one, leads the section in a shaded
+ * panel, credited to its speaker and linked to the story it came from. A day
+ * without one shows nothing in its place: no line, no empty panel.
  */
 export function InTheNews({
   headlines,
@@ -58,6 +68,7 @@ export function InTheNews({
       <div className={styles.asAt}>
         <Freshness asAt={headlines.asAt} expectedCadenceDays={1} allowanceDays={0} />
       </div>
+      {headlines.quote ? <Quote quote={headlines.quote} headlines={headlines.headlines} /> : null}
       {groups.map(({ category, rows }) => {
         const { label, icon: Icon } = CATEGORY[category];
         return (
@@ -77,6 +88,45 @@ export function InTheNews({
         );
       })}
     </div>
+  );
+}
+
+/**
+ * The words exactly as the story has them, in quote marks, with who said them
+ * and where. No gold and no card edge: the shade alone sets it apart, so it
+ * reads as part of the news, not as one of Minute's findings.
+ */
+function Quote({ quote, headlines }: { quote: BriefQuote; headlines: BriefHeadline[] }) {
+  const story = headlines.find((h) => h.id === quote.headlineId);
+  if (!story) return null;
+  const date = story.publishedAt ? shortDate(story.publishedAt) : null;
+  return (
+    <figure className={styles.quote} aria-labelledby="news-quote">
+      <p id="news-quote" className={styles.quoteLabel}>
+        Quote of the day
+      </p>
+      <blockquote className={styles.quoteText} cite={story.sourceUrl}>
+        <p>“{quote.text}”</p>
+      </blockquote>
+      <figcaption className={styles.credit}>
+        <span className={styles.speaker}>
+          {quote.speakerName}
+          {quote.speakerRole ? `, ${quote.speakerRole}` : ''}
+        </span>
+        <a
+          href={story.sourceUrl}
+          target="_blank"
+          rel="noreferrer noopener"
+          className={styles.quoteSource}
+          aria-label={`Quoted in ${story.sourceName}${story.paywalled ? ', behind a paywall' : ''}. Opens ${story.sourceName} in a new tab`}
+        >
+          Quoted in {story.sourceName}
+          {date ? `, ${date}` : ''}
+          <ArrowUpRight className={styles.out} size={14} strokeWidth={1.5} aria-hidden="true" />
+        </a>
+        <span className={styles.quoteStory}>From {story.title}</span>
+      </figcaption>
+    </figure>
   );
 }
 

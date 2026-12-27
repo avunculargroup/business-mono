@@ -309,3 +309,115 @@ describe('parseSettings', () => {
     expect(parseSettings({ enabled: true, max_items: 20 })?.max_items).toBe(6);
   });
 });
+
+describe('the quote of the day', () => {
+  const body =
+    'Jane Citizen, chief financial officer at Example Holdings, spoke on Tuesday. "Our board asked who holds the keys before it asked anything else," Citizen said.';
+  const neutral = vi.fn(async () => ({
+    verdicts: [0, 1, 2].map((index) => ({ index, compliance_class: 'neutral', notes: '' })),
+  }));
+  const judge = (overrides: Record<string, unknown> = {}) =>
+    vi.fn(async () => ({
+      verdicts: [
+        {
+          index: 0,
+          compliance_class: 'neutral',
+          person_speaking: true,
+          speaker_name: 'Jane Citizen',
+          speaker_role: 'CFO, Example Holdings',
+          stands_alone: true,
+          notes: '',
+          ...overrides,
+        },
+      ],
+      pick: 0,
+    }));
+  const withQuotes = () => {
+    const fake = fakeStore({ items: [item('n1'), item('n2'), item('n4')] });
+    const candidates: unknown[] = [];
+    fake.store.loadQuoteStories = vi.fn(async (ids: string[]) =>
+      ids.includes('n1') ? [{ newsItemId: 'n1', title: 'Stored title', publisher: 'Example Wire', body }] : [],
+    );
+    fake.store.insertQuoteCandidates = vi.fn(async (rows) => {
+      candidates.push(...rows);
+    });
+    return { ...fake, candidates };
+  };
+
+  it('records the chosen quote, word for word, and names it in the team email', async () => {
+    const { store, candidates } = withQuotes();
+    const notify = vi.fn(async () => {});
+
+    await runBriefHeadlines(input(), { store, classify: neutral, notify, judgeQuotes: judge() });
+
+    expect(store.loadQuoteStories).toHaveBeenCalledWith(['n1', 'n2', 'n4']);
+    expect(candidates).toEqual([
+      expect.objectContaining({
+        edition_id: 'edition-1',
+        news_item_id: 'n1',
+        quote_text: 'Our board asked who holds the keys before it asked anything else.',
+        speaker_name: 'Jane Citizen',
+        verdict: 'chosen',
+      }),
+    ]);
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        quote: {
+          text: 'Our board asked who holds the keys before it asked anything else.',
+          speaker: 'Jane Citizen',
+          title: 'A full headline about story n1',
+        },
+      }),
+    );
+  });
+
+  it('keeps a withheld line out, and the edition goes on without a quote', async () => {
+    const { store, candidates } = withQuotes();
+    const notify = vi.fn(async () => {});
+
+    const result = await runBriefHeadlines(input(), {
+      store,
+      classify: neutral,
+      notify,
+      judgeQuotes: judge({ compliance_class: 'valuation_adjacent', notes: 'a price call' }),
+    });
+
+    expect(result.status).toBe('pending');
+    expect(candidates).toEqual([expect.objectContaining({ verdict: 'withheld' })]);
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ quote: null }));
+  });
+
+  it('never costs the edition when the quote step fails', async () => {
+    const { store } = withQuotes();
+    store.insertQuoteCandidates = vi.fn(async () => {
+      throw new Error('database down');
+    });
+
+    const result = await runBriefHeadlines(input(), {
+      store,
+      classify: neutral,
+      notify: vi.fn(async () => {}),
+      judgeQuotes: judge(),
+    });
+
+    expect(result).toMatchObject({ status: 'pending', ready: 3 });
+  });
+
+  it('looks for no quote when the setting is off', async () => {
+    const { store } = withQuotes();
+    const judgeQuotes = judge();
+
+    await runBriefHeadlines(
+      input({ settings: { enabled: true, review_mode: true, min_items: 3, max_items: 6, vet_notify_ids: [], quote_of_the_day: false } }),
+      { store, classify: neutral, notify: vi.fn(async () => {}), judgeQuotes },
+    );
+
+    expect(store.loadQuoteStories).not.toHaveBeenCalled();
+    expect(judgeQuotes).not.toHaveBeenCalled();
+  });
+
+  it('is on unless switched off', () => {
+    expect(parseSettings({ enabled: true })?.quote_of_the_day).toBe(true);
+    expect(parseSettings({ enabled: true, quote_of_the_day: false })?.quote_of_the_day).toBe(false);
+  });
+});

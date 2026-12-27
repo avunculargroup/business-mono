@@ -8,6 +8,7 @@ import { useToast } from '@platform/ui/ToastProvider';
 import { NEWS_CATEGORY_LABELS, type NewsCategory } from '@platform/shared';
 import {
   approvePublisherHost,
+  dropBriefQuote,
   ignorePublisherHost,
   keepBriefStory,
   publishBriefEdition,
@@ -15,7 +16,7 @@ import {
   withdrawBriefEdition,
   withdrawBriefHeadline,
 } from '@/app/actions/briefHeadlines';
-import type { BriefEdition, EditionReview } from './briefEdition';
+import type { BriefEdition, EditionQuote, EditionReview } from './briefEdition';
 import styles from './BriefHeadlinesReview.module.css';
 
 // Why a candidate never reached Lex, in a founder's words.
@@ -87,6 +88,9 @@ export function BriefHeadlinesReview({ edition: initial, today }: Props) {
   const toVet = edition.reviews.filter((r) => r.site && r.verdict === 'withheld');
   const dropped = edition.reviews.filter((r) => r.verdict === 'dropped');
   const liveHeadlines = edition.headlines.filter((h) => !h.withdrawn);
+  const chosenQuote = edition.quotes.find((q) => q.verdict === 'chosen') ?? null;
+  const droppedQuote = edition.quotes.some((q) => q.verdict === 'dropped');
+  const otherQuotes = edition.quotes.filter((q) => q.verdict !== 'chosen');
 
   const run = async (key: string, fn: () => Promise<{ error: string } | { success: true }>, done: string) => {
     setBusy(key);
@@ -105,8 +109,26 @@ export function BriefHeadlinesReview({ edition: initial, today }: Props) {
     const result = await publishBriefEdition(edition.id);
     setBusy(null);
     if ('error' in result) return error(result.error);
-    setEdition({ ...edition, status: result.status as BriefEdition['status'] });
+    setEdition({
+      ...edition,
+      status: result.status as BriefEdition['status'],
+      quoteLive: result.status === 'published' && chosenQuote !== null,
+    });
     success(result.headlines > 0 ? `${result.headlines} headlines are live in Minute` : 'Published as a quiet day');
+  };
+
+  const handleDropQuote = async () => {
+    const ok = await run(
+      'drop-quote',
+      () => dropBriefQuote(edition.id),
+      live ? 'The quote is out of Minute' : "Today's quote won't go out",
+    );
+    if (!ok) return;
+    setEdition({
+      ...edition,
+      quoteLive: false,
+      quotes: edition.quotes.map((q) => (q.verdict === 'chosen' ? { ...q, verdict: 'dropped' } : q)),
+    });
   };
 
   const handleReinstate = async (review: EditionReview) => {
@@ -200,7 +222,9 @@ export function BriefHeadlinesReview({ edition: initial, today }: Props) {
         <div className={styles.actions}>
           {edition.status === 'pending' && (
             <Button size="sm" onClick={handlePublish} loading={busy === 'publish'}>
-              {passing.length > 0 ? `Publish ${passing.length}` : 'Publish as a quiet day'}
+              {passing.length > 0
+                ? `Publish ${passing.length}${chosenQuote ? ' and the quote' : ''}`
+                : 'Publish as a quiet day'}
             </Button>
           )}
           {live && (
@@ -210,6 +234,18 @@ export function BriefHeadlinesReview({ edition: initial, today }: Props) {
           )}
         </div>
       </div>
+
+      {edition.status !== 'withdrawn' && (
+        <QuoteOfTheDay
+          chosen={chosenQuote}
+          others={otherQuotes}
+          dropped={droppedQuote}
+          status={edition.status}
+          quoteLive={edition.quoteLive}
+          busy={busy === 'drop-quote'}
+          onDrop={handleDropQuote}
+        />
+      )}
 
       {edition.status === 'pending' && (
         <ReviewList title="Ready to publish" empty="No headlines passed. Publishing shows subscribers a quiet day.">
@@ -343,6 +379,96 @@ export function BriefHeadlinesReview({ edition: initial, today }: Props) {
         />
       )}
     </section>
+  );
+}
+
+// Why a line was not the quote of the day, in a founder's words.
+function quoteReason(quote: EditionQuote): string {
+  if (quote.verdict === 'dropped') return 'You dropped it';
+  if (quote.verdict === 'passed') return 'Passed every check, not picked';
+  if (quote.verdict === 'withheld') return CLASS_LABELS[quote.complianceClass ?? ''] ?? 'Withheld by Lex';
+  return quote.notes ?? 'Set aside';
+}
+
+/**
+ * The quote of the day as Lex left it. Before publishing, Drop quote keeps it
+ * out; once live, the same button takes it out of Minute. The rest of the
+ * lines Lex judged sit folded underneath with the reason each was passed over.
+ */
+function QuoteOfTheDay({
+  chosen,
+  others,
+  dropped,
+  status,
+  quoteLive,
+  busy,
+  onDrop,
+}: {
+  chosen: EditionQuote | null;
+  others: EditionQuote[];
+  dropped: boolean;
+  status: BriefEdition['status'];
+  quoteLive: boolean;
+  busy: boolean;
+  onDrop: () => void;
+}) {
+  const live = status === 'published' || status === 'empty';
+  const stateLine = !chosen
+    ? null
+    : status === 'pending'
+      ? 'Goes out with the headlines when you publish'
+      : quoteLive
+        ? 'Subscribers can see it now'
+        : 'Not in Minute: the headline it came from is not live';
+
+  return (
+    <div className={styles.group}>
+      <h3 className={styles.groupTitle}>Quote of the day</h3>
+      {chosen ? (
+        <figure className={styles.quote}>
+          <blockquote className={styles.quoteText}>“{chosen.text}”</blockquote>
+          <figcaption className={styles.rowText}>
+            <span className={styles.rowTitle}>
+              {chosen.speakerName}
+              {chosen.speakerRole ? `, ${chosen.speakerRole}` : ''}
+            </span>
+            {chosen.storyTitle && <span className={styles.rowMeta}>From {chosen.storyTitle}</span>}
+            {stateLine && <span className={styles.reason}>{stateLine}</span>}
+          </figcaption>
+          {(status === 'pending' || (live && quoteLive)) && (
+            <div className={styles.vetActions}>
+              <Button size="sm" variant="secondary" onClick={onDrop} loading={busy}>
+                {status === 'pending' ? 'Drop quote' : 'Withdraw quote'}
+              </Button>
+            </div>
+          )}
+        </figure>
+      ) : (
+        <p className={styles.intro}>
+          {dropped ? 'You dropped today’s quote.' : 'No quote today. Nothing in the stories was suitable.'}
+        </p>
+      )}
+      {others.length > 0 && (
+        <details className={styles.dropped}>
+          <summary>
+            {others.length} other {others.length === 1 ? 'line' : 'lines'} set aside
+          </summary>
+          <ul className={styles.list}>
+            {others.map((q) => (
+              <li key={q.id} className={styles.row}>
+                <div className={styles.rowText}>
+                  <span className={styles.rowTitle}>“{q.text}”</span>
+                  <span className={styles.rowMeta}>
+                    {[q.speakerName, q.storyTitle ? `from ${q.storyTitle}` : null].filter(Boolean).join(', ')}
+                  </span>
+                  <span className={styles.reason}>{quoteReason(q)}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
   );
 }
 

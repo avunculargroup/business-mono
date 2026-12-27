@@ -16,8 +16,12 @@
  * Spec: "Feature Spec — Headlines in The Brief (Minute)", Pipeline.
  */
 import { cleanNewsTitle } from '@platform/shared';
+import { createLogger } from '../../lib/logger.js';
 import { buildClassifyPrompt, verdictsByIndex, type ComplianceClass } from './classify.js';
 import { eligibilityOf, type Eligibility, type HeadlineCandidate } from './eligibility.js';
+import { buildQuotePrompt, decideQuotes, findQuoteCandidates, type QuoteStory, type QuoteVerdict } from './quote.js';
+
+const log = createLogger('brief-headlines');
 
 export interface BriefHeadlinesSettings {
   enabled: boolean;
@@ -28,6 +32,8 @@ export interface BriefHeadlinesSettings {
   max_items: number;
   /** Team members emailed when a day's picks include a site nobody has vetted. */
   vet_notify_ids: string[];
+  /** Look for a quote of the day in the day's stories. On unless set to false. */
+  quote_of_the_day?: boolean;
 }
 
 export const DEFAULT_SETTINGS: BriefHeadlinesSettings = {
@@ -56,6 +62,7 @@ export function parseSettings(raw: unknown): BriefHeadlinesSettings | null {
     vet_notify_ids: Array.isArray(r['vet_notify_ids'])
       ? r['vet_notify_ids'].filter((v): v is string => typeof v === 'string' && UUID.test(v))
       : [],
+    quote_of_the_day: r['quote_of_the_day'] !== false,
   };
 }
 
@@ -93,6 +100,18 @@ export interface ReviewRow {
   site_reason?: string | null;
 }
 
+/** One line considered for the quote of the day, as Lex left it. */
+export interface QuoteCandidateRow {
+  edition_id: string;
+  news_item_id: string;
+  quote_text: string;
+  speaker_name: string | null;
+  speaker_role: string | null;
+  compliance_class: ComplianceClass | null;
+  notes: string | null;
+  verdict: QuoteVerdict;
+}
+
 export interface ActivityRow {
   agent_name: 'lex';
   action: string;
@@ -113,6 +132,8 @@ export interface EditionNotice {
   withheld: Array<{ title: string; publisher: string; complianceClass: ComplianceClass | null; notes: string }>;
   dropped: Array<{ title: string; eligibility: Eligibility }>;
   toVet: Array<{ title: string; host: string; platform: boolean }>;
+  /** The quote of the day, when one was chosen. */
+  quote?: { text: string; speaker: string; title: string } | null;
 }
 
 /** Sites behind today's picks that have no publisher yet, one entry per site. */
@@ -135,6 +156,9 @@ export interface BriefHeadlinesStore {
   insertReviews(rows: ReviewRow[]): Promise<void>;
   publish(editionId: string): Promise<{ status: string; headlines: number }>;
   logActivity(row: ActivityRow): Promise<void>;
+  /** The stories' text for the quote of the day, paywalled ones left out. */
+  loadQuoteStories?(ids: string[]): Promise<QuoteStory[]>;
+  insertQuoteCandidates?(rows: QuoteCandidateRow[]): Promise<void>;
 }
 
 export interface BriefHeadlinesDeps {
@@ -144,6 +168,8 @@ export interface BriefHeadlinesDeps {
   notify: (notice: EditionNotice) => Promise<void>;
   /** Emails the settings' vet_notify_ids. Optional so a run without it still works. */
   notifyVet?: (notice: VetNotice, recipientIds: string[]) => Promise<void>;
+  /** Lex's structured answer on the quote candidates, or null when the call failed. */
+  judgeQuotes?: (prompt: string) => Promise<unknown>;
 }
 
 export interface BriefHeadlinesResult {
@@ -297,6 +323,8 @@ export async function runBriefHeadlines(
   });
   await store.insertReviews(reviewRows);
 
+  const quote = input.settings.quote_of_the_day === false ? null : await pickQuote(edition.id, reviewRows, deps);
+
   const publisherOf = (row: ReviewRow) =>
     pending.find((p) => p.row.news_item_id === row.news_item_id && row.news_item_id)?.candidate?.publisher_name ?? '';
   const notice: EditionNotice = {
@@ -315,6 +343,7 @@ export async function runBriefHeadlines(
     toVet: reviewRows
       .filter((r) => r.site_host)
       .map((r) => ({ title: r.title ?? '', host: r.site_host!, platform: isPlatform(r, pending) })),
+    quote,
   };
 
   // Nothing eligible publishes as a stated quiet day, review mode or not:
@@ -361,6 +390,59 @@ export async function runBriefHeadlines(
     withheld: notice.withheld.length,
     dropped: notice.dropped.length,
   };
+}
+
+/**
+ * Finds, judges and records the day's quote candidates, from the stories Lex
+ * passed. Returns the chosen one for the team email, or null. Never throws:
+ * a quote is a nicety, and a failure here costs the quote, never the edition.
+ */
+async function pickQuote(
+  editionId: string,
+  reviews: ReviewRow[],
+  deps: BriefHeadlinesDeps,
+): Promise<EditionNotice['quote']> {
+  const { store, judgeQuotes } = deps;
+  if (!store.loadQuoteStories || !store.insertQuoteCandidates || !judgeQuotes) return null;
+  const passed = reviews.filter((r) => r.verdict === 'neutral' && r.news_item_id);
+  if (passed.length === 0) return null;
+  try {
+    const titles = new Map(passed.map((r) => [r.news_item_id!, r.title ?? '']));
+    const stories = (await store.loadQuoteStories([...titles.keys()])).map((s) => ({
+      ...s,
+      title: titles.get(s.newsItemId) || s.title,
+    }));
+    const candidates = findQuoteCandidates(stories);
+    if (candidates.length === 0) return null;
+
+    let raw: unknown = null;
+    try {
+      raw = await judgeQuotes(buildQuotePrompt(candidates, stories));
+    } catch (err) {
+      log.warn({ err }, 'quote judging failed, no quote today');
+      raw = null; // every candidate set aside below: fail closed
+    }
+    const decisions = decideQuotes(raw, candidates, stories);
+    await store.insertQuoteCandidates(
+      decisions.map((d) => ({
+        edition_id: editionId,
+        news_item_id: d.candidate.newsItemId,
+        quote_text: d.candidate.text,
+        speaker_name: d.speakerName,
+        speaker_role: d.speakerRole,
+        compliance_class: d.complianceClass,
+        notes: d.notes,
+        verdict: d.verdict,
+      })),
+    );
+    const chosen = decisions.find((d) => d.verdict === 'chosen');
+    return chosen
+      ? { text: chosen.candidate.text, speaker: chosen.speakerName ?? '', title: titles.get(chosen.candidate.newsItemId) ?? '' }
+      : null;
+  } catch (err) {
+    log.error({ err, editionId }, 'quote of the day failed, edition goes on without one');
+    return null;
+  }
 }
 
 function hostOf(candidate: LoadedCandidate): string | null {
