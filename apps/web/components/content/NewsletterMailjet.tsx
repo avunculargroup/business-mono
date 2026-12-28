@@ -157,7 +157,7 @@ export function NewsletterMailjet({ run, edition, Steps }: Props) {
             <>
               <p className={styles.quiet}>
                 {run.mailjet_handed_off_at ? `Last made ${sendTimeLabel(new Date(run.mailjet_handed_off_at))}. ` : ''}
-                If the email&apos;s design or From name has changed since, update the draft. It sends nothing, so send a new test after.
+                If the email&apos;s design, From name or list has changed since, update the draft. It sends nothing, so send a new test after.
               </p>
               {run.mailjet_handoff_error && <p className={styles.reason}>{run.mailjet_handoff_error}</p>}
               <div>
