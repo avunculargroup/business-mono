@@ -106,6 +106,33 @@ export interface SubscriberEmailInput {
   fromBts?: FromBts | null;
   /** The Bitcoin block height to show beside the date, when known. */
   blockHeight?: number | null;
+  /** The feature image the director picked in HQ, under the masthead. */
+  featureImage?: FeatureImage | null;
+}
+
+/** newsletter_runs.feature_image, as HQ saves it. */
+export interface FeatureImage {
+  /** Our copy, in the public newsletter-images bucket. */
+  url: string;
+  /** The publisher, for the credit line ("The Block"). */
+  credit?: string | null;
+  /** The article the picture came from. */
+  credit_url?: string | null;
+  /** The story it illustrates, for the picture's alt text. */
+  story_title?: string | null;
+}
+
+/** A feature image the email can show: our own https copy only. */
+export function usableFeatureImage(raw: unknown): FeatureImage | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const image = raw as Partial<FeatureImage>;
+  if (typeof image.url !== 'string' || !safeHref(image.url) || !image.url.startsWith('https://')) return null;
+  return {
+    url: image.url,
+    credit: typeof image.credit === 'string' ? image.credit.trim() || null : null,
+    credit_url: typeof image.credit_url === 'string' && safeHref(image.credit_url) ? image.credit_url : null,
+    story_title: typeof image.story_title === 'string' ? image.story_title.trim() || null : null,
+  };
 }
 
 /**
@@ -206,6 +233,24 @@ ${
 }
 </td></tr>`;
 
+  // The feature image runs the full width of the email under the band, with
+  // a credit to its publisher beneath it.
+  const feature = usableFeatureImage(input.featureImage);
+  const credit = feature?.credit
+    ? feature.credit_url
+      ? `<a href="${escapeHtml(feature.credit_url)}" style="color:${C.textTertiary};text-decoration:underline;">${escapeHtml(feature.credit)}</a>`
+      : escapeHtml(feature.credit)
+    : '';
+  const featureRows = feature
+    ? `<tr><td style="padding:0;font-size:0;line-height:0;"><img src="${escapeHtml(feature.url)}" alt="${escapeHtml(
+        feature.story_title ?? '',
+      )}" width="600" style="display:block;width:100%;max-width:600px;height:auto;border:0;" /></td></tr>${
+        credit
+          ? `<tr><td style="padding:8px 28px 0 28px;font-family:${FONT_BODY};font-size:${T.xs};line-height:1.4;color:${C.textTertiary};">Picture: ${credit}</td></tr>`
+          : ''
+      }`
+    : '';
+
   // The footer: the BTS logo, the company's name and its details, centred.
   const details = [
     company.abn ? `ABN ${escapeHtml(company.abn)}` : '',
@@ -239,7 +284,7 @@ ${button(fromBtsUrl!, fromBtsLabel)}
     subject,
     preheader,
     company,
-    banner,
+    banner: banner + featureRows,
     footer,
     rows: `<tr><td>${draftToHtml(body, { look: 'issue', storyMarkUrl: STORY_MARK_URL })}</td></tr>${slot}${noticeHtml}${preferences}`,
   });

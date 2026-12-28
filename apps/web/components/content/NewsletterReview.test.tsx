@@ -22,6 +22,10 @@ function builder(table: string) {
   return b;
 }
 
+vi.mock('@/app/actions/newsletterFeatureImage', () => ({
+  loadFeatureImages: vi.fn(async () => ({ success: true, gallery: { options: [], picked: null, locked: null } })),
+  pickFeatureImage: vi.fn(),
+}));
 vi.mock('@/lib/supabase/browser', () => ({
   createClient: () => ({ from: (table: string) => builder(table) }),
 }));

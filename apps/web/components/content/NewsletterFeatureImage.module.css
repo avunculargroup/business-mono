@@ -1,0 +1,124 @@
+/* The feature image card in the newsletter review: the picture picked, large,
+   over a gallery of the issue's story pictures to pick from. */
+
+.chosen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.chosenImage {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-subtle);
+}
+
+.credit {
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.tile:disabled {
+  cursor: default;
+}
+
+.thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-subtle);
+  outline: 1px solid var(--color-border);
+  outline-offset: -1px;
+  transition: outline-color 120ms ease, opacity 120ms ease;
+}
+
+.tile:hover:not(:disabled) .thumb {
+  outline-color: var(--color-accent);
+}
+
+.tile:focus-visible {
+  outline: none;
+}
+
+.tile:focus-visible .thumb {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.tile[aria-pressed='true'] .thumb {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.tile[data-busy] .thumb {
+  opacity: 0.5;
+}
+
+.none {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.tick {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-surface);
+  font-size: 13px;
+  line-height: 1;
+}
+
+.story {
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  color: var(--color-text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.source {
+  font-size: var(--text-xs);
+  color: var(--color-text-tertiary);
+}

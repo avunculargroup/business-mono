@@ -21,6 +21,7 @@ import {
 import { GATE_STATUSES, NOTICE_STATUSES, useNewsletterRun, type NewsletterRun } from './NewsletterRunProvider';
 import { NewsletterMailjet } from './NewsletterMailjet';
 import { NewsletterMailjetMissing } from './NewsletterMailjetMissing';
+import { NewsletterFeatureImage } from './NewsletterFeatureImage';
 import { NewsletterIssueBar } from './NewsletterIssueBar';
 import styles from './NewsletterReview.module.css';
 
@@ -372,6 +373,7 @@ function GateReview({ run, onSent }: { run: NewsletterRun; onSent: (decision: st
       {sections.length === 0 && run.gate_message && <p className={styles.message}>{readableGateMessage(run.gate_message)}</p>}
 
       <div className={styles.issue}>
+        <NewsletterFeatureImage workflowRunId={run.workflow_run_id} />
         {lead && (
           <div className={styles.card}>
             <span className={styles.sectionLabel}>As subscribers will see it</span>
