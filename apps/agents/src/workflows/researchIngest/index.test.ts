@@ -13,6 +13,19 @@ const lexGenerate = vi.fn();
 const rpcMock = vi.fn();
 const fetchAllMock = vi.fn();
 const embedTextsMock = vi.fn();
+/** Texts stored on research_documents rows before this run, by id. */
+const storedTexts = new Map<string, string>();
+/**
+ * The workflow stores each fetched text on its row and reads it back by id, so
+ * the stand-in reads it from what this run's fetch returned, then from
+ * `storedTexts` for a document that was unchanged.
+ */
+const loadDocumentTextMock = vi.fn(async (documentId: string) => {
+  const outcomes = (await fetchAllMock.mock.results.at(-1)?.value) as
+    | Array<{ documentId: string; text?: string }>
+    | undefined;
+  return outcomes?.find((o) => o.documentId === documentId)?.text ?? storedTexts.get(documentId) ?? null;
+});
 const tables = new Map<string, unknown[]>();
 const updates: Array<{ table: string; values: Record<string, unknown> }> = [];
 const upserts: Array<{ table: string; values: unknown; options: unknown }> = [];
@@ -24,9 +37,11 @@ vi.mock('../../config/model.js', () => ({ stepRequestContext: vi.fn((key: string
 vi.mock('./documents.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./documents.js')>()),
   fetchAll: fetchAllMock,
+  loadDocumentText: loadDocumentTextMock,
 }));
+const chunkTextMock = vi.fn((text: string) => (text ? [text] : []));
 vi.mock('../../lib/contentEmbeddings.js', () => ({
-  chunkText: (text: string) => (text ? [text] : []),
+  chunkText: (text: string) => chunkTextMock(text),
   embedTexts: embedTextsMock,
 }));
 
@@ -103,6 +118,7 @@ async function run(input: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   tables.clear();
+  storedTexts.clear();
   updates.length = 0;
   inserts.length = 0;
   upserts.length = 0;
@@ -629,5 +645,31 @@ describe('the subscriber summary draft', () => {
 describe('researchIngest recovery', () => {
   it('is never re-driven after a crash, so one crash cannot loop', () => {
     expect(researchIngestWorkflow.options?.autoRestartActiveRuns).toBe(false);
+  });
+});
+
+describe('memory', () => {
+  it('keeps no document text in the steps\' saved output', async () => {
+    // Every step's output is kept in the run's saved state. Text carried from
+    // step to step was held there once per step, and on 28 Dec 2026 a company
+    // with 31 filings ran the server out of memory.
+    const result = await run();
+
+    expect(result.status).toBe('success');
+    expect(JSON.stringify(result.steps)).not.toContain('inclusive of fees and expenses.');
+    expect(loadDocumentTextMock).toHaveBeenCalledWith('doc-1');
+  });
+
+  it('embeds a long document in batches, numbering chunks across them', async () => {
+    chunkTextMock.mockReturnValueOnce(Array.from({ length: 200 }, (_, i) => `chunk ${i}`));
+    embedTextsMock.mockImplementation(async (texts: string[]) => texts.map(() => [0.1]));
+
+    await run();
+
+    expect(embedTextsMock.mock.calls.map(([texts]) => (texts as string[]).length)).toEqual([96, 96, 8]);
+    const indexes = upserts
+      .filter((u) => u.table === 'document_chunks')
+      .flatMap((u) => (u.values as Array<{ chunk_index: number }>).map((row) => row.chunk_index));
+    expect(indexes).toEqual(Array.from({ length: 200 }, (_, i) => i));
   });
 });

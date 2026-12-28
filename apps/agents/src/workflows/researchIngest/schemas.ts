@@ -52,11 +52,17 @@ export const readingUnitSchema = z.object({
   sourceClass: z.string(),
 });
 
+/** A readable document as the steps pass it: everything but its text, which stays in the database. */
+export const readableRefSchema = readableDocumentSchema.omit({ text: true });
+
+/** A reading unit as the steps pass it: its text is read again from the document when needed. */
+export const unitRefSchema = readingUnitSchema.omit({ text: true });
+
 export const fetchSummarySchema = z.object({
   fetched: z.number(),
   unchanged: z.number(),
   failed: z.number(),
-  documents: z.array(readableDocumentSchema),
+  documents: z.array(readableRefSchema),
 });
 
 /**

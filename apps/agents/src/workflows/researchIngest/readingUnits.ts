@@ -96,12 +96,12 @@ export function unitsFor(
 }
 
 /** Units the ledger accepts, and the ones set aside with the class that kept them out. */
-export function admitUnits(
-  units: readonly ReadingUnit[],
+export function admitUnits<U extends Pick<ReadingUnit, 'sourceClass'>>(
+  units: readonly U[],
   acceptedClasses: ReadonlySet<string>,
-): { admitted: ReadingUnit[]; skipped: ReadingUnit[] } {
-  const admitted: ReadingUnit[] = [];
-  const skipped: ReadingUnit[] = [];
+): { admitted: U[]; skipped: U[] } {
+  const admitted: U[] = [];
+  const skipped: U[] = [];
   for (const unit of units) {
     (acceptedClasses.has(unit.sourceClass) ? admitted : skipped).push(unit);
   }

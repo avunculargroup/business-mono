@@ -1377,3 +1377,17 @@ Mastra took the interrupted runs over on each boot, ran out of memory again with
 after three restarts Railway stopped the service. A run lost to a crash is now left as it is,
 and the routine runs again at its next weekly time. No name moved. **Not done:** why one run
 needs more than the 512 MB heap is not yet fixed; it is the likelier cause for the next run.
+
+## December 2026 — document text stays in the database between steps
+
+The ingest's steps pass `readableRefSchema` and `unitRefSchema` (a document or reading unit
+without its text) in place of `readableDocumentSchema` and `readingUnitSchema`. The fetch step
+stores each text on `research_documents.full_text` as before, and `chunk_and_embed`,
+`split_sections`, `extract_events` and `validate_numerics` each read it back with
+`loadDocumentText`, one document at a time; a unit's text is rebuilt from its document and its
+stored section, which gives the same split. Embedding goes in batches of 96 chunks. Before this,
+every step's output carried every document's full text, and each step's output is kept in the
+run's saved state; Block's 31 filings (about 4M characters) took the 28 Dec run past the 512 MB
+heap. A fetched text that fails to store now counts as a failed document rather than being read
+from memory. **Not done:** a PDF is still parsed whole, and `fetchAll` still holds one company's
+texts until the fetch step has stored them.
