@@ -22,6 +22,7 @@ import {
 } from './retrieval.js';
 import { coerceToSchema } from './coerce.js';
 import { applyIssueEdit } from './editing.js';
+import { parseIssue, pastProseBrief, pastStoriesBrief, repeatedPhrases, type PastIssue } from './recentIssues.js';
 import { assembleNewsletter, countWords, overLengthStoryIds, type CompanyVars } from './assembly.js';
 import {
   buildGate1Message,
@@ -78,18 +79,43 @@ function linksFor(stories: StoryCandidate[]): Record<string, SourceLink[]> {
   return furtherReadingByStory(stories);
 }
 
-// Issues checked for repeated stories: the last two cover a fortnight of a
-// weekly newsletter, the gap Carri flagged repeats across.
+// Issues checked for repeated stories and wording: the last two cover a
+// fortnight of a weekly newsletter, the gap Carri flagged repeats across, and
+// "the previous couple" Chris asked for (28 Dec 2026).
 const RECENT_ISSUES_CHECKED = 2;
 
-async function fetchRecentIssues(): Promise<string[]> {
-  const { data } = await supabase
-    .from('content_items')
-    .select('body')
-    .eq('type', 'newsletter')
-    .order('created_at', { ascending: false })
-    .limit(RECENT_ISSUES_CHECKED);
-  return ((data ?? []) as Array<{ body: string | null }>).map((r) => r.body ?? '').filter(Boolean);
+/**
+ * The markdown of the publication's last couple of issues, newest first. Only
+ * the same publication's (an old BTS Monthly Briefing isn't The Treasury
+ * Note's), and never a discarded one. Best-effort: on an error, none.
+ */
+async function fetchRecentIssues(input: NewsletterInput): Promise<string[]> {
+  try {
+    const name = input.publicationName?.trim();
+    let query = supabase
+      .from('newsletter_runs')
+      .select('content_item_id')
+      .not('content_item_id', 'is', null)
+      .is('discarded_at', null)
+      .order('started_at', { ascending: false })
+      .limit(RECENT_ISSUES_CHECKED);
+    query = name ? query.eq('publication_name', name) : query.is('publication_name', null);
+    const { data: runs } = await query;
+    const ids = ((runs ?? []) as Array<{ content_item_id: string | null }>)
+      .map((r) => r.content_item_id)
+      .filter((id): id is string => !!id);
+    if (ids.length === 0) return [];
+    const { data } = await supabase.from('content_items').select('id, body').in('id', ids);
+    const byId = new Map(((data ?? []) as Array<{ id: string; body: string | null }>).map((r) => [r.id, r.body ?? '']));
+    return ids.map((id) => byId.get(id) ?? '').filter(Boolean);
+  } catch (err) {
+    log.warn({ err }, 'could not load recent issues (continuing without them)');
+    return [];
+  }
+}
+
+async function loadPastIssues(input: NewsletterInput): Promise<PastIssue[]> {
+  return (await fetchRecentIssues(input)).map(parseIssue);
 }
 
 async function fetchBrandTone(): Promise<string> {
@@ -175,7 +201,7 @@ const retrieveStep = createStep({
       [...newsHits.map(newsHitToRankable), ...contentHits.map(contentHitToRankable)],
       input.timeRange,
     );
-    const pool = excludeRecentlyUsed(ranked, await fetchRecentIssues());
+    const pool = excludeRecentlyUsed(ranked, await fetchRecentIssues(input));
     return { input, pool };
   },
 });
@@ -195,7 +221,10 @@ const selectStoriesStep = createStep({
   execute: async ({ inputData, runId }) => {
     const { input, pool } = inputData;
     await setWorkflowProgress(runId, 'select_stories', 'Rex is selecting stories…');
-    const tone = await fetchBrandTone();
+    const [tone, past] = await Promise.all([fetchBrandTone(), loadPastIssues(input)]);
+    const pastStories = past.length
+      ? `\n\nStories in the last ${past.length === 1 ? 'issue' : `${past.length} issues`}, which readers have already had:\n${pastStoriesBrief(past)}\n`
+      : '';
 
     const prompt = `You are selecting stories for the BTS newsletter.
 
@@ -208,12 +237,17 @@ ${tone || '(none on file — apply plain, confident, no-hype BTS voice)'}
 
 Retrieved content pool (most relevant first). This is news-led: items with source_table "news_items" are external Bitcoin news (the primary source, each with a url); "content_items" and "interactions" are BTS's own internal content and client conversations that can add an internal angle or supporting data.
 ${JSON.stringify(pool, null, 2)}
-
+${pastStories}
 Your tasks:
 1. Cluster related items into coherent story angles, leading with the news and layering internal context where it strengthens the story.
 2. Score each candidate on relevance, timeliness, and completeness of available data.
 3. Flag stories that are relevant but thin on supporting data (needs_research = true) and suggest research_queries.
-4. Produce ${input.storyCount + 2} candidates and recommend the best ${input.storyCount}.
+4. Produce ${input.storyCount + 2} candidates and recommend the best ${input.storyCount}.${
+      past.length
+        ? `
+5. Don't repeat a story from the recent issues above. Only bring one back if something materially new has happened since; then angle it as the update, and say in rex_rationale what's new.`
+        : ''
+    }
 
 Use the item ids in source_ids (and the news urls when citing). Only list an item in a story's source_ids when that story is about it: the issue shows those items' links as the story's Further reading. If no news item fits a story, leave the news out of its source_ids rather than borrowing one from another story. Generate a unique story_id for each candidate.`;
 
@@ -406,10 +440,20 @@ const NO_TOOL_INSTRUCTION =
 
 const DRAFT_ATTEMPTS = 2;
 
+/** The drafting prompts' note on the last couple of issues' wording. */
+function pastWordingNote(past: PastIssue[]): string {
+  if (past.length === 0) return '';
+  return `Recent issues, which readers have already read. Don't reuse their openings, phrases, metaphors or framing, and don't retell their stories: say things freshly.
+${pastProseBrief(past)}
+
+`;
+}
+
 async function draftStory(
   story: StoryCandidate,
   note: ResearchNote | undefined,
   input: NewsletterInput,
+  past: PastIssue[] = [],
 ): Promise<StoryDraft> {
   const prompt = `Draft one newsletter story in BTS brand voice.
 
@@ -426,7 +470,7 @@ Hard constraints: "Bitcoin" (capital B) = network/protocol; "bitcoin" (lowercase
 
 Voice: ${voiceFor(input)}
 
-${NO_TOOL_INSTRUCTION}`;
+${pastWordingNote(past)}${NO_TOOL_INSTRUCTION}`;
 
   const fallback: StoryDraft = {
     story_id: story.story_id,
@@ -442,9 +486,8 @@ ${NO_TOOL_INSTRUCTION}`;
   // A draft can come back unusable (25 Dec 2026: all five stories empty, with
   // nothing logged). Log the answer and try once more before giving up; an
   // empty body then reaches the gate as "draft missing".
-  let draft = fallback;
-  for (let attempt = 1; attempt <= DRAFT_ATTEMPTS; attempt++) {
-    const response = await charlie.generate([{ role: 'user', content: prompt }], {
+  const generate = async (content: string): Promise<StoryDraft | null> => {
+    const response = await charlie.generate([{ role: 'user', content }], {
       requestContext: stepRequestContext('newsletter.draft_generation'),
       modelSettings: { maxOutputTokens: CHARLIE_NEWSLETTER_MAX_OUTPUT_TOKENS },
       structuredOutput: {
@@ -453,13 +496,33 @@ ${NO_TOOL_INSTRUCTION}`;
         fallbackValue: fallback,
       },
     });
-    draft = coerceToSchema(storyDraftSchema, response.object ?? fallback);
-    if (!response.usedFallbackValue && draft.body.trim()) break;
-    log.warn(
-      { step: 'draft_generation', storyId: story.story_id, attempt, ...answerPreview(response) },
-      'unusable model answer',
-    );
-    draft = fallback;
+    const answer = coerceToSchema(storyDraftSchema, response.object ?? fallback);
+    if (!response.usedFallbackValue && answer.body.trim()) return answer;
+    log.warn({ step: 'draft_generation', storyId: story.story_id, ...answerPreview(response) }, 'unusable model answer');
+    return null;
+  };
+
+  let draft = fallback;
+  for (let attempt = 1; attempt <= DRAFT_ATTEMPTS; attempt++) {
+    const answer = await generate(prompt);
+    if (answer) {
+      draft = answer;
+      break;
+    }
+  }
+
+  // Wording the draft still shares with a recent issue goes back to Charlie
+  // once, by name. The rewrite stands only if it repeats less.
+  const repeats = draft.body.trim() ? repeatedPhrases(draft.body, past) : [];
+  if (repeats.length > 0) {
+    const rewrite = await generate(`${prompt}
+
+Your earlier draft is below. These phrases also appeared in a recent issue; rephrase each one and keep the rest:
+${repeats.map((p) => `- "${p}"`).join('\n')}
+
+Earlier draft:
+${draft.body}`);
+    if (rewrite && repeatedPhrases(rewrite.body, past).length < repeats.length) draft = rewrite;
   }
   return { ...draft, story_id: story.story_id, word_count: countWords(draft.body) };
 }
@@ -482,20 +545,23 @@ const draftStep = createStep({
     const { input, approvedStories, researchNotes } = inputData;
     await setWorkflowProgress(runId, 'draft_generation', 'Charlie is drafting the newsletter…');
     const notesById = new Map(researchNotes.map((n) => [n.story_id, n]));
+    const past = await loadPastIssues(input);
 
     // Stories drafted in parallel; intro/outro generated alongside.
     const [drafts, introOutro] = await Promise.all([
-      Promise.all(approvedStories.map((s) => draftStory(s, notesById.get(s.story_id), input))),
+      Promise.all(approvedStories.map((s) => draftStory(s, notesById.get(s.story_id), input, past))),
       (async () => {
         const prompt = `Write a brief newsletter intro and outro in BTS brand voice.
 
 Audience: ${audienceFor(input)}
 This issue's stories: ${JSON.stringify(approvedStories.map((s) => s.working_title))}
 
-intro: 60–80 words, sets the editorial tone for the issue ("From the team").
+intro: 60–80 words that open the issue and set its editorial tone. It runs straight under the masthead, so give it no heading and don't open with "From the team" or a greeting.
 outro: a brief sign-off.
 
-No exclamation marks. Voice: ${voiceFor(input)} ${NO_TOOL_INSTRUCTION}`;
+No exclamation marks. Voice: ${voiceFor(input)}
+
+${pastWordingNote(past)}${NO_TOOL_INSTRUCTION}`;
         const response = await charlie.generate([{ role: 'user', content: prompt }], {
           requestContext: stepRequestContext('newsletter.draft_generation'),
           modelSettings: { maxOutputTokens: CHARLIE_NEWSLETTER_MAX_OUTPUT_TOKENS },
@@ -514,7 +580,7 @@ No exclamation marks. Voice: ${voiceFor(input)} ${NO_TOOL_INSTRUCTION}`;
 });
 
 // ── Step 6: Editorial review (Editor, parallel) ──────────────────────────────
-async function reviewDraft(draft: StoryDraft, input: NewsletterInput): Promise<ReviewedStory> {
+async function reviewDraft(draft: StoryDraft, input: NewsletterInput, past: PastIssue[] = []): Promise<ReviewedStory> {
   // Nothing to review. Asked anyway, the editor writes a story from the title
   // alone, with figures nobody checked (25 Dec 2026).
   if (!draft.body.trim()) {
@@ -537,7 +603,12 @@ Draft body:
 ${draft.body}
 
 Charlie's note: ${draft.charlie_note}
-
+${(() => {
+  const repeats = repeatedPhrases(draft.body, past);
+  return repeats.length
+    ? `\nThese phrases also appeared in a recent issue, which readers have already read. Count reuse against voice_match, and rephrase them in any revised_draft:\n${repeats.map((p) => `- "${p}"`).join('\n')}\n`
+    : '';
+})()}
 Score every rubric dimension, decide passes_gate (voice_match >= 7 AND audience_fit >= 7), give a specific critique, and — only if it fails — supply a revised_draft that fixes the problems.`;
 
   const fallback: EditorialReview = {
@@ -604,7 +675,8 @@ const reviewStep = createStep({
   execute: async ({ inputData, runId }) => {
     const { input, approvedStories, researchNotes, drafts, introOutro } = inputData;
     await setWorkflowProgress(runId, 'editorial_review', 'Editorial review in progress…');
-    const reviewed = await Promise.all(drafts.map((d) => reviewDraft(d, input)));
+    const past = await loadPastIssues(input);
+    const reviewed = await Promise.all(drafts.map((d) => reviewDraft(d, input, past)));
     return { input, approvedStories, researchNotes, reviewed, introOutro };
   },
 });
@@ -773,12 +845,14 @@ const gate2Step = createStep({
         if (story) {
           // Re-draft just this story with the human's instruction, then re-review.
           await setWorkflowProgress(runId, 'gate2', `Revising story ${resumeData.storyNumber}…`);
+          const past = await loadPastIssues(input);
           const revisedDraft = await draftStory(
             { ...story, key_points: [...story.key_points, `Human revision: ${resumeData.instruction}`] },
             note,
             input,
+            past,
           );
-          const reReviewed = await reviewDraft(revisedDraft, input);
+          const reReviewed = await reviewDraft(revisedDraft, input, past);
           reviewed = reviewed.map((s, i) => (i === idx ? reReviewed : s));
           await reassemble();
         }
