@@ -88,8 +88,13 @@ describe('handOffToMailjet', () => {
 
     expect(createDraft).toHaveBeenCalledTimes(1);
     expect(deps.syncTokens).toHaveBeenCalledWith(config);
-    const [, draft] = createDraft.mock.calls[0] as unknown as [unknown, { subject: string; html: string; text: string }];
+    const [, draft] = createDraft.mock.calls[0] as unknown as [
+      unknown,
+      { subject: string; senderName: string; html: string; text: string },
+    ];
     expect(draft.subject).toBe('The Treasury Note — 5 January 2027');
+    // Readers know the sender as BTS; the issue keeps its own name in the masthead.
+    expect(draft.senderName).toBe('Bitcoin Treasury Solutions');
     expect(draft.html).toContain(UNSUBSCRIBE_URL);
     expect(draft.html).toContain('Bitcoin for Australian balance sheets');
 
@@ -137,6 +142,7 @@ describe('refreshMailjetDraft', () => {
     expect(updateDraft).toHaveBeenCalledWith(config, '987', {
       html: expect.stringContaining('Bitcoin for Australian balance sheets'),
       text: expect.any(String),
+      senderName: 'Bitcoin Treasury Solutions',
     });
     expect(notify).not.toHaveBeenCalled();
     const calls = db.__buildersFor('newsletter_runs').flatMap((b) => b.update.mock.calls.map((c) => c[0]));
