@@ -6,6 +6,15 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-27 — Seven more law and rulings drafts
+
+`20261227230000_client_law_more_drafts.sql` seeds seven draft entries, each with its official
+source opened on 27 Dec 2026: the Digital Assets Framework Act 2026 (not yet in force), schedule 2
+of the Treasury Laws Amendment (2022 Measures No. 4) Act 2023, SIS Act s 66, TD 2014/26, TD
+2014/28, Poulton v Conrad (on appeal to the High Court) and ASIC v Bit Trade. Data only. Inserts
+skip a slug or source that already exists. None has a standing check yet, so none can publish
+until one is recorded on `/compliance`.
+
 ## 2026-12-27 — A quote of the day in the Brief
 
 `20261227220000_brief_quote_of_the_day.sql` adds `brief_quote_candidates` (team only) and
