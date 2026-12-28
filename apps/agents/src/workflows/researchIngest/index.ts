@@ -900,6 +900,11 @@ export const researchIngestWorkflow = createWorkflow({
   id: 'researchIngest',
   inputSchema: researchIngestInputSchema,
   outputSchema: researchIngestOutputSchema,
+  // Never re-driven after a crash. On 28 Dec 2026 (07:00 Melbourne) the server
+  // ran out of memory mid-run; each restart took the run over, ran out of
+  // memory again within seconds, and after three restarts Railway stopped the
+  // service. A run lost to a crash waits for the routine's next week instead.
+  options: { autoRestartActiveRuns: false },
 })
   .then(resolveDocumentsStep)
   .then(fetchDocumentsStep)
