@@ -90,3 +90,18 @@ routes through Lex before it can be published.
   director at the approval wall) and logged to `agent_activity` under `lex`.
   Advisory only — the summary stays behind the publish-wall
   (`summary_status = 'proposed'`) until a human approves it.
+
+## Fourth use: Minute Library drafts
+
+Lex reviews every Library entry Charlie drafts from a founder's brief
+(`apps/agents/src/workflows/libraryDraft/`). Same persona and content-review verdict shape
+(`complianceVerdictSchema`). Prompt: `workflows/libraryDraft/prompts.ts → buildDraftLexPrompt`,
+which reads SMSF sections more strictly, because an individual trustee is more likely than a CFO
+to take a general fact as a statement about their own fund.
+
+- Model resolves via the `library_draft.compliance_check` step scope first, then `lex`.
+  Fail-safe: on error the verdict is `passes:false`.
+- The verdict is stored on `client_library_entries.lex_verdict`, shown beside the draft in the
+  `/compliance` queue, and logged to `agent_activity` under `lex` as `auto`. Advisory only: the
+  entry stays `lex_review` until a founder records a review.
+

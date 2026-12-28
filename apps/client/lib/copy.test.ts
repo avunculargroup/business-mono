@@ -3,6 +3,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { COPY_LINT_RULES } from '@platform/shared';
 
 /**
  * The copy lint: constructions Minute's copy does not use.
@@ -27,14 +28,9 @@ const APP_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SOURCE_DIRS = ['app', 'components', 'lib'];
 const SKIP_DIRS = new Set(['node_modules', '.next']);
 
-const BANNED: { name: string; pattern: RegExp }[] = [
-  { name: '"not X but Y"', pattern: /\b(?:not|\w+n't)\s[^.;:!?]{0,80}?\bbut\b/i },
-  { name: '"rather than"', pattern: /\brather than\b/i },
-  { name: '"nothing here is"', pattern: /\bnothing here(?: is|'s)\b/i },
-  { name: 'talk of narrators', pattern: /\bnarrat(?:or|ors|ion|ions|ed|es|e|ing)\b/i },
-  { name: 'talk of materiality floors', pattern: /\bmateriality floors?\b/i },
-  { name: 'talk of series', pattern: /\bseries\b/i },
-];
+// The rules themselves live in @platform/shared, so the Library drafting
+// pipeline checks drafts against the same list this test enforces.
+const BANNED = COPY_LINT_RULES;
 
 /**
  * Copy that breaks a rule and is staying for now, each with its reason. Keep

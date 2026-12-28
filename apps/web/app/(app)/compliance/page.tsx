@@ -11,6 +11,7 @@ import { ReviewQueue, type QueueItem } from './ReviewQueue';
 import { CompanyProfileForm } from './CompanyProfileForm';
 import { DocumentList, type DocumentRow } from './DocumentList';
 import { LibrarySections, type LibrarySectionRow } from './LibrarySections';
+import { toDraftChecks } from '@/lib/compliance/draftChecks';
 import { GlossaryEntries, type GlossaryEntryRow } from './GlossaryEntries';
 import { LawEntries, type LawEntryRow } from './LawEntries';
 import styles from './compliance.module.css';
@@ -56,6 +57,18 @@ type LibraryRow = {
   status: string;
   lex_reviewed_at: string | null;
   review_due_date: string | null;
+  lex_verdict: unknown;
+  copy_flags: unknown;
+  draft_sources: unknown;
+};
+
+type LibraryBriefRecord = {
+  id: string;
+  section_id: string;
+  title: string;
+  status: string;
+  error: string | null;
+  created_at: string;
 };
 
 type GlossaryRecord = {
@@ -150,6 +163,7 @@ export default async function CompliancePage() {
     glossaryLinks,
     law,
     lawSources,
+    libraryBriefs,
   ] = await Promise.all([
     supabase
       .from('prepare_templates')
@@ -158,7 +172,9 @@ export default async function CompliancePage() {
       ),
     supabase
       .from('client_library_entries')
-      .select('id, section_id, slug, title, body, status, lex_reviewed_at, review_due_date'),
+      .select(
+        'id, section_id, slug, title, body, status, lex_reviewed_at, review_due_date, lex_verdict, copy_flags, draft_sources',
+      ),
     supabase
       .from('client_library_sections')
       .select('id, key, title, client_type, sort_order'),
@@ -193,6 +209,12 @@ export default async function CompliancePage() {
     supabase
       .from('client_law_sources')
       .select('id, entry_id, title, url, source_name, is_primary, sort_order'),
+    // Drafted briefs are already in the queue as entries, so only the ones
+    // still on their way, or stuck, are read.
+    supabase
+      .from('client_library_briefs')
+      .select('id, section_id, title, status, error, created_at')
+      .in('status', ['pending', 'drafting', 'failed']),
   ]);
 
   const generationRows = ((generations.data ?? []) as Array<{
@@ -242,6 +264,7 @@ export default async function CompliancePage() {
       kind: 'library' as const,
       detail: 'Library entry',
       body: row.body,
+      checks: toDraftChecks(row),
     })),
     ...glossaryRows.map((row) => ({
       ...toReviewable({ ...row, title: row.term }),
@@ -327,6 +350,15 @@ export default async function CompliancePage() {
           title: entry.title,
           status: entry.status,
         })),
+      briefs: ((libraryBriefs.data ?? []) as LibraryBriefRecord[])
+        .filter((brief) => brief.section_id === section.id)
+        .sort((a, b) => a.created_at.localeCompare(b.created_at))
+        .map((brief) => ({
+          id: brief.id,
+          title: brief.title,
+          status: brief.status,
+          error: brief.error,
+        })),
     }));
 
   const awaiting = sortQueue(items.filter(isAwaitingReview));
@@ -345,6 +377,7 @@ export default async function CompliancePage() {
     ?? glossaryLinks.error?.message
     ?? law.error?.message
     ?? lawSources.error?.message
+    ?? libraryBriefs.error?.message
     ?? profileRow.error?.message
     ?? null;
 

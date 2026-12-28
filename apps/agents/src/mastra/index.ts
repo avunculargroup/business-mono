@@ -42,6 +42,7 @@ import { startStrategyGateWebListener } from '../listeners/strategyGateWeb.js';
 import { startComplianceRecheckListener } from '../listeners/complianceRecheck.js';
 import { startPodcastActionListener } from '../listeners/podcastActionListener.js';
 import { startLibraryQuestionListener } from '../listeners/libraryQuestionListener.js';
+import { startLibraryBriefListener } from '../listeners/libraryBriefListener.js';
 import { startFeedbackDistillListener } from '../listeners/feedbackDistillListener.js';
 import { startMarketReportFeedbackListener } from '../listeners/marketReportFeedbackListener.js';
 import { startContentImageRequestListener } from '../listeners/contentImageRequestListener.js';
@@ -276,6 +277,12 @@ startPodcastActionListener();
 // retrieves transcript segments + synthesises a cited answer, Lex reviews it.
 // Same web→DB→agents pattern; includes a startup sweep for questions missed while down.
 startLibraryQuestionListener();
+
+// Draft Minute Library entries from founder briefs (written by /compliance):
+// Charlie drafts from the brief's sources, the copy check and Lex run, and the
+// draft waits in the review queue. Same web→DB→agents pattern, with a startup
+// sweep for briefs added while down.
+startLibraryBriefListener();
 
 // Distill founder feedback on social drafts (written by /content/[id]) into
 // durable per-account guidelines that every future generation injects. Same

@@ -133,3 +133,83 @@ export async function updateLibraryEntryBody(id: string, body: string) {
   revalidatePath('/compliance');
   return { success: true };
 }
+
+/** The most sources one brief can carry, matching the table's CHECK. */
+const MAX_BRIEF_SOURCES = 8;
+
+/**
+ * Ask Charlie to draft an entry.
+ *
+ * Inserts a `client_library_briefs` row as 'pending'; the agents server's
+ * libraryBriefListener picks it up, drafts from the sources, runs the copy
+ * check and Lex, and writes the draft to the review queue as 'lex_review'.
+ * Nothing here publishes.
+ *
+ * The sources are the curation. Charlie drafts from what these pages say and
+ * nothing else, so each one has to be a full https address it can read.
+ */
+export async function requestLibraryDraft(input: {
+  sectionId: string;
+  title: string;
+  scope: string;
+  sourceUrls: string[];
+}) {
+  const auth = await getAuthedClient();
+  if (!auth.ok) return { error: auth.error };
+
+  const title = input.title.trim();
+  const scope = input.scope.trim();
+  const sourceUrls = [...new Set(input.sourceUrls.map((url) => url.trim()).filter(Boolean))];
+
+  if (!title) return { error: 'Give the entry a working title.' };
+  if (!scope) return { error: 'Say what the entry should cover.' };
+  if (sourceUrls.length === 0) return { error: 'Add at least one source for Charlie to draft from.' };
+  if (sourceUrls.length > MAX_BRIEF_SOURCES) {
+    return { error: `A brief can carry ${MAX_BRIEF_SOURCES} sources at most.` };
+  }
+  const bad = sourceUrls.find((url) => !isHttpsUrl(url));
+  if (bad) return { error: `${bad} is not a full https address.` };
+
+  const { error } = await auth.supabase.from('client_library_briefs').insert({
+    section_id: input.sectionId,
+    title,
+    scope,
+    source_urls: sourceUrls,
+    requested_by: auth.user.id,
+    status: 'pending',
+  });
+
+  if (error) return { error: humanizeError(error) };
+
+  revalidatePath('/compliance');
+  return { success: true };
+}
+
+/** Send a failed brief back to Charlie, unchanged. */
+export async function retryLibraryBrief(id: string) {
+  const auth = await getAuthedClient();
+  if (!auth.ok) return { error: auth.error };
+
+  // Only a failed brief: one that is drafting or drafted is not a retry.
+  const { data, error } = await auth.supabase
+    .from('client_library_briefs')
+    .update({ status: 'pending', error: null, completed_at: null })
+    .eq('id', id)
+    .eq('status', 'failed')
+    .select('id');
+
+  if (error) return { error: humanizeError(error) };
+  if (!data || data.length === 0) return { error: 'That brief is no longer waiting to be tried again.' };
+
+  revalidatePath('/compliance');
+  return { success: true };
+}
+
+function isHttpsUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.hostname.includes('.');
+  } catch {
+    return false;
+  }
+}

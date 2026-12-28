@@ -1590,3 +1590,34 @@ workflows is a launch plan row for March. Mockups: the canvas "Minute law and ru
 - **Not done.** Trustee minutes have no section that takes citations, so law cannot be cited in
   one yet; that is a template change and a Lex review. Agent workflows for drafting and standing
   checks wait for the launch plan row.
+
+### 2026-12-28 — The Library drafting queue
+
+The launch plan's "Library drafting pipeline" row (Phase 1): Charlie drafts from curated
+sources, Lex classifies, a founder clears each entry from a review queue. The Library had 8
+entries and no way to draft one but typing it into `/compliance`.
+
+- **Briefs.** `client_library_briefs` (migration `20261228100000`): a section, a working title,
+  what to cover and one to eight https sources. A founder writes one with "Draft with Charlie"
+  under a section on `/compliance`. The sources are the curation: Charlie drafts from what those
+  pages say and nothing else.
+- **Drafting.** `libraryBriefListener` claims a pending brief over Realtime (same web → DB →
+  agents pattern as `library_questions`, with a startup sweep), and
+  `workflows/libraryDraft` reads each source through `fetch_url`, has Charlie draft in the
+  existing entries' shape (`library_draft.write`), runs the copy check, then Lex
+  (`library_draft.compliance_check`, read more strictly for SMSF sections). The draft is written
+  to `client_library_entries` as `lex_review`, with `lex_verdict`, `copy_flags` and
+  `draft_sources` beside it. A source that cannot be read is recorded, not dropped; a brief with
+  no readable source, or a draft with no body, fails with a reason and a "Try again".
+- **The copy check.** `COPY_LINT_RULES` moved to `@platform/shared` (`minuteCopy.ts`), so the
+  build's copy lint and the draft check read one list, beside `WORDS_TO_AVOID` from naming.md.
+  Advisory, like Lex: a hit is shown, the founder decides.
+- **The queue.** A drafted entry shows Lex's verdict, its flags and suggested wording, the copy
+  check's hits and the sources it was drafted from, above the existing Edit body and Record
+  review buttons. Nothing changed about publication: `published_requires_lex_review` still makes
+  a named founder's review the precondition.
+- **Seeded.** Seven briefs (migration `20261228100100`), six for trustees and one for both
+  editions, all from ATO and AUSTRAC pages, taking the Library to 15 once cleared. They draft
+  as soon as the agents server sees them.
+- **Not done.** Sources are free-form https links. `client_law_source_hosts` already lists
+  official hosts, and gating brief sources on it would be one trigger, if founders want it.

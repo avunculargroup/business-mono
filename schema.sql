@@ -1723,6 +1723,17 @@ CREATE TABLE paywalled_domains (
 --     or a parent of it, must be listed; stamps host.
 --   trigger client_law_entries_publish_gate: publishing needs a primary source.
 --
+-- CLIENT LIBRARY BRIEFS (migration: 20261228100000_client_library_briefs)
+-- The Library drafting queue. A founder writes a brief on /compliance;
+-- libraryBriefListener has Charlie draft it from its sources, runs the copy
+-- check and Lex, and writes a lex_review entry. Nothing here publishes.
+--   client_library_briefs(id, section_id CASCADE, title, scope, source_urls[]
+--     (1 to 8, each https), status pending|drafting|drafted|failed, error,
+--     entry_id SET NULL, requested_by, timestamps, completed_at). Team only.
+--     In the supabase_realtime publication.
+--   client_library_entries gains brief_id, lex_verdict jsonb, copy_flags jsonb
+--     and draft_sources jsonb: what the reviewer sees beside a drafted entry.
+--
 -- BRIEF HEADLINE ACTIONS (migration: 20261224070000_brief_headline_actions;
 -- SECURITY INVOKER, revoked from anon)
 --   brief_headline_reviews.title: the cleaned title Lex judged

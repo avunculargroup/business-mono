@@ -1730,16 +1730,88 @@ export type Database = {
           },
         ]
       }
+      client_library_briefs: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          entry_id: string | null
+          error: string | null
+          id: string
+          requested_by: string | null
+          scope: string
+          section_id: string
+          source_urls: string[]
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          entry_id?: string | null
+          error?: string | null
+          id?: string
+          requested_by?: string | null
+          scope: string
+          section_id: string
+          source_urls: string[]
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          entry_id?: string | null
+          error?: string | null
+          id?: string
+          requested_by?: string | null
+          scope?: string
+          section_id?: string
+          source_urls?: string[]
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_library_briefs_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "client_library_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_library_briefs_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_library_briefs_section_id_fkey"
+            columns: ["section_id"]
+            isOneToOne: false
+            referencedRelation: "client_library_sections"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       client_library_entries: {
         Row: {
           body: string
+          brief_id: string | null
+          copy_flags: Json | null
           created_at: string
           created_by: string | null
+          draft_sources: Json | null
           id: string
           last_reviewed_at: string | null
           lex_notes: string | null
           lex_reviewed_at: string | null
           lex_reviewed_by: string | null
+          lex_verdict: Json | null
           regulatory_references: string[]
           review_due_date: string | null
           section_id: string
@@ -1752,13 +1824,17 @@ export type Database = {
         ComputedFields: never
         Insert: {
           body: string
+          brief_id?: string | null
+          copy_flags?: Json | null
           created_at?: string
           created_by?: string | null
+          draft_sources?: Json | null
           id?: string
           last_reviewed_at?: string | null
           lex_notes?: string | null
           lex_reviewed_at?: string | null
           lex_reviewed_by?: string | null
+          lex_verdict?: Json | null
           regulatory_references?: string[]
           review_due_date?: string | null
           section_id: string
@@ -1770,13 +1846,17 @@ export type Database = {
         }
         Update: {
           body?: string
+          brief_id?: string | null
+          copy_flags?: Json | null
           created_at?: string
           created_by?: string | null
+          draft_sources?: Json | null
           id?: string
           last_reviewed_at?: string | null
           lex_notes?: string | null
           lex_reviewed_at?: string | null
           lex_reviewed_by?: string | null
+          lex_verdict?: Json | null
           regulatory_references?: string[]
           review_due_date?: string | null
           section_id?: string
@@ -1787,6 +1867,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "client_library_entries_brief_id_fkey"
+            columns: ["brief_id"]
+            isOneToOne: false
+            referencedRelation: "client_library_briefs"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "client_library_entries_created_by_fkey"
             columns: ["created_by"]

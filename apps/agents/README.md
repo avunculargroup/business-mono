@@ -68,7 +68,7 @@ kinds live here, and the difference trips people up:
   `variant`.
 - *Unregistered* workflow modules are plain functions that routines and listeners call
   directly — the news pipeline (`ingestNewsItem`, `newsCuration*`, `newsDedup`,
-  `newsRelevance`, `newsRubric`), `podcastIntel/`, `libraryAnswer/`, `socialPost/`. They
+  `newsRelevance`, `newsRubric`), `podcastIntel/`, `libraryAnswer/`, `libraryDraft/`, `socialPost/`. They
   are workflows in shape, not in registration, so they will not appear in Mastra's
   workflow list or the run history.
 
@@ -180,6 +180,7 @@ being sent to a guessed address.
 | `pmListener` | Realtime | Picks up Petra's proposed actions |
 | `podcastActionListener` | Realtime | Retry / Deepgram decisions from the podcast triage page |
 | `libraryQuestionListener` | Realtime | Claims pending `library_questions` and runs `libraryAnswer` |
+| `libraryBriefListener` | Realtime | Claims pending `client_library_briefs` and runs `libraryDraft`: Charlie drafts a Minute Library entry from the brief's sources, then the copy check and Lex, into the `/compliance` queue |
 | `socialPublishListener` | Realtime | Publishes approved social variants |
 | `contentEmbeddingListener` | Realtime + backfill | Keeps `content_embeddings` in sync for newsletter RAG |
 | `voiceEmbeddingListener` | Realtime + backfill | Keeps the brand-voice embedding store in sync |
