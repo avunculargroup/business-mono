@@ -52,6 +52,10 @@ beforeEach(() => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init: RequestInit) => {
+      if (url.startsWith('https://mempool.space/')) {
+        calls.push('GET mempool tip');
+        return new Response('929412');
+      }
       const path = url.split('/REST')[1]!;
       calls.push(`${init.method} ${path}`);
       if (path === '/campaigndraft/42' && init.method === 'GET') {
@@ -60,6 +64,9 @@ beforeEach(() => {
       if (path.startsWith('/contactmetadata')) return Response.json({ Data: [{ Name: 'unsub_token' }] });
       if (path.startsWith('/contact?ContactsList=7')) return Response.json({ Data: [{ ID: 1, Email: 'reader@example.com' }] });
       if (path === '/contactslist/7') return Response.json({ Data: [{ Name: 'The Treasury Note', SubscriberCount: subscribers }] });
+      if (path === '/campaigndraft/42/detailcontent' && init.method === 'GET') {
+        return Response.json({ Data: [{ 'Html-part': '<div>Block 929,000 · 26 December 2026</div>', 'Text-part': 'Block 929,000 · 26 December 2026' }] });
+      }
       if (path === '/campaigndraft/42/schedule' && init.method === 'GET') return Response.json({ Data: [{ Date: '2026-12-28T20:00:00Z' }] });
       return Response.json({});
     }),
@@ -124,7 +131,8 @@ describe('sendMailjetTest', () => {
 describe('sendMailjetCampaign', () => {
   it('sends when the list is the size the director confirmed', async () => {
     expect(await sendMailjetCampaign('run-1', 128)).toEqual({ success: true });
-    expect(writes()).toEqual(['PUT /contactdata/1', 'POST /campaigndraft/42/send']);
+    // The masthead's block height is set to the height now, then it goes.
+    expect(writes()).toEqual(['PUT /contactdata/1', 'POST /campaigndraft/42/detailcontent', 'POST /campaigndraft/42/send']);
     expect(updates[0]).toMatchObject({ mailjet_sent_by: 'director-1', mailjet_recipient_count: 128 });
   });
 
@@ -164,7 +172,7 @@ describe('scheduleMailjetCampaign', () => {
   it('schedules at the Melbourne time picked', async () => {
     const result = await scheduleMailjetCampaign('run-1', '2026-12-29T07:00', 128);
     expect(result).toEqual({ success: true, at: '2026-12-28T20:00:00.000Z' });
-    expect(writes()).toEqual(['PUT /contactdata/1', 'POST /campaigndraft/42/schedule']);
+    expect(writes()).toEqual(['PUT /contactdata/1', 'POST /campaigndraft/42/detailcontent', 'POST /campaigndraft/42/schedule']);
   });
 
   it('refuses a time in the past', async () => {

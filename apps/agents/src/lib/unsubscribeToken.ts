@@ -1,7 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 /**
- * The Treasury Note's own unsubscribe links. Each reader's link carries a
+ * The Treasury Block's own unsubscribe links (The Treasury Note until 28 Dec
+ * 2026; the signing prefix keeps the old name, so links already sent work). Each reader's link carries a
  * token naming the list and their address, signed with the Mailjet secret key
  * (which HQ and the agents service both hold), so nobody can unsubscribe
  * someone else by changing the link. Mailjet fills it in per reader from the

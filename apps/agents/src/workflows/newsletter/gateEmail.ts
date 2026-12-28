@@ -110,7 +110,10 @@ export const STORY_HEADING_SIZE = '19px';
  * The assembled newsletter markdown as email HTML. Covers what assembly.ts
  * writes — headings, rules, paragraphs, emphasis and links — and nothing more.
  */
-export function draftToHtml(markdown: string, opts: { look?: 'gate' | 'issue' } = {}): string {
+export function draftToHtml(
+  markdown: string,
+  opts: { look?: 'gate' | 'issue'; storyMarkUrl?: string } = {},
+): string {
   const issue = opts.look === 'issue';
   const blocks = markdown
     .split(/\n{2,}/)
@@ -130,7 +133,11 @@ export function draftToHtml(markdown: string, opts: { look?: 'gate' | 'issue' } 
         // stand out "a little bit more, not too much" (28 Dec 2026). A larger
         // size, semibold and more room above, still in the body's colour.
         if (issue && heading[1] !== '#') {
-          return `<p style="margin:26px 0 8px 0;font-family:${FONT_DISPLAY};font-size:${STORY_HEADING_SIZE};font-weight:600;line-height:1.3;letter-spacing:0.005em;color:${C.textPrimary};">${text}</p>`;
+          // The Treasury Block's still gold block beside each heading.
+          const mark = opts.storyMarkUrl
+            ? `<img src="${escapeHtml(opts.storyMarkUrl)}" alt="" width="16" height="16" style="display:inline-block;width:16px;height:16px;border:0;vertical-align:-1px;margin-right:10px;" />`
+            : '';
+          return `<p style="margin:26px 0 8px 0;font-family:${FONT_DISPLAY};font-size:${STORY_HEADING_SIZE};font-weight:600;line-height:1.3;letter-spacing:0.005em;color:${C.textPrimary};">${mark}${text}</p>`;
         }
         const size = heading[1] === '#' ? T.lg : T.md;
         return `<p style="margin:16px 0 6px 0;font-family:${FONT_DISPLAY};font-size:${size};line-height:1.3;color:${C.textPrimary};">${text}</p>`;
