@@ -1783,6 +1783,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "client_library_briefs_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "v_client_library_reviews"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "client_library_briefs_requested_by_fkey"
             columns: ["requested_by"]
             isOneToOne: false
@@ -11813,6 +11820,10 @@ export type Database = {
         }[]
       }
       client_law_source_host: { Args: { p_url: string }; Returns: string }
+      client_library_briefs_urls_are_https: {
+        Args: { urls: string[] }
+        Returns: boolean
+      }
       commit_paper_resolve: { Args: { payload: Json }; Returns: string }
       commit_research_ingest: { Args: { payload: Json }; Returns: Json }
       compute_pipeline_validation: {
