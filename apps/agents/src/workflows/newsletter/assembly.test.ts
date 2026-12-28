@@ -87,7 +87,8 @@ describe('assembleNewsletter', () => {
       },
     });
     expect(md).toContain('# BTS Newsletter — May 2026');
-    expect(md).toContain('## From the team');
+    // The intro opens the issue with no heading (28 Dec 2026).
+    expect(md).not.toContain('From the team');
     expect(md).toContain('## Story a');
     expect(md).toContain('## Story b');
     expect(md).toContain("That's it for this issue");
@@ -153,7 +154,7 @@ describe('dropRepeatedHeading', () => {
 });
 
 describe('assembleNewsletter — repeated headings', () => {
-  it('shows "From the team" once even when the intro repeats it', () => {
+  it('drops "From the team" even when the intro writes it', () => {
     const md = assembleNewsletter({
       title: 'The Treasury Note — 29 December 2026',
       date: new Date('2026-12-29T00:00:00+11:00'),
@@ -162,7 +163,8 @@ describe('assembleNewsletter — repeated headings', () => {
       stories: [{ story_id: 's1', title: 'Higher lows', body: '**Higher lows**\n\nEvery cycle leaves a higher floor.', word_count: 6 }] as never,
       company: { trading_name: 'Bitcoin Treasury Solutions' },
     });
-    expect(md.match(/From the team/g)).toHaveLength(1);
+    expect(md).not.toContain('From the team');
+    expect(md).toContain('The news this week sits at an odd angle.');
     expect(md.match(/Higher lows/g)).toHaveLength(1);
   });
 });
