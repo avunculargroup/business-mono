@@ -625,3 +625,9 @@ describe('the subscriber summary draft', () => {
     expect(result.status === 'success' && result.result.summaryDrafted).toBe(false);
   });
 });
+
+describe('researchIngest recovery', () => {
+  it('is never re-driven after a crash, so one crash cannot loop', () => {
+    expect(researchIngestWorkflow.options?.autoRestartActiveRuns).toBe(false);
+  });
+});

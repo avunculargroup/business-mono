@@ -1368,3 +1368,12 @@ The register, a record and the jurisdiction notes each have a `loading.tsx` now,
 giving every HQ page a loading screen of its own shape (`apps/web/app/(app)/loading.test.ts`
 asserts it). The register loads as a table, a record as a detail page with its back link to
 the Register, and the notes as an article. No name moved.
+
+## December 2026 — no restart after a crash
+
+`researchIngest` and `executeRoutine` set `autoRestartActiveRuns: false`. On 28 Dec 2026 (07:00
+Melbourne) the weekly ingest ran the agents server out of memory partway through the register.
+Mastra took the interrupted runs over on each boot, ran out of memory again within seconds, and
+after three restarts Railway stopped the service. A run lost to a crash is now left as it is,
+and the routine runs again at its next weekly time. No name moved. **Not done:** why one run
+needs more than the 512 MB heap is not yet fixed; it is the likelier cause for the next run.

@@ -26,7 +26,7 @@ vi.mock('../config/model.js', () => ({
   dynamicModelFor: vi.fn(() => 'mock-model'),
 }));
 
-const { selectAndClaimDueRoutines } = await import('./executeRoutineWorkflow.js');
+const { selectAndClaimDueRoutines, executeRoutineWorkflow } = await import('./executeRoutineWorkflow.js');
 
 function dueRoutineRow(id: string, name: string) {
   return {
@@ -172,5 +172,11 @@ describe('selectAndClaimDueRoutines', () => {
     });
 
     await expect(selectAndClaimDueRoutines()).resolves.toEqual([]);
+  });
+});
+
+describe('executeRoutine recovery', () => {
+  it('is never re-driven after a crash, so one crash cannot loop', () => {
+    expect(executeRoutineWorkflow.options?.autoRestartActiveRuns).toBe(false);
   });
 });
