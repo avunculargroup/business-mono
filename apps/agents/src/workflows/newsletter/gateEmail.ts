@@ -101,11 +101,17 @@ function inline(escaped: string): string {
     .replace(/\*([^*]+)\*/g, '<em>$1</em>');
 }
 
+// Story headings in a reader's issue: between the lede size and the title size.
+// The issue's look (these headings and gold dividers) is draftToHtml's
+// look: 'issue'; the director's gate emails keep the plain one.
+export const STORY_HEADING_SIZE = '19px';
+
 /**
  * The assembled newsletter markdown as email HTML. Covers what assembly.ts
  * writes — headings, rules, paragraphs, emphasis and links — and nothing more.
  */
-export function draftToHtml(markdown: string): string {
+export function draftToHtml(markdown: string, opts: { look?: 'gate' | 'issue' } = {}): string {
+  const issue = opts.look === 'issue';
   const blocks = markdown
     .split(/\n{2,}/)
     .map((b) => b.trim())
@@ -113,12 +119,21 @@ export function draftToHtml(markdown: string): string {
   return blocks
     .map((block) => {
       if (/^-{3,}$/.test(block)) {
-        return `<hr style="border:none;border-top:1px solid ${C.border};margin:16px 0;" />`;
+        // Gold in a reader's issue, to match the masthead's rules: Chris asked
+        // for gold dividers (28 Dec 2026).
+        return `<hr style="border:none;border-top:1px solid ${issue ? C.accent : C.border};margin:${issue ? '20px' : '16px'} 0;" />`;
       }
       const heading = /^(#{1,3})\s+(.*)$/.exec(block);
       if (heading) {
+        const text = inline(escapeHtml(heading[2] ?? ''));
+        // Readers' issues raise the story headings a step: Chris wanted them to
+        // stand out "a little bit more, not too much" (28 Dec 2026). A larger
+        // size, semibold and more room above, still in the body's colour.
+        if (issue && heading[1] !== '#') {
+          return `<p style="margin:26px 0 8px 0;font-family:${FONT_DISPLAY};font-size:${STORY_HEADING_SIZE};font-weight:600;line-height:1.3;letter-spacing:0.005em;color:${C.textPrimary};">${text}</p>`;
+        }
         const size = heading[1] === '#' ? T.lg : T.md;
-        return `<p style="margin:16px 0 6px 0;font-family:${FONT_DISPLAY};font-size:${size};line-height:1.3;color:${C.textPrimary};">${inline(escapeHtml(heading[2] ?? ''))}</p>`;
+        return `<p style="margin:16px 0 6px 0;font-family:${FONT_DISPLAY};font-size:${size};line-height:1.3;color:${C.textPrimary};">${text}</p>`;
       }
       const body = block
         .split('\n')

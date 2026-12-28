@@ -118,8 +118,8 @@ export function assembleNewsletter(args: AssembleArgs): string {
     '',
     '---',
     '',
-    '## From the team',
-    '',
+    // The intro opens the issue with no heading: Chris didn't like "From the
+    // team" (28 Dec 2026). Drop it if Charlie writes it anyway.
     dropRepeatedHeading(intro, 'From the team'),
     '',
     '---',

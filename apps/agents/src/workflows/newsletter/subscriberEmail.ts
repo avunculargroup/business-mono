@@ -102,6 +102,9 @@ export function issueBody(markdown: string): string {
   let body = lines.slice(start, end).join('\n').trim();
   // A leading rule straight under the dropped header is noise.
   body = body.replace(/^-{3,}\s*\n+/, '');
+  // Issues saved before 28 Dec 2026 headed their intro "From the team", which
+  // Chris didn't like. The intro now opens the issue with no heading.
+  body = body.replace(/^##\s+From the team\s*\n+/im, '');
   return body;
 }
 
@@ -117,7 +120,7 @@ function toPlainText(markdown: string): string {
 function storyTitles(body: string): string[] {
   return [...body.matchAll(/^##\s+(.+)$/gm)]
     .map((m) => (m[1] ?? '').trim())
-    .filter((t) => t && t !== 'From the team' && !/^That's it/i.test(t));
+    .filter((t) => t && !/^That's it/i.test(t));
 }
 
 export function renderSubscriberEmail(input: SubscriberEmailInput): RenderedEmail {
@@ -211,7 +214,7 @@ ${button(fromBtsUrl!, fromBtsLabel)}
     company,
     banner,
     footer,
-    rows: `<tr><td>${draftToHtml(body)}</td></tr>${slot}${noticeHtml}${preferences}`,
+    rows: `<tr><td>${draftToHtml(body, { look: 'issue' })}</td></tr>${slot}${noticeHtml}${preferences}`,
   });
 
   return { subject, html, text };
