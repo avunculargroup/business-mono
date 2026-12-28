@@ -5,12 +5,12 @@ import { unsubscribe } from './actions';
 import { maskEmail } from './maskEmail';
 import styles from './unsubscribe.module.css';
 
-// The Treasury Note's own unsubscribe page, linked from every issue's footer.
+// The Treasury Block's own unsubscribe page, linked from every issue's footer.
 // Public (middleware lets /unsubscribe through without sign-in). Opening the
 // link changes nothing; the reader presses Unsubscribe to leave the list.
 
 export const metadata: Metadata = {
-  title: 'Unsubscribe · The Treasury Note',
+  title: 'Unsubscribe · The Treasury Block',
   robots: { index: false, follow: false },
 };
 
@@ -31,7 +31,7 @@ export default async function UnsubscribePage({ searchParams }: Props) {
     heading = "You're unsubscribed";
     content = (
       <p className={styles.text}>
-        {maskEmail(reader.email)} won&apos;t get The Treasury Note any more. If that was a mistake, you can sign up
+        {maskEmail(reader.email)} won&apos;t get The Treasury Block any more. If that was a mistake, you can sign up
         again at <a className={styles.link} href="https://btreasury.com.au">btreasury.com.au</a>.
       </p>
     );
@@ -47,7 +47,7 @@ export default async function UnsubscribePage({ searchParams }: Props) {
       </>
     );
   } else if (reader) {
-    heading = 'Unsubscribe from The Treasury Note?';
+    heading = 'Unsubscribe from The Treasury Block?';
     content = (
       <>
         <p className={styles.text}>
@@ -62,7 +62,7 @@ export default async function UnsubscribePage({ searchParams }: Props) {
       <p className={styles.text}>
         It&apos;s missing the code that says who it&apos;s for. Email{' '}
         <a className={styles.link} href={`mailto:${CONTACT}?subject=Unsubscribe`}>{CONTACT}</a> from the address that
-        gets The Treasury Note, and we&apos;ll take you off the list.
+        gets The Treasury Block, and we&apos;ll take you off the list.
       </p>
     );
   }
@@ -71,9 +71,11 @@ export default async function UnsubscribePage({ searchParams }: Props) {
     <main className={styles.page}>
       <div className={styles.card}>
         <div className={styles.band}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className={styles.mark} src="/email-assets/treasury-block.gif" alt="" width={48} height={48} />
           <div className={styles.rule} />
           <div className={styles.ruleDim} style={{ marginTop: 3 }} />
-          <p className={styles.name}>The Treasury Note</p>
+          <p className={styles.name}>The Treasury Block</p>
           <div className={styles.ruleDim} />
           <div className={styles.rule} style={{ marginTop: 3 }} />
           <p className={styles.tagline}>Bitcoin for Australian balance sheets</p>

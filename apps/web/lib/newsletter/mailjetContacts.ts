@@ -1,7 +1,7 @@
 import { call, type FetchLike, type MailjetKeys } from './mailjetCampaign';
 import { UNSUB_TOKEN_PROPERTY, makeUnsubToken } from './unsubscribeToken';
 
-// Mailjet contact work for The Treasury Note's own unsubscribe links. Kept
+// Mailjet contact work for The Treasury Block's own unsubscribe links. Kept
 // apart from mailjetCampaign.ts because that file's time helpers are used in
 // the browser, and the tokens need node:crypto.
 

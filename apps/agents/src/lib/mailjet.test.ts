@@ -119,6 +119,76 @@ describe('updateCampaignDraftContent', () => {
     });
   });
 
+  it('sets a new From name on the draft before its content', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ Data: [{ Status: 0, SenderName: 'The Treasury Note' }] }))
+      .mockResolvedValueOnce(jsonResponse({ Data: [{}] }))
+      .mockResolvedValueOnce(jsonResponse({ Data: [{}] }));
+
+    await updateCampaignDraftContent(
+      cfg,
+      '987',
+      { html: '<p>new</p>', text: 'new', senderName: 'Bitcoin Treasury Solutions' },
+      fetchImpl,
+    );
+
+    const calls = fetchImpl.mock.calls.map((c) => `${(c[1] as RequestInit).method} ${c[0] as string}`);
+    expect(calls).toEqual([
+      'GET https://api.mailjet.com/v3/REST/campaigndraft/987',
+      'PUT https://api.mailjet.com/v3/REST/campaigndraft/987',
+      'POST https://api.mailjet.com/v3/REST/campaigndraft/987/detailcontent',
+    ]);
+    expect(JSON.parse((fetchImpl.mock.calls[1]![1] as RequestInit).body as string)).toEqual({
+      Sender: 'Bitcoin Treasury Solutions',
+      SenderName: 'Bitcoin Treasury Solutions',
+    });
+  });
+
+  it('retitles a renamed issue: subject and title, only where they differ', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          Data: [{ Status: 0, SenderName: 'Bitcoin Treasury Solutions', Subject: 'The Treasury Note — 26 December 2026', Title: 'Old' }],
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse({ Data: [{}] }))
+      .mockResolvedValueOnce(jsonResponse({ Data: [{}] }));
+
+    await updateCampaignDraftContent(
+      cfg,
+      '987',
+      {
+        html: 'x',
+        text: 'x',
+        senderName: 'Bitcoin Treasury Solutions',
+        subject: 'The Treasury Block — 26 December 2026',
+        title: 'The Treasury Block — 26 December 2026',
+      },
+      fetchImpl,
+    );
+    expect(JSON.parse((fetchImpl.mock.calls[1]![1] as RequestInit).body as string)).toEqual({
+      Subject: 'The Treasury Block — 26 December 2026',
+      Title: 'The Treasury Block — 26 December 2026',
+    });
+  });
+
+  it('leaves the From name alone when it already matches', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ Data: [{ Status: 0, SenderName: 'Bitcoin Treasury Solutions' }] }))
+      .mockResolvedValueOnce(jsonResponse({ Data: [{}] }));
+
+    await updateCampaignDraftContent(
+      cfg,
+      '987',
+      { html: 'x', text: 'x', senderName: 'Bitcoin Treasury Solutions' },
+      fetchImpl,
+    );
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
   it('leaves a scheduled or sent campaign as it is', async () => {
     for (const Status of [1, 2]) {
       const fetchImpl = vi.fn().mockResolvedValueOnce(jsonResponse({ Data: [{ Status }] }));

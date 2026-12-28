@@ -17,8 +17,9 @@ import {
   type MailjetKeys,
 } from '@/lib/newsletter/mailjetCampaign';
 import { syncUnsubTokens } from '@/lib/newsletter/mailjetContacts';
+import { stampBlockHeight } from '@/lib/newsletter/blockHeight';
 
-// The Treasury Note's last step, after the issue is in Mailjet as a draft:
+// The Treasury Block's last step, after the issue is in Mailjet as a draft:
 // send a test, schedule it or send it, each from a director's own press in
 // HQ's newsletter review. Every action reads the campaign live from Mailjet
 // first and acts only on the draft id the agents service stored on the run.
@@ -118,7 +119,7 @@ export async function sendMailjetTest(workflowRunId: string, addresses: string):
 const confirmSchema = z.object({ expectedRecipients: z.number().int().min(0) });
 
 /** Check the campaign is still an unsent draft to the list size the director confirmed. */
-async function checkBeforeSending(keys: MailjetKeys, draftId: string, expectedRecipients: number) {
+async function checkBeforeSending(keys: MailjetKeys, draftId: string, expectedRecipients: number, at: Date | null) {
   const campaign = await readCampaign(keys, draftId);
   if ('error' in campaign) return campaign;
   if (campaign.state === 'sent') return { error: 'This issue has already been sent.' };
@@ -132,6 +133,8 @@ async function checkBeforeSending(keys: MailjetKeys, draftId: string, expectedRe
   if (campaign.recipients === 0) return { error: 'The list has no subscribers, so there is nobody to send to.' };
   const notReady = await prepareUnsubscribeLinks(keys, campaign.listId);
   if (notReady) return notReady;
+  // The masthead's block height, as of when it goes out. Best-effort.
+  await stampBlockHeight(keys, draftId, at);
   return campaign;
 }
 
@@ -148,7 +151,7 @@ export async function scheduleMailjetCampaign(
 
   const ctx = await loadRun(workflowRunId);
   if ('error' in ctx) return { error: ctx.error as string };
-  const checked = await checkBeforeSending(ctx.keys, ctx.draftId, expectedRecipients);
+  const checked = await checkBeforeSending(ctx.keys, ctx.draftId, expectedRecipients, at);
   if ('error' in checked) return checked;
   try {
     await scheduleCampaign(ctx.keys, ctx.draftId, at.toISOString());
@@ -189,7 +192,7 @@ export async function sendMailjetCampaign(workflowRunId: string, expectedRecipie
   if (!confirmSchema.safeParse({ expectedRecipients }).success) return { error: 'Confirm who it goes to first.' };
   const ctx = await loadRun(workflowRunId);
   if ('error' in ctx) return { error: ctx.error as string };
-  const checked = await checkBeforeSending(ctx.keys, ctx.draftId, expectedRecipients);
+  const checked = await checkBeforeSending(ctx.keys, ctx.draftId, expectedRecipients, null);
   if ('error' in checked) return checked;
   try {
     await sendCampaign(ctx.keys, ctx.draftId);

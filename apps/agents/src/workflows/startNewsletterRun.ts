@@ -83,6 +83,8 @@ interface GatePayload {
   message: string;
   newsletterMarkdown?: string;
   held?: boolean;
+  /** After a director's own edit in HQ: update the row, notify nobody. */
+  quiet?: boolean;
   shortlist?: GateShortlist;
 }
 
@@ -130,6 +132,7 @@ export function extractSuspendPayload(result: RunResult): GatePayload | null {
     message: merged.message ?? '',
     newsletterMarkdown: merged.newsletterMarkdown,
     held: merged.held,
+    quiet: merged.quiet,
     shortlist: merged.shortlist,
   };
 }
@@ -194,6 +197,9 @@ export async function handleRunResult(args: {
       })
       .eq('workflow_run_id', runId);
 
+    // The director just edited the issue in HQ, which shows it straight away.
+    if (payload.quiet) return;
+
     if (signalNumber) {
       const attachments =
         payload.gate === 'gate2' && payload.newsletterMarkdown
@@ -245,7 +251,7 @@ export async function handleRunResult(args: {
       await notifySignal({ recipients: [signalNumber], message: confirmation });
     }
     await sendGateEmail({ runId, signalNumber, kind: 'saved', message: confirmation });
-    // Runs that opted in (The Treasury Note) go to Mailjet as a draft campaign.
+    // Runs that opted in (The Treasury Block) go to Mailjet as a draft campaign.
     await handOffToMailjet({ runId, contentItemId, signalNumber });
     return;
   }

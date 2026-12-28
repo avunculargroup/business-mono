@@ -28,7 +28,7 @@ import { rex } from '../../agents/researcher/index.js';
 import { lex } from '../../agents/compliance/index.js';
 import { chunkText, embedTexts } from '../../lib/contentEmbeddings.js';
 import { createLogger } from '../../lib/logger.js';
-import { fetchAll, resolveDocuments, type DocumentRow } from './documents.js';
+import { fetchAll, loadDocumentText, resolveDocuments, type DocumentRow } from './documents.js';
 import { assignNaturalKeys } from './naturalKey.js';
 import { admitUnits, sectionsFor, unitsFor, type ReadingUnit, type StoredSection } from './readingUnits.js';
 import { claimsForEvent, validateClaims } from './numerics.js';
@@ -44,8 +44,8 @@ import {
   classificationsSchema,
   extractionSchema,
   fetchSummarySchema,
-  readableDocumentSchema,
-  readingUnitSchema,
+  readableRefSchema,
+  unitRefSchema,
   rejectedClaimSchema,
   researchIngestInputSchema,
   researchIngestOutputSchema,
@@ -64,9 +64,9 @@ import {
 const resolvedSchema = researchIngestInputSchema.extend({ refs: z.array(z.any()) });
 const fetchedSchema = researchIngestInputSchema.extend({ fetch: fetchSummarySchema });
 const embeddedSchema = fetchedSchema.extend({ chunkCount: z.number() });
-const sectionedSchema = embeddedSchema.extend({ units: z.array(readingUnitSchema) });
+const sectionedSchema = embeddedSchema.extend({ units: z.array(unitRefSchema) });
 const extractedSchema = fetchedSchema.extend({
-  units: z.array(readingUnitSchema),
+  units: z.array(unitRefSchema),
   candidates: z.array(candidateEventSchema),
 });
 const validatedSchema = fetchedSchema.extend({
@@ -86,11 +86,16 @@ const persistedSchema = classifiedSchema.extend({ committed: z.any() });
 const draftedSchema = persistedSchema.extend({ summaryDrafted: z.boolean() });
 
 type Delta = z.infer<typeof deltaSchema>;
+type ReadableRef = z.infer<typeof readableRefSchema>;
+type UnitRef = z.infer<typeof unitRefSchema>;
 
 const log = createLogger('research-ingest');
 
 /** How much of a document a prompt carries. Whole filings run to 200 pages. */
 const MAX_DOCUMENT_CHARS = 60_000;
+
+/** Chunks embedded and written per call, so a 600-page filing never sits in memory as vectors at once. */
+const EMBED_BATCH = 96;
 
 const db = supabase as unknown as {
   from: (table: string) => any;   // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -142,7 +147,9 @@ const fetchDocumentsStep = createStep({
     }>;
     const outcomes = await fetchAll(inputData.refs as never);
 
-    const documents: Array<z.infer<typeof readableDocumentSchema>> = [];
+    // Refs only: the text is stored on the row here and read back by each step
+    // that needs it, one document at a time (see loadDocumentText).
+    const documents: ReadableRef[] = [];
     let fetched = 0;
     let unchanged = 0;
     let failed = 0;
@@ -151,8 +158,7 @@ const fetchDocumentsStep = createStep({
       const ref = refs[index];
 
       if (outcome.kind === 'fetched') {
-        fetched += 1;
-        await db
+        const { error: storeError } = await db
           .from('research_documents')
           .update({
             content_sha256: outcome.sha256,
@@ -163,10 +169,17 @@ const fetchDocumentsStep = createStep({
             resolution_status: 'resolved',
           })
           .eq('id', outcome.documentId);
+        if (storeError) {
+          // The later steps read the text from this row, so a document whose
+          // text did not store is not read at all this run.
+          failed += 1;
+          log.error({ err: storeError, documentId: outcome.documentId }, 'document text not stored');
+          continue;
+        }
+        fetched += 1;
         documents.push({
           id: outcome.documentId,
           title: ref.title,
-          text: outcome.text,
           sourceClass: ref.sourceClass,
           venue: ref.venue,
         });
@@ -179,17 +192,10 @@ const fetchDocumentsStep = createStep({
         // still has to reach the extractor — otherwise a second run over an
         // unchanged corpus would extract nothing and reconcile everything as
         // deleted.
-        const { data } = await db
-          .from('research_documents')
-          .select('full_text')
-          .eq('id', outcome.documentId)
-          .maybeSingle();
-        const text = (data as { full_text: string | null } | null)?.full_text;
-        if (text) {
+        if (await loadDocumentText(outcome.documentId)) {
           documents.push({
             id: outcome.documentId,
             title: ref.title,
-            text,
             sourceClass: ref.sourceClass,
             venue: ref.venue,
           });
@@ -240,25 +246,71 @@ const chunkAndEmbedStep = createStep({
     let chunkCount = 0;
 
     for (const document of inputData.fetch.documents) {
-      const chunks = chunkText(document.text);
+      const chunks = chunkText((await loadDocumentText(document.id)) ?? '');
       if (chunks.length === 0) continue;
 
-      const embeddings = await embedTexts(chunks);
-      await db.from('document_chunks').upsert(
-        chunks.map((content, index) => ({
-          document_id: document.id,
-          chunk_index: index,
-          content,
-          embedding: embeddings[index],
-        })),
-        { onConflict: 'document_id,chunk_index' },
-      );
+      for (let start = 0; start < chunks.length; start += EMBED_BATCH) {
+        const batch = chunks.slice(start, start + EMBED_BATCH);
+        const embeddings = await embedTexts(batch);
+        await db.from('document_chunks').upsert(
+          batch.map((content, index) => ({
+            document_id: document.id,
+            chunk_index: start + index,
+            content,
+            embedding: embeddings[index],
+          })),
+          { onConflict: 'document_id,chunk_index' },
+        );
+      }
       chunkCount += chunks.length;
     }
 
     return { ...inputData, chunkCount };
   },
 });
+
+// ── Reading text back, one document at a time ────────────────────────────────
+
+const unitKey = (documentId: string, sectionId: string | null) => `${documentId}:${sectionId ?? ''}`;
+
+function withoutText({ text: _text, ...ref }: ReadingUnit): UnitRef {
+  return ref;
+}
+
+function byDocument(units: readonly UnitRef[]): Map<string, UnitRef[]> {
+  const grouped = new Map<string, UnitRef[]>();
+  for (const unit of units) {
+    const list = grouped.get(unit.documentId) ?? [];
+    list.push(unit);
+    grouped.set(unit.documentId, list);
+  }
+  return grouped;
+}
+
+/**
+ * The text of each of one document's units, rebuilt from the stored document.
+ * The split is deterministic, so the same document and the same stored
+ * sections give the same units the split step admitted.
+ */
+async function unitTexts(
+  documents: readonly ReadableRef[],
+  documentId: string,
+  units: readonly UnitRef[],
+): Promise<Map<string, string>> {
+  const texts = new Map<string, string>();
+  const ref = documents.find((d) => d.id === documentId);
+  const text = ref ? await loadDocumentText(documentId) : null;
+  if (!ref || !text) return texts;
+
+  const document = { ...ref, text };
+  const stored: StoredSection[] = units.flatMap((u) =>
+    u.sectionId && u.filingItem ? [{ id: u.sectionId, filing_item: u.filingItem, source_class: u.sourceClass }] : [],
+  );
+  for (const unit of unitsFor(document, sectionsFor(document), stored)) {
+    texts.set(unitKey(unit.documentId, unit.sectionId), unit.text);
+  }
+  return texts;
+}
 
 // ── 4. Split and admit ───────────────────────────────────────────────────────
 // Deterministic. An SEC filing is split on its item headings and each item
@@ -285,8 +337,11 @@ const splitSectionsStep = createStep({
       throw new Error('field_source_classes has no classes for ledger_event');
     }
 
-    const units: ReadingUnit[] = [];
-    for (const document of inputData.fetch.documents) {
+    const units: UnitRef[] = [];
+    for (const ref of inputData.fetch.documents) {
+      const text = await loadDocumentText(ref.id);
+      if (!text) continue;
+      const document = { ...ref, text };
       const sections = sectionsFor(document);
       let stored: StoredSection[] = [];
 
@@ -312,7 +367,7 @@ const splitSectionsStep = createStep({
         stored = (data ?? []) as StoredSection[];
       }
 
-      units.push(...unitsFor(document, sections, stored));
+      units.push(...unitsFor(document, sections, stored).map(withoutText));
     }
 
     const { admitted, skipped } = admitUnits(units, acceptedClasses);
@@ -354,8 +409,12 @@ const extractEventsStep = createStep({
 
     const extracted: Array<Omit<CandidateEvent, 'natural_key'>> = [];
 
-    for (const unit of inputData.units) {
-      const prompt = `Extract treasury events from this filing.
+    for (const [documentId, docUnits] of byDocument(inputData.units)) {
+      const texts = await unitTexts(inputData.fetch.documents, documentId, docUnits);
+      for (const unit of docUnits) {
+        const text = texts.get(unitKey(unit.documentId, unit.sectionId));
+        if (!text) continue;
+        const prompt = `Extract treasury events from this filing.
 
 Document id: ${unit.documentId}
 Title: ${unit.title}${unit.filingItem ? `\nFiling item: ${unit.filingItem}` : ''}
@@ -379,39 +438,40 @@ Rules:
   what you looked for in notes. Saying nothing is a valid answer.
 
 Document text:
-${unit.text.slice(0, MAX_DOCUMENT_CHARS)}`;
+${text.slice(0, MAX_DOCUMENT_CHARS)}`;
 
-      const response = await rex.generate([{ role: 'user', content: prompt }], {
-        requestContext: stepRequestContext('researchIngest.extract_events'),
-        structuredOutput: {
-          schema: extractionSchema,
-          errorStrategy: 'fallback',
-          fallbackValue: { events: [], notes: 'Extraction failed.' },
-        },
-      });
+        const response = await rex.generate([{ role: 'user', content: prompt }], {
+          requestContext: stepRequestContext('researchIngest.extract_events'),
+          structuredOutput: {
+            schema: extractionSchema,
+            errorStrategy: 'fallback',
+            fallbackValue: { events: [], notes: 'Extraction failed.' },
+          },
+        });
 
-      // safeParse, not parse: `structuredOutput.fallbackValue` covers a model
-      // that fails to produce an object at all, and covers nothing when it
-      // produces the wrong one. A malformed extraction is an empty extraction,
-      // never a dead run.
-      const parsed = extractionSchema.safeParse(response.object);
-      if (!parsed.success) {
-        log.warn(
-          { documentId: unit.documentId, filingItem: unit.filingItem },
-          'extraction did not match the schema; skipping document',
-        );
-        continue;
-      }
+        // safeParse, not parse: `structuredOutput.fallbackValue` covers a model
+        // that fails to produce an object at all, and covers nothing when it
+        // produces the wrong one. A malformed extraction is an empty extraction,
+        // never a dead run.
+        const parsed = extractionSchema.safeParse(response.object);
+        if (!parsed.success) {
+          log.warn(
+            { documentId: unit.documentId, filingItem: unit.filingItem },
+            'extraction did not match the schema; skipping document',
+          );
+          continue;
+        }
 
-      for (const event of parsed.data.events) {
-        // The extractor names its own source, but it is overwritten with the
-        // document and item actually being read: a model that attributes an
-        // event to a different filing has produced provenance nobody can check.
-        extracted.push({
-          ...event,
-          source_document_id: unit.documentId,
-          source_section_id: unit.sectionId,
-        } as Omit<CandidateEvent, 'natural_key'>);
+        for (const event of parsed.data.events) {
+          // The extractor names its own source, but it is overwritten with the
+          // document and item actually being read: a model that attributes an
+          // event to a different filing has produced provenance nobody can check.
+          extracted.push({
+            ...event,
+            source_document_id: unit.documentId,
+            source_section_id: unit.sectionId,
+          } as Omit<CandidateEvent, 'natural_key'>);
+        }
       }
     }
 
@@ -451,32 +511,41 @@ const validateNumericsStep = createStep({
     // Checked against the item the event was read from, not the whole filing:
     // a figure that appears only in a section the ledger refuses has not been
     // found in the source the event cites.
-    const unitKey = (documentId: string, sectionId: string | null) => `${documentId}:${sectionId ?? ''}`;
-    const textByUnit = new Map(inputData.units.map((u) => [unitKey(u.documentId, u.sectionId), u.text]));
     const validated: CandidateEvent[] = [];
     const rejected: Array<z.infer<typeof rejectedClaimSchema>> = [];
-
+    // One document's text at a time, read again from its row.
+    const candidatesByDocument = new Map<string, CandidateEvent[]>();
     for (const candidate of inputData.candidates) {
-      const sourceText =
-        textByUnit.get(unitKey(candidate.source_document_id, candidate.source_section_id)) ?? '';
-      const verdict = validateClaims(claimsForEvent(candidate), sourceText);
+      const list = candidatesByDocument.get(candidate.source_document_id) ?? [];
+      list.push(candidate);
+      candidatesByDocument.set(candidate.source_document_id, list);
+    }
 
-      if (verdict.ok) {
-        validated.push(candidate);
-        continue;
-      }
+    for (const [documentId, candidates] of candidatesByDocument) {
+      const docUnits = inputData.units.filter((u) => u.documentId === documentId);
+      const textByUnit = await unitTexts(inputData.fetch.documents, documentId, docUnits);
+      for (const candidate of candidates) {
+        const sourceText =
+          textByUnit.get(unitKey(candidate.source_document_id, candidate.source_section_id)) ?? '';
+        const verdict = validateClaims(claimsForEvent(candidate), sourceText);
 
-      // The whole event is held back, not just the offending field. An event
-      // committed with one figure silently dropped is worse than no event: the
-      // page would render a purchase with no consideration and no sign that
-      // anything was missing.
-      for (const claim of verdict.rejected) {
-        rejected.push({ natural_key: candidate.natural_key, ...claim });
+        if (verdict.ok) {
+          validated.push(candidate);
+          continue;
+        }
+
+        // The whole event is held back, not just the offending field. An event
+        // committed with one figure silently dropped is worse than no event: the
+        // page would render a purchase with no consideration and no sign that
+        // anything was missing.
+        for (const claim of verdict.rejected) {
+          rejected.push({ natural_key: candidate.natural_key, ...claim });
+        }
+        log.warn(
+          { naturalKey: candidate.natural_key, fields: verdict.rejected.map((r) => r.field) },
+          'candidate rejected: figures not present in source',
+        );
       }
-      log.warn(
-        { naturalKey: candidate.natural_key, fields: verdict.rejected.map((r) => r.field) },
-        'candidate rejected: figures not present in source',
-      );
     }
 
     return {

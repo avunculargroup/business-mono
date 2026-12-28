@@ -1,5 +1,5 @@
 /**
- * The subscriber-facing email for a newsletter issue (The Treasury Note),
+ * The subscriber-facing email for a newsletter issue (The Treasury Block),
  * rendered from the saved issue's markdown — so edits made to the issue in HQ
  * before hand-off are what readers get.
  *
@@ -37,10 +37,30 @@ import { draftToHtml } from './gateEmail.js';
  */
 export const FOOTER_LOGO_URL = 'https://hq.btreasury.com.au/email-assets/bts-logo.png';
 
+/**
+ * The Treasury Block's mark: the solid gold block from Minute's motifs (28 Dec
+ * 2026), turning slowly as an animated GIF above the name. 112px on the band's
+ * charcoal, shown at 56px. Outlook on Windows shows its first frame, still.
+ */
+export const MASTHEAD_BLOCK_URL = 'https://hq.btreasury.com.au/email-assets/treasury-block.gif';
+
+/** The same block, still, beside each story heading: 32px, shown at 16px. */
+export const STORY_MARK_URL = 'https://hq.btreasury.com.au/email-assets/block-mark.png';
+
+/**
+ * "Block 929,412": the Bitcoin block height, beside the date. The agents set
+ * it when they make or update the draft, and HQ sets it again just before it
+ * sends or schedules the campaign (lib/newsletter/blockHeight.ts matches this
+ * same wording, so keep the two in step).
+ */
+export function blockLabel(height: number): string {
+  return `Block ${Math.round(height).toLocaleString('en-AU')}`;
+}
+
 /** The header band's charcoal and its type colours (the Private office look). */
 const BAND = { bg: '#1C1B18', title: '#F5F1E6', tagline: '#CDB574', ruleDim: '#6E5A2A' } as const;
 
-/** The issue's date from its title ("The Treasury Note — 26 December 2026"), if it has one. */
+/** The issue's date from its title ("The Treasury Block — 26 December 2026"), if it has one. */
 export function editionDate(title: string): string | null {
   const m = title.match(/[—–-]\s*(\d{1,2}\s+[A-Za-z]+\s+\d{4})\s*$/);
   return m ? m[1]! : null;
@@ -84,6 +104,8 @@ export interface SubscriberEmailInput {
   /** The information-only notice, verbatim. */
   notice?: string | null;
   fromBts?: FromBts | null;
+  /** The Bitcoin block height to show beside the date, when known. */
+  blockHeight?: number | null;
 }
 
 /**
@@ -102,6 +124,9 @@ export function issueBody(markdown: string): string {
   let body = lines.slice(start, end).join('\n').trim();
   // A leading rule straight under the dropped header is noise.
   body = body.replace(/^-{3,}\s*\n+/, '');
+  // Issues saved before 28 Dec 2026 headed their intro "From the team", which
+  // Chris didn't like. The intro now opens the issue with no heading.
+  body = body.replace(/^##\s+From the team\s*\n+/im, '');
   return body;
 }
 
@@ -117,7 +142,7 @@ function toPlainText(markdown: string): string {
 function storyTitles(body: string): string[] {
   return [...body.matchAll(/^##\s+(.+)$/gm)]
     .map((m) => (m[1] ?? '').trim())
-    .filter((t) => t && t !== 'From the team' && !/^That's it/i.test(t));
+    .filter((t) => t && !/^That's it/i.test(t));
 }
 
 export function renderSubscriberEmail(input: SubscriberEmailInput): RenderedEmail {
@@ -137,8 +162,13 @@ export function renderSubscriberEmail(input: SubscriberEmailInput): RenderedEmai
   const fromBtsHeading = fromBts?.heading?.trim() || 'From BTS';
   const fromBtsLabel = fromBts?.label?.trim() || 'Find out more';
 
+  const date = editionDate(subject);
+  const height = input.blockHeight && input.blockHeight > 0 ? input.blockHeight : null;
+  const eyebrow = [height ? blockLabel(height) : null, date].filter(Boolean).join(' · ');
+
   // ── Plain-text part ──────────────────────────────────────────────────────
   const text = [
+    eyebrow,
     publicationName,
     tagline ?? '',
     '',
@@ -156,17 +186,17 @@ export function renderSubscriberEmail(input: SubscriberEmailInput): RenderedEmai
     .join('\n');
 
   // ── HTML part ────────────────────────────────────────────────────────────
-  // The masthead: a charcoal band with the issue date in small capitals, the
-  // name between fine double gold rules, and the tagline in italic. Type and
-  // rules only, no icon.
-  const date = editionDate(subject);
-  const banner = `<tr><td align="center" bgcolor="${BAND.bg}" style="background:${BAND.bg};border-radius:11px 11px 0 0;padding:30px 32px 26px 32px;text-align:center;">
+  // The masthead: a charcoal band with the turning gold block, the block height
+  // and the issue date in small capitals, the name between fine double gold
+  // rules, and the tagline in italic.
+  const banner = `<tr><td align="center" bgcolor="${BAND.bg}" style="background:${BAND.bg};border-radius:11px 11px 0 0;padding:26px 32px 26px 32px;text-align:center;">
+<img src="${escapeHtml(MASTHEAD_BLOCK_URL)}" alt="" width="56" height="56" style="display:block;margin:0 auto ${eyebrow ? '12px' : '16px'} auto;width:56px;height:56px;border:0;" />
 ${
-  date
-    ? `<div style="font-family:${FONT_BODY};font-size:${T.xs};font-weight:600;line-height:1.5;letter-spacing:0.16em;text-transform:uppercase;color:${BAND.tagline};">${escapeHtml(date)}</div>`
+  eyebrow
+    ? `<div style="font-family:${FONT_BODY};font-size:${T.xs};font-weight:600;line-height:1.5;letter-spacing:0.16em;text-transform:uppercase;color:${BAND.tagline};">${escapeHtml(eyebrow)}</div>`
     : ''
 }
-${rule(C.accent, date ? '16px 0 3px 0' : '0 0 3px 0')}${rule(BAND.ruleDim, '0 0 18px 0')}
+${rule(C.accent, eyebrow ? '16px 0 3px 0' : '0 0 3px 0')}${rule(BAND.ruleDim, '0 0 18px 0')}
 <div style="font-family:${FONT_DISPLAY};font-size:34px;line-height:1.15;letter-spacing:0.01em;color:${BAND.title};">${escapeHtml(publicationName)}</div>
 ${rule(BAND.ruleDim, '18px 0 3px 0')}${rule(C.accent, tagline ? '0 0 14px 0' : '0')}
 ${
@@ -211,7 +241,7 @@ ${button(fromBtsUrl!, fromBtsLabel)}
     company,
     banner,
     footer,
-    rows: `<tr><td>${draftToHtml(body)}</td></tr>${slot}${noticeHtml}${preferences}`,
+    rows: `<tr><td>${draftToHtml(body, { look: 'issue', storyMarkUrl: STORY_MARK_URL })}</td></tr>${slot}${noticeHtml}${preferences}`,
   });
 
   return { subject, html, text };

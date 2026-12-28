@@ -2,7 +2,7 @@
  * After a newsletter issue is saved, hand it to Mailjet as a draft campaign
  * and tell the director it's there.
  *
- * Only for runs started with mailjetHandoff (The Treasury Note's routine sets
+ * Only for runs started with mailjetHandoff (The Treasury Block's routine sets
  * mailjet_handoff), whose settings are kept on the newsletter_runs row so a
  * resumed run still knows them. The hand-off makes a *draft*: nothing goes to
  * subscribers until a person sends it from Mailjet.
@@ -20,6 +20,7 @@ import {
   createCampaignDraft,
   updateCampaignDraftContent,
   syncUnsubTokens,
+  NEWSLETTER_SENDER_NAME,
   mailjetConfigFromEnv,
   missingMailjetSettings,
   type MailjetConfig,
@@ -28,6 +29,7 @@ import { loadCompanyFooter } from '../../lib/sendNewsDigest.js';
 import type { CompanyFooter } from '../../lib/emailLayout.js';
 import { MAILJET_APP_URL, sendGateEmail } from './gateEmail.js';
 import { renderSubscriberEmail, type FromBts } from './subscriberEmail.js';
+import { mempoolAdapter } from '../../lib/onchain/adapters/mempool.js';
 
 const log = createLogger('newsletter-mailjet');
 
@@ -52,6 +54,22 @@ export interface HandoffDeps {
   syncTokens: typeof syncUnsubTokens;
   company: () => Promise<CompanyFooter>;
   notify: typeof sendGateEmail;
+  /** The Bitcoin block height now, for the masthead; null when it can't be read. */
+  blockHeight: () => Promise<number | null>;
+}
+
+/** The chain tip from mempool.space. Best-effort: a miss leaves the date alone. */
+async function currentBlockHeight(): Promise<number | null> {
+  try {
+    const res = await mempoolAdapter.fetchLatest([
+      { key: 'block_height', provider: 'mempool', providerMetricCode: null, unit: '' },
+    ]);
+    if (!res.ok) return null;
+    const obs = res.observations.find((o) => o.key === 'block_height');
+    return obs && Number.isFinite(obs.value) ? obs.value : null;
+  } catch {
+    return null;
+  }
 }
 
 const defaultDeps: HandoffDeps = {
@@ -63,6 +81,7 @@ const defaultDeps: HandoffDeps = {
   syncTokens: syncUnsubTokens,
   company: loadCompanyFooter,
   notify: sendGateEmail,
+  blockHeight: currentBlockHeight,
 };
 
 /** The active information-only notice, verbatim, or null if none is active. */
@@ -126,7 +145,7 @@ async function renderIssue(
     .maybeSingle();
   if (error || !item?.body) throw new Error(`content_item ${contentItemId} not found`);
 
-  const [company, notice] = await Promise.all([deps.company(), activeNotice(db)]);
+  const [company, notice, blockHeight] = await Promise.all([deps.company(), activeNotice(db), deps.blockHeight()]);
   return renderSubscriberEmail({
     title: (item.title as string) ?? publication,
     markdown: item.body as string,
@@ -135,6 +154,7 @@ async function renderIssue(
     company,
     notice,
     fromBts: run.from_bts,
+    blockHeight,
   });
 }
 
@@ -166,7 +186,14 @@ export async function refreshMailjetDraft(
     const email = await renderIssue(db, deps, run, contentItemId, publication);
     // Each reader's unsubscribe link reads their token from Mailjet.
     await deps.syncTokens(config);
-    await deps.updateDraft(config, run.mailjet_draft_id, { html: email.html, text: email.text });
+    await deps.updateDraft(config, run.mailjet_draft_id, {
+      html: email.html,
+      text: email.text,
+      senderName: NEWSLETTER_SENDER_NAME,
+      // A renamed publication (The Treasury Block, 28 Dec 2026) retitles the draft too.
+      subject: email.subject,
+      title: email.subject,
+    });
     await db
       .from('newsletter_runs')
       .update({ mailjet_handed_off_at: new Date().toISOString(), mailjet_handoff_error: null })
@@ -222,7 +249,7 @@ export async function handOffToMailjet(
     const { id } = await deps.createDraft(config, {
       title: email.subject,
       subject: email.subject,
-      senderName: publication,
+      senderName: NEWSLETTER_SENDER_NAME,
       html: email.html,
       text: email.text,
     });

@@ -1,5 +1,5 @@
 /**
- * Mailjet campaign drafts, for The Treasury Note's hand-off.
+ * Mailjet campaign drafts, for The Treasury Block's hand-off.
  *
  * This module only ever creates a *draft* campaign and fills in its content.
  * It never sends, schedules or tests a campaign: sending stays a person's
@@ -8,19 +8,27 @@
  * that way: no agent sends, so there is deliberately no function here that
  * calls /send, /schedule or /test, and the tests assert the only endpoints hit
  * are the ones below: create a draft, fill in its content, read a draft's
- * status so its content is only ever replaced while it is still a draft, and
- * give each contact on the list its signed unsubscribe token.
+ * status so its content and From name are only ever changed while it is still
+ * a draft, and give each contact on the list its signed unsubscribe token.
  *
  * Env (all on the agents service in Railway):
  *   MAILJET_API_KEY       Public API key (Mailjet → Account settings → API keys)
  *   MAILJET_SECRET_KEY    Its secret key
  *   MAILJET_LIST_ID       The contact list the newsletter goes to (numeric id)
  *   MAILJET_SENDER_EMAIL  A sender address validated in Mailjet (default news@btreasury.com.au)
- *   MAILJET_SENDER_NAME   Shown as the From name (default: the publication's name)
+ *   MAILJET_SENDER_NAME   Overrides the From name (default: Bitcoin Treasury Solutions,
+ *                         the name existing subscribers know; the masthead keeps
+ *                         the publication's own name)
  *   MAILJET_LOCALE        Campaign locale (default en_US)
  */
 
 import { UNSUB_TOKEN_PROPERTY, makeUnsubToken } from './unsubscribeToken.js';
+
+/**
+ * The From name readers see. Subscribers signed up to Bitcoin Treasury
+ * Solutions, so the inbox shows that; the issue itself is The Treasury Block.
+ */
+export const NEWSLETTER_SENDER_NAME = 'Bitcoin Treasury Solutions';
 
 const API = 'https://api.mailjet.com/v3/REST';
 
@@ -63,7 +71,7 @@ export interface CampaignDraftInput {
   /** Internal name in Mailjet's campaign list. */
   title: string;
   subject: string;
-  /** Fallback From name when MAILJET_SENDER_NAME isn't set. */
+  /** From name when MAILJET_SENDER_NAME isn't set (the hand-off passes NEWSLETTER_SENDER_NAME). */
   senderName: string;
   html: string;
   text: string;
@@ -145,18 +153,18 @@ export async function createCampaignDraft(
 
 /**
  * Replace a draft campaign's HTML and text with a fresh render, for example
- * after the email's design changed. Only while Mailjet still shows it as a
- * draft (Status 0): a scheduled or sent campaign is left as it is. Sends
- * nothing.
+ * after the email's design changed, and set its From name when given and
+ * different. Only while Mailjet still shows it as a draft (Status 0): a
+ * scheduled or sent campaign is left as it is. Sends nothing.
  */
 export async function updateCampaignDraftContent(
   cfg: MailjetConfig,
   id: string | number,
-  input: Pick<CampaignDraftInput, 'html' | 'text'>,
+  input: Pick<CampaignDraftInput, 'html' | 'text'> & { senderName?: string; subject?: string; title?: string },
   fetchImpl: FetchLike = fetch,
 ): Promise<void> {
   const current = (await call(cfg, `/campaigndraft/${id}`, undefined, fetchImpl)) as {
-    Data?: Array<{ Status?: number }>;
+    Data?: Array<{ Status?: number; SenderName?: string; Subject?: string; Title?: string }>;
   };
   const status = current.Data?.[0]?.Status;
   if (status !== 0) {
@@ -164,6 +172,16 @@ export async function updateCampaignDraftContent(
       status === 1 ? 'The campaign is scheduled, so its content was left as it is.' : "The campaign isn't a draft any more, so its content was left as it is.",
       409,
     );
+  }
+  // The From name, subject and title, only where given and different.
+  const draft = current.Data?.[0] ?? {};
+  const senderName = cfg.senderName ?? input.senderName;
+  const fields: Record<string, string> = {};
+  if (senderName && draft.SenderName !== senderName) Object.assign(fields, { Sender: senderName, SenderName: senderName });
+  if (input.subject && draft.Subject !== input.subject) fields['Subject'] = input.subject;
+  if (input.title && draft.Title !== input.title) fields['Title'] = input.title;
+  if (Object.keys(fields).length > 0) {
+    await call(cfg, `/campaigndraft/${id}`, fields, fetchImpl, 'PUT');
   }
   await call(
     cfg,

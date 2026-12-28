@@ -31,6 +31,7 @@
  */
 
 import { createHash } from 'crypto';
+import { supabase } from '@platform/db';
 import { fetchBytes, sleep } from '../../lib/reportWatch/http.js';
 import { extractPdfText } from '../../lib/reportWatch/extract/pdfText.js';
 import { extractHtml } from '../../lib/reportWatch/extract/html.js';
@@ -270,4 +271,26 @@ export async function fetchAll(refs: readonly DocumentRef[]): Promise<FetchOutco
   // Back into the caller's order, so a result lines up with the ref it came from.
   const byId = new Map(perHost.flat().map((outcome) => [outcome.documentId, outcome]));
   return refs.map((ref) => byId.get(ref.id)!);
+}
+
+/**
+ * A document's stored text, read when a step needs it and dropped after.
+ *
+ * The workflow passes ids between steps, never text. Each step's output is
+ * kept in the run's saved state, so text carried from step to step was held
+ * there once per step, and Block's 31 filings (about 4M characters) ran the
+ * server out of memory on 28 Dec 2026. Reading one document at a time keeps
+ * memory flat however many filings a company has.
+ */
+export async function loadDocumentText(documentId: string): Promise<string | null> {
+  const { data, error } = await (supabase as unknown as {
+    from: (table: string) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
+  })
+    .from('research_documents')
+    .select('full_text')
+    .eq('id', documentId)
+    .maybeSingle();
+  if (error) throw error;
+  const text = (data as { full_text: string | null } | null)?.full_text;
+  return text || null;
 }

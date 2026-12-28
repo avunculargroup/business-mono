@@ -1,7 +1,7 @@
 /**
  * Subscriber counts and recent changes for BTS's Mailjet lists, read-only.
  *
- * Two lists: The Treasury Note (the free weekly newsletter) and the Minute
+ * Two lists: The Treasury Block (the free weekly newsletter) and the Minute
  * waitlist the public site signs people up to. This module only ever calls
  * GET /listrecipient — it never creates, edits, sends or schedules anything.
  *
@@ -13,7 +13,7 @@
  * Env (on the business-mono-web Vercel project, server-side only):
  *   MAILJET_API_KEY         Mailjet → Account settings → REST API keys
  *   MAILJET_SECRET_KEY      Its secret key
- *   MAILJET_LIST_ID         The Treasury Note's list (same name the agents service uses)
+ *   MAILJET_LIST_ID         The Treasury Block's list (same name the agents service uses)
  *   MAILJET_MINUTE_LIST_ID  The Minute waitlist (same name the public site uses)
  */
 
@@ -64,7 +64,7 @@ export function mailjetConfigFromEnv(env: Readonly<Record<string, string | undef
   if (!apiKey || !secretKey) return null;
   const lists: MailjetListConfig[] = [];
   const note = listId(env['MAILJET_LIST_ID']);
-  if (note) lists.push({ name: 'The Treasury Note', listId: note });
+  if (note) lists.push({ name: 'The Treasury Block', listId: note });
   const minute = listId(env['MAILJET_MINUTE_LIST_ID']);
   if (minute) lists.push({ name: 'Minute waitlist', listId: minute });
   if (lists.length === 0) return null;

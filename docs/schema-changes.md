@@ -6,6 +6,14 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-28 — The Treasury Note becomes The Treasury Block
+
+`20261228120000_rename_treasury_block.sql` renames the newsletter routine and the publication name
+on its runs, so the next issue is titled The Treasury Block and still finds the earlier issues when
+it checks them for repeats. An issue not yet sent or scheduled is retitled in HQ too, and in its
+Mailjet draft once the director presses "Update with the latest design". Data only. The
+unsubscribe tokens' signing prefix keeps the old name, so links already sent still work.
+
 ## 2026-12-28 — A drafting queue for the Library
 
 `20261228100000_client_library_briefs.sql` adds `client_library_briefs` (team only, in the

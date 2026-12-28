@@ -7,7 +7,17 @@ vi.mock('../../lib/sendNewsDigest.js', () => ({
 }));
 
 const { assembleNewsletter } = await import('./assembly.js');
-const { renderSubscriberEmail, issueBody, UNSUBSCRIBE_URL, DEFAULT_INFORMATION_NOTICE, FOOTER_LOGO_URL, editionDate } = await import(
+const { C } = await import('../../lib/emailLayout.js');
+const {
+  renderSubscriberEmail,
+  issueBody,
+  UNSUBSCRIBE_URL,
+  DEFAULT_INFORMATION_NOTICE,
+  FOOTER_LOGO_URL,
+  MASTHEAD_BLOCK_URL,
+  STORY_MARK_URL,
+  editionDate,
+} = await import(
   './subscriberEmail.js'
 );
 
@@ -49,9 +59,37 @@ describe('issueBody', () => {
     const body = issueBody(markdown);
     expect(body).not.toMatch(/^# /m);
     expect(body).not.toContain('ABN 82 683 088 173');
-    expect(body.startsWith('## From the team')).toBe(true);
+    expect(body.startsWith('A quiet week, mostly.')).toBe(true);
     expect(body).toContain('## ETF flows turn');
     expect(body).toContain("See you next Tuesday.");
+  });
+});
+
+describe('story headings', () => {
+  it('stand out a step from the body in a reader\'s issue', () => {
+    const email = renderSubscriberEmail(base);
+    const heading = /<p style="([^"]*)">(<img [^>]*>)ETF flows turn<\/p>/.exec(email.html);
+    expect(heading?.[1]).toContain('font-size:19px');
+    expect(heading?.[1]).toContain('font-weight:600');
+    // The still gold block beside it.
+    expect(heading?.[2]).toContain(STORY_MARK_URL);
+  });
+
+  it('has gold dividers', () => {
+    const email = renderSubscriberEmail(base);
+    const rules = [...email.html.matchAll(/<hr style="([^"]*)"/g)].map((m) => m[1]);
+    expect(rules.length).toBeGreaterThan(0);
+    expect(rules.every((r) => r!.includes(`border-top:1px solid ${C.accent}`))).toBe(true);
+  });
+});
+
+describe('issueBody — an issue saved with the old intro heading', () => {
+  it('drops "From the team", keeping the intro', () => {
+    const old = '# The Treasury Note — 26 December 2026\n*26 December 2026 | BTS*\n\n---\n\n## From the team\n\nA busy week.\n\n---\n\n## Story\n\nBody.';
+    const body = issueBody(old);
+    expect(body).not.toContain('From the team');
+    expect(body.startsWith('A busy week.')).toBe(true);
+    expect(body).toContain('## Story');
   });
 });
 
@@ -66,19 +104,26 @@ describe('renderSubscriberEmail', () => {
     expect(email.text).toContain('Reuters (https://www.reuters.com/a)');
   });
 
-  it('opens with the masthead band: the date, the name and the tagline, no icon', () => {
-    const email = renderSubscriberEmail(base);
+  it('opens with the masthead band: the turning block, the date, the name and the tagline', () => {
+    const email = renderSubscriberEmail({ ...base, blockHeight: 929412 });
     const bandStart = email.html.indexOf('bgcolor="#1C1B18"');
     // The story title also appears earlier, in the hidden inbox preview line.
-    const bodyStart = email.html.indexOf('From the team', bandStart);
+    const bodyStart = email.html.indexOf('A quiet week, mostly.', bandStart);
     expect(bandStart).toBeGreaterThan(-1);
     expect(bodyStart).toBeGreaterThan(bandStart);
     expect(email.html).not.toContain('/share/');
     const band = email.html.slice(bandStart, bodyStart);
-    expect(band).toContain('5 January 2027');
+    expect(band).toContain(`<img src="${MASTHEAD_BLOCK_URL}"`);
+    expect(band).toContain('Block 929,412 · 5 January 2027');
     expect(band).toContain('The Treasury Note');
     expect(band).toContain('Bitcoin for Australian balance sheets');
-    expect(band).not.toContain('<img');
+    expect(email.text.split('\n')[0]).toBe('Block 929,412 · 5 January 2027');
+  });
+
+  it('shows the date alone when the block height is unknown', () => {
+    const email = renderSubscriberEmail(base);
+    expect(email.html).not.toContain('Block 0');
+    expect(email.text.split('\n')[0]).toBe('5 January 2027');
   });
 
   it('ends with the BTS logo and the company name in the footer', () => {
@@ -91,7 +136,7 @@ describe('renderSubscriberEmail', () => {
   it('leaves the rule and tagline out of the band when there is no tagline', () => {
     const email = renderSubscriberEmail({ ...base, tagline: null });
     const bandStart = email.html.indexOf('bgcolor="#1C1B18"');
-    const band = email.html.slice(bandStart, email.html.indexOf('From the team', bandStart));
+    const band = email.html.slice(bandStart, email.html.indexOf('A quiet week, mostly.', bandStart));
     expect(band).toContain('The Treasury Note');
     expect(band).not.toContain('font-style:italic');
   });

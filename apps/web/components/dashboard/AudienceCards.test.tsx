@@ -11,7 +11,7 @@ import type { ListSummary } from '@/lib/dashboard/mailjetSubscribers';
 import type { MinuteUsage } from '@/lib/dashboard/minuteUsage';
 
 const list = (over: Partial<ListSummary> = {}): ListSummary => ({
-  name: 'The Treasury Note',
+  name: 'The Treasury Block',
   subscribers: 42,
   joined7d: 3,
   left7d: 1,
@@ -63,8 +63,8 @@ describe('WebsiteTrafficView', () => {
 describe('SubscribersView', () => {
   it('shows each list with its count and this week’s change', () => {
     render(<SubscribersView configured lists={[list(), list({ name: 'Minute waitlist', subscribers: 5, joined7d: 0, left7d: 0 })]} />);
-    expect(screen.getByRole('region', { name: 'The Treasury Note' })).toHaveTextContent('42');
-    expect(screen.getByRole('region', { name: 'The Treasury Note' })).toHaveTextContent('3 joined, 1 left this week');
+    expect(screen.getByRole('region', { name: 'The Treasury Block' })).toHaveTextContent('42');
+    expect(screen.getByRole('region', { name: 'The Treasury Block' })).toHaveTextContent('3 joined, 1 left this week');
     expect(screen.getByRole('region', { name: 'Minute waitlist' })).toHaveTextContent('No change this week');
     expect(screen.getByText('+2 this week')).toBeInTheDocument();
   });
