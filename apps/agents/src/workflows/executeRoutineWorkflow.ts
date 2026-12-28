@@ -2208,6 +2208,11 @@ export const executeRoutineWorkflow = createWorkflow({
     timezone: 'UTC',
     inputData: { triggered_at: 'scheduled' },
   },
+  // Never re-driven after a crash: a tick that dies takes its routine with it
+  // until the routine's next due time (fetchDueRoutines advances next_run_at
+  // when it claims the row). Re-driving the 28 Dec research ingest tick is
+  // what turned one out-of-memory crash into three and a stopped service.
+  options: { autoRestartActiveRuns: false },
 })
   .then(fetchDueRoutines)
   .then(runRoutine)

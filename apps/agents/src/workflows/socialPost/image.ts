@@ -165,11 +165,19 @@ export type BriefResult = ({ ok: true; brief: ImageBrief } & BriefAttemptMeta) |
  * normaliseBrief then enforces the limits in code, dropping a malformed
  * concept rather than the brief.
  */
+/** How much of an unreadable brief's text the log keeps. */
+const BRIEF_PREVIEW_CHARS = 4000;
+
 export async function generateBrief(prompt: string): Promise<BriefResult> {
   const started = Date.now();
   try {
+    // No tools: the prompt is the whole input. Charlie's agent carries research
+    // and logging tools, and with them on he called log_activity with his
+    // concepts instead of answering (26 and 27 Dec 2026: finish reason
+    // tool-calls, no JSON in the text). Same fix as Rex's newsletter shortlist.
     const response = await charlie.generate([{ role: 'user', content: prompt }], {
       requestContext: stepRequestContext('social_post.image_brief'),
+      toolChoice: 'none',
       structuredOutput: { schema: imageBriefOutputSchema, errorStrategy: 'warn' },
     });
     const meta: BriefAttemptMeta = {
@@ -181,6 +189,16 @@ export async function generateBrief(prompt: string): Promise<BriefResult> {
     const truncated = meta.finish_reason === 'length';
     if (raw === undefined) {
       const reasoningChars = typeof response.reasoningText === 'string' ? response.reasoningText.length : null;
+      // The answer itself goes to the log only, never to the activity row, so
+      // the next unreadable brief can be read in Railway.
+      log.warn(
+        {
+          finishReason: meta.finish_reason,
+          outputTokens: meta.output_tokens,
+          answer: typeof response.text === 'string' ? response.text.slice(0, BRIEF_PREVIEW_CHARS) : undefined,
+        },
+        'image brief unreadable',
+      );
       return truncated
         ? { ok: false, kind: 'truncated', detail: `output stopped at the token limit (${meta.output_tokens ?? '?'} tokens)`, ...meta }
         : { ok: false, kind: 'schema', detail: describeUnparsedText(response.text, reasoningChars), ...meta };
