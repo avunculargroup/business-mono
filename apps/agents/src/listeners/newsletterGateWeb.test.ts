@@ -50,6 +50,9 @@ describe('validateWebDecision', () => {
         instruction: 'tighten it',
       }),
     ).toEqual({ decision: 'revise', storyNumber: 2, instruction: 'tighten it' });
+    expect(
+      validateWebDecision('suspended_gate2', { decision: 'edit', part: 'story', storyNumber: 1, title: 'T', body: 'B' }),
+    ).toEqual({ decision: 'edit', part: 'story', storyNumber: 1, title: 'T', body: 'B' });
     expect(validateWebDecision('suspended_hold', { decision: 'hold' })).toEqual({
       decision: 'hold',
     });

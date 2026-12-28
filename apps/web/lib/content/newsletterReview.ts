@@ -110,6 +110,53 @@ export function splitIssue(markdown: string | null, scorecard: ScorecardLine[]):
   return { lead: lead.trim(), sections };
 }
 
+// ── Editing at the final review ──────────────────────────────────────────────
+// What the director can edit by hand, as the agents assembled it: a story's
+// heading and body (its Further reading line is added back by the agents), the
+// intro and the outro. Issues assembled before 28 Dec 2026 head the intro
+// "From the team"; later ones put it straight under the title.
+
+const INTRO_HEADING = /^from the team$/i;
+const OUTRO_HEADING = /^that'?s it/i;
+
+export type EditablePart = 'intro' | 'outro' | 'story';
+
+/** Which part a section is, for its Edit button. */
+export function sectionPart(section: IssueSection): EditablePart | null {
+  if (section.story) return 'story';
+  if (INTRO_HEADING.test(section.heading)) return 'intro';
+  if (OUTRO_HEADING.test(section.heading)) return 'outro';
+  return null;
+}
+
+function bodyLines(markdown: string): string[] {
+  const newline = markdown.indexOf('\n');
+  return (newline === -1 ? '' : markdown.slice(newline + 1)).split('\n');
+}
+
+const isRule = (l: string) => /^-{3,}$/.test(l.trim());
+const isItalicLine = (l: string) => /^\*[^*].*\*$/.test(l.trim());
+
+/** A section's own text to edit: the body under its heading, without links, rules or footer. */
+export function editableBody(section: IssueSection): string {
+  const part = sectionPart(section);
+  return bodyLines(section.markdown)
+    .filter((l) => !isRule(l))
+    .filter((l) => !(part === 'story' && /^further reading:/i.test(l.trim())))
+    .filter((l) => !(part === 'outro' && isItalicLine(l)))
+    .join('\n')
+    .trim();
+}
+
+/** The intro when it sits in the lead with no heading, or '' when there is none. */
+export function leadIntro(lead: string): string {
+  return lead
+    .split('\n')
+    .filter((l) => !/^#\s/.test(l.trim()) && !isItalicLine(l) && !isRule(l))
+    .join('\n')
+    .trim();
+}
+
 /** The gate message without the Signal reply instructions, for runs whose
  *  shortlist wasn't saved in its own fields. */
 export function readableGateMessage(message: string | null): string {

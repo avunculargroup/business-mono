@@ -89,7 +89,7 @@ const gate1DecisionSchema = z.object({
   }),
 );
 
-const gate2DecisionSchema = z.discriminatedUnion('decision', [
+const gate2DecisionSchema = z.union([
   z.object({ decision: z.literal('publish') }),
   z.object({ decision: z.literal('hold') }),
   z.object({
@@ -97,6 +97,14 @@ const gate2DecisionSchema = z.discriminatedUnion('decision', [
     storyNumber: z.coerce.number().int().min(1),
     instruction: z.string().trim().min(1).max(2000),
   }),
+  // The director's own edit, as written (the agents' MAX_EDIT_CHARS is 20,000).
+  z.object({
+    decision: z.literal('edit'),
+    part: z.enum(['intro', 'outro', 'story']),
+    storyNumber: z.coerce.number().int().min(1).optional(),
+    title: z.string().trim().max(300).optional(),
+    body: z.string().trim().min(1).max(20000),
+  }).refine((d) => d.part !== 'story' || d.storyNumber != null, { message: 'Which story?' }),
 ]);
 
 type GateDecision =
