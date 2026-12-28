@@ -10,6 +10,7 @@ import { libraryDraftSchema, type LibraryDraft } from './schemas.js';
 import {
   buildDraftLexPrompt,
   buildDraftPrompt,
+  draftShapeProblem,
   slugify,
   type ClientType,
   type DraftSection,
@@ -67,6 +68,11 @@ async function writeDraft(prompt: string): Promise<LibraryDraft> {
   const fallback: LibraryDraft = { title: '', body: '', regulatory_references: [] };
   const response = await charlie.generate([{ role: 'user', content: prompt }], {
     requestContext: stepRequestContext('library_draft.write'),
+    // No tools: the sources in the prompt are the whole input. With his
+    // research and persist tools on (28 Dec 2026, the first run), Charlie
+    // searched, saved one draft to content_items and returned his working
+    // notes as the body. Same fix as the social image brief (PR 533).
+    toolChoice: 'none',
     structuredOutput: { schema: libraryDraftSchema, errorStrategy: 'fallback', fallbackValue: fallback },
   });
   return libraryDraftSchema.parse(response.object ?? fallback);
@@ -163,6 +169,12 @@ export async function draftLibraryBrief(briefId: string): Promise<void> {
     const body = draft.body.trim();
     if (!body) {
       await fail(briefId, 'Charlie could not write a draft from these sources. Try again, or add a fuller source.');
+      return;
+    }
+    const shapeProblem = draftShapeProblem(body);
+    if (shapeProblem) {
+      log.warn({ briefId, shapeProblem, preview: body.slice(0, 500) }, 'draft not in the entry shape');
+      await fail(briefId, `Charlie's answer was not an entry (${shapeProblem}). Try again.`);
       return;
     }
 

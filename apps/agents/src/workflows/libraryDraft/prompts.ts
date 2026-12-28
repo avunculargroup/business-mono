@@ -40,6 +40,26 @@ export function slugify(title: string): string {
   return slug || 'library-entry';
 }
 
+/** The words an entry may run to. The prompt asks for 200 to 450. */
+export const MIN_ENTRY_WORDS = 120;
+export const MAX_ENTRY_WORDS = 800;
+
+/**
+ * Why a body is not a Library entry, or null when it is one. An entry has at
+ * least one "## " heading and stays near the length the prompt asks for. The
+ * first run's failures were Charlie's working notes ("Let me start by
+ * searching…") and a 2,500-word walk through his own steps; both fail here,
+ * and a founder never sees them. Pure.
+ */
+export function draftShapeProblem(body: string): string | null {
+  const words = body.split(/\s+/).filter(Boolean).length;
+  if (!/^## \S/m.test(body)) return 'no section headings';
+  if (words < MIN_ENTRY_WORDS) return `${words} words, too short`;
+  if (words > MAX_ENTRY_WORDS) return `${words} words, too long`;
+  if (/^(?:let me|i'll|i will|alright|step \d)/im.test(body)) return 'working notes in the body';
+  return null;
+}
+
 /** Number the sources so the draft can be checked against them. Pure. */
 export function buildSourcesBlock(sources: ReadSource[]): string {
   return sources
@@ -95,6 +115,7 @@ Do not use any of these: ${ruleNames()}.
 Where a regulator's own defined term is one of these words (the ATO says "crypto asset"), use bitcoin unless the term itself is the point.
 
 ## Return
+Answer only with the three fields below, straight away. Do not search, save or log anything, and do not describe your steps: the body is the entry itself.
 - title: the entry's title, in sentence case.
 - body: the markdown body.
 - regulatory_references: each act, regulation, standard or regulator guidance the body relies on, named as the sources name it, such as "SIS Act 1993 s 62 (sole purpose test)" or "ATO: SMSFs investing in crypto assets". Only ones the sources name.

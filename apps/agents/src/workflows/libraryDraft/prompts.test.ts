@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { buildDraftLexPrompt, buildDraftPrompt, buildSourcesBlock, MAX_SOURCE_CHARS, slugify } from './prompts.js';
+import {
+  buildDraftLexPrompt,
+  buildDraftPrompt,
+  buildSourcesBlock,
+  draftShapeProblem,
+  MAX_SOURCE_CHARS,
+  slugify,
+} from './prompts.js';
 
 describe('slugify', () => {
   it('makes a slug the entries table accepts', () => {
@@ -58,5 +65,28 @@ describe('buildDraftLexPrompt', () => {
   it('reads other entries at the usual standard', () => {
     const section = { key: 's', title: 'S', clientType: 'both' as const };
     expect(buildDraftLexPrompt({ section, title: 't', body: 'b' })).not.toContain('more strictly');
+  });
+});
+
+describe('draftShapeProblem', () => {
+  const words = (n: number) => Array.from({ length: n }, () => 'word').join(' ');
+
+  it('passes an entry with a heading and a fitting length', () => {
+    expect(draftShapeProblem(`A lede.\n\n## Section\n\n${words(250)}`)).toBeNull();
+  });
+
+  it('refuses a body with no section headings', () => {
+    expect(draftShapeProblem(words(250))).toBe('no section headings');
+  });
+
+  it('refuses a body far outside the asked length', () => {
+    expect(draftShapeProblem(`## S\n\n${words(40)}`)).toMatch(/too short/);
+    expect(draftShapeProblem(`## S\n\n${words(2000)}`)).toMatch(/too long/);
+  });
+
+  it("refuses Charlie's working notes, the first run's failure", () => {
+    expect(draftShapeProblem(`## Step 1 — Idea enrichment\n\nLet me work through this.\n\n${words(250)}`)).toBe(
+      'working notes in the body',
+    );
   });
 });
