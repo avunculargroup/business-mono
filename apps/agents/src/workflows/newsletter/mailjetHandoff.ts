@@ -20,6 +20,7 @@ import {
   createCampaignDraft,
   updateCampaignDraftContent,
   syncUnsubTokens,
+  NEWSLETTER_SENDER_NAME,
   mailjetConfigFromEnv,
   missingMailjetSettings,
   type MailjetConfig,
@@ -166,7 +167,11 @@ export async function refreshMailjetDraft(
     const email = await renderIssue(db, deps, run, contentItemId, publication);
     // Each reader's unsubscribe link reads their token from Mailjet.
     await deps.syncTokens(config);
-    await deps.updateDraft(config, run.mailjet_draft_id, { html: email.html, text: email.text });
+    await deps.updateDraft(config, run.mailjet_draft_id, {
+      html: email.html,
+      text: email.text,
+      senderName: NEWSLETTER_SENDER_NAME,
+    });
     await db
       .from('newsletter_runs')
       .update({ mailjet_handed_off_at: new Date().toISOString(), mailjet_handoff_error: null })
@@ -222,7 +227,7 @@ export async function handOffToMailjet(
     const { id } = await deps.createDraft(config, {
       title: email.subject,
       subject: email.subject,
-      senderName: publication,
+      senderName: NEWSLETTER_SENDER_NAME,
       html: email.html,
       text: email.text,
     });
