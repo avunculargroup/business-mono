@@ -38,9 +38,15 @@ const BRIEF = {
 
 const SECTION = { key: 'smsf_rules', title: 'SMSF rules that apply', client_type: 'smsf' };
 
+/** An entry-shaped body: a lede, a heading, and enough words. */
+function entryBody(extra = ''): string {
+  const filler = 'The fund is maintained to provide retirement benefits to members. '.repeat(16);
+  return `The sole purpose test requires the fund to be maintained for retirement benefits.\n\n## What it means\n\n${filler}${extra}`;
+}
+
 const DRAFT = {
   title: 'The sole purpose test',
-  body: 'The sole purpose test requires the fund to be maintained for retirement benefits.\n\n## What it means\n\n- Members cannot use fund assets today.',
+  body: entryBody(),
   regulatory_references: ['SIS Act 1993 s 62 (sole purpose test)', ' '],
 };
 
@@ -82,6 +88,7 @@ describe('draftLibraryBrief', () => {
   it('drafts from the sources and writes a lex_review entry with its checks', async () => {
     await draftLibraryBrief('b1');
 
+    expect(charlieGenerate.mock.calls[0]![1]).toMatchObject({ toolChoice: 'none' });
     const prompt = charlieGenerate.mock.calls[0]![0][0].content as string;
     expect(prompt).toContain('What the page at https://www.ato.gov.au/a says.');
     expect(prompt).toContain('- Before an SMSF holds bitcoin');
@@ -116,7 +123,7 @@ describe('draftLibraryBrief', () => {
 
   it('flags copy that breaks the rules, without stopping the draft', async () => {
     charlieGenerate.mockResolvedValue({
-      object: { ...DRAFT, body: 'Trustees should hold it, rather than sell it.' },
+      object: { ...DRAFT, body: entryBody('Trustees should hold it, rather than sell it.') },
     });
 
     await draftLibraryBrief('b1');
@@ -159,6 +166,18 @@ describe('draftLibraryBrief', () => {
 
     expect(entryInserts()).toEqual([]);
     expect(briefUpdates().at(-1)).toMatchObject({ status: 'failed' });
+  });
+
+  it("fails the brief, writing no entry, when Charlie returns his working notes", async () => {
+    charlieGenerate.mockResolvedValue({
+      object: { ...DRAFT, body: 'Let me start by searching the knowledge base, then draft this entry.' },
+    });
+
+    await draftLibraryBrief('b1');
+
+    expect(entryInserts()).toEqual([]);
+    expect(briefUpdates().at(-1)).toMatchObject({ status: 'failed' });
+    expect(String(briefUpdates().at(-1)!.error)).toContain('not an entry');
   });
 
   it('routes the draft to a human when Lex errors (fails safe)', async () => {

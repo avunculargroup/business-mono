@@ -1621,3 +1621,10 @@ entries and no way to draft one but typing it into `/compliance`.
   as soon as the agents server sees them.
 - **Not done.** Sources are free-form https links. `client_law_source_hosts` already lists
   official hosts, and gating brief sources on it would be one trigger, if founders want it.
+- **The first run (28 Dec).** Charlie drafted with his agent's tools on. He searched, saved one
+  draft to `content_items` and returned his working notes as five of the bodies; Lex passed them,
+  because they gave no advice. The drafting call now passes `toolChoice: 'none'`, as the social
+  image brief does, and `draftShapeProblem` fails a brief whose answer has no `## ` heading, runs
+  far from the asked length or opens with working notes, so a founder never sees one. The six
+  drafts were archived with `-discarded-20261228` on their slugs, the stray `content_items` draft
+  archived, and the seven briefs set back to pending once the fix was live.
