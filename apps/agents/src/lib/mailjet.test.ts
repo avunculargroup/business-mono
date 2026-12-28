@@ -145,6 +145,35 @@ describe('updateCampaignDraftContent', () => {
     });
   });
 
+  it('retitles a renamed issue: subject and title, only where they differ', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          Data: [{ Status: 0, SenderName: 'Bitcoin Treasury Solutions', Subject: 'The Treasury Note — 26 December 2026', Title: 'Old' }],
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse({ Data: [{}] }))
+      .mockResolvedValueOnce(jsonResponse({ Data: [{}] }));
+
+    await updateCampaignDraftContent(
+      cfg,
+      '987',
+      {
+        html: 'x',
+        text: 'x',
+        senderName: 'Bitcoin Treasury Solutions',
+        subject: 'The Treasury Block — 26 December 2026',
+        title: 'The Treasury Block — 26 December 2026',
+      },
+      fetchImpl,
+    );
+    expect(JSON.parse((fetchImpl.mock.calls[1]![1] as RequestInit).body as string)).toEqual({
+      Subject: 'The Treasury Block — 26 December 2026',
+      Title: 'The Treasury Block — 26 December 2026',
+    });
+  });
+
   it('leaves the From name alone when it already matches', async () => {
     const fetchImpl = vi
       .fn()

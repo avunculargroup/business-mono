@@ -251,7 +251,7 @@ export async function handleRunResult(args: {
       await notifySignal({ recipients: [signalNumber], message: confirmation });
     }
     await sendGateEmail({ runId, signalNumber, kind: 'saved', message: confirmation });
-    // Runs that opted in (The Treasury Note) go to Mailjet as a draft campaign.
+    // Runs that opted in (The Treasury Block) go to Mailjet as a draft campaign.
     await handOffToMailjet({ runId, contentItemId, signalNumber });
     return;
   }

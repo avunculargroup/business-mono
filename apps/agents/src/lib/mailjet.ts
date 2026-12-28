@@ -1,5 +1,5 @@
 /**
- * Mailjet campaign drafts, for The Treasury Note's hand-off.
+ * Mailjet campaign drafts, for The Treasury Block's hand-off.
  *
  * This module only ever creates a *draft* campaign and fills in its content.
  * It never sends, schedules or tests a campaign: sending stays a person's
@@ -26,7 +26,7 @@ import { UNSUB_TOKEN_PROPERTY, makeUnsubToken } from './unsubscribeToken.js';
 
 /**
  * The From name readers see. Subscribers signed up to Bitcoin Treasury
- * Solutions, so the inbox shows that; the issue itself is The Treasury Note.
+ * Solutions, so the inbox shows that; the issue itself is The Treasury Block.
  */
 export const NEWSLETTER_SENDER_NAME = 'Bitcoin Treasury Solutions';
 
@@ -160,11 +160,11 @@ export async function createCampaignDraft(
 export async function updateCampaignDraftContent(
   cfg: MailjetConfig,
   id: string | number,
-  input: Pick<CampaignDraftInput, 'html' | 'text'> & { senderName?: string },
+  input: Pick<CampaignDraftInput, 'html' | 'text'> & { senderName?: string; subject?: string; title?: string },
   fetchImpl: FetchLike = fetch,
 ): Promise<void> {
   const current = (await call(cfg, `/campaigndraft/${id}`, undefined, fetchImpl)) as {
-    Data?: Array<{ Status?: number; SenderName?: string }>;
+    Data?: Array<{ Status?: number; SenderName?: string; Subject?: string; Title?: string }>;
   };
   const status = current.Data?.[0]?.Status;
   if (status !== 0) {
@@ -173,9 +173,15 @@ export async function updateCampaignDraftContent(
       409,
     );
   }
+  // The From name, subject and title, only where given and different.
+  const draft = current.Data?.[0] ?? {};
   const senderName = cfg.senderName ?? input.senderName;
-  if (senderName && current.Data?.[0]?.SenderName !== senderName) {
-    await call(cfg, `/campaigndraft/${id}`, { Sender: senderName, SenderName: senderName }, fetchImpl, 'PUT');
+  const fields: Record<string, string> = {};
+  if (senderName && draft.SenderName !== senderName) Object.assign(fields, { Sender: senderName, SenderName: senderName });
+  if (input.subject && draft.Subject !== input.subject) fields['Subject'] = input.subject;
+  if (input.title && draft.Title !== input.title) fields['Title'] = input.title;
+  if (Object.keys(fields).length > 0) {
+    await call(cfg, `/campaigndraft/${id}`, fields, fetchImpl, 'PUT');
   }
   await call(
     cfg,

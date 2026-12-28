@@ -1,5 +1,5 @@
 /**
- * The Treasury Note's Mailjet campaign, once the agents service has made it
+ * The Treasury Block's Mailjet campaign, once the agents service has made it
  * as a draft: read where it stands, send a test, schedule it, cancel a
  * schedule, or send it now. Server-side only (the keys never reach the
  * browser), and only ever called from a director's own press in HQ's

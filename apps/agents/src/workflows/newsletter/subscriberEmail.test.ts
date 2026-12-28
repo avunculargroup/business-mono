@@ -8,7 +8,16 @@ vi.mock('../../lib/sendNewsDigest.js', () => ({
 
 const { assembleNewsletter } = await import('./assembly.js');
 const { C } = await import('../../lib/emailLayout.js');
-const { renderSubscriberEmail, issueBody, UNSUBSCRIBE_URL, DEFAULT_INFORMATION_NOTICE, FOOTER_LOGO_URL, editionDate } = await import(
+const {
+  renderSubscriberEmail,
+  issueBody,
+  UNSUBSCRIBE_URL,
+  DEFAULT_INFORMATION_NOTICE,
+  FOOTER_LOGO_URL,
+  MASTHEAD_BLOCK_URL,
+  STORY_MARK_URL,
+  editionDate,
+} = await import(
   './subscriberEmail.js'
 );
 
@@ -59,9 +68,11 @@ describe('issueBody', () => {
 describe('story headings', () => {
   it('stand out a step from the body in a reader\'s issue', () => {
     const email = renderSubscriberEmail(base);
-    const heading = /<p style="([^"]*)">ETF flows turn<\/p>/.exec(email.html);
+    const heading = /<p style="([^"]*)">(<img [^>]*>)ETF flows turn<\/p>/.exec(email.html);
     expect(heading?.[1]).toContain('font-size:19px');
     expect(heading?.[1]).toContain('font-weight:600');
+    // The still gold block beside it.
+    expect(heading?.[2]).toContain(STORY_MARK_URL);
   });
 
   it('has gold dividers', () => {
@@ -93,8 +104,8 @@ describe('renderSubscriberEmail', () => {
     expect(email.text).toContain('Reuters (https://www.reuters.com/a)');
   });
 
-  it('opens with the masthead band: the date, the name and the tagline, no icon', () => {
-    const email = renderSubscriberEmail(base);
+  it('opens with the masthead band: the turning block, the date, the name and the tagline', () => {
+    const email = renderSubscriberEmail({ ...base, blockHeight: 929412 });
     const bandStart = email.html.indexOf('bgcolor="#1C1B18"');
     // The story title also appears earlier, in the hidden inbox preview line.
     const bodyStart = email.html.indexOf('A quiet week, mostly.', bandStart);
@@ -102,10 +113,17 @@ describe('renderSubscriberEmail', () => {
     expect(bodyStart).toBeGreaterThan(bandStart);
     expect(email.html).not.toContain('/share/');
     const band = email.html.slice(bandStart, bodyStart);
-    expect(band).toContain('5 January 2027');
+    expect(band).toContain(`<img src="${MASTHEAD_BLOCK_URL}"`);
+    expect(band).toContain('Block 929,412 · 5 January 2027');
     expect(band).toContain('The Treasury Note');
     expect(band).toContain('Bitcoin for Australian balance sheets');
-    expect(band).not.toContain('<img');
+    expect(email.text.split('\n')[0]).toBe('Block 929,412 · 5 January 2027');
+  });
+
+  it('shows the date alone when the block height is unknown', () => {
+    const email = renderSubscriberEmail(base);
+    expect(email.html).not.toContain('Block 0');
+    expect(email.text.split('\n')[0]).toBe('5 January 2027');
   });
 
   it('ends with the BTS logo and the company name in the footer', () => {

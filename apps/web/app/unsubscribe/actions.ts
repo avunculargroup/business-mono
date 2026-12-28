@@ -6,7 +6,7 @@ import { unsubscribeContact } from '@/lib/newsletter/mailjetContacts';
 import { readUnsubToken } from '@/lib/newsletter/unsubscribeToken';
 
 /**
- * The Treasury Note's unsubscribe, from the public page a reader's email links
+ * The Treasury Block's unsubscribe, from the public page a reader's email links
  * to. No sign-in: the signed token is the only key, and it names one address
  * on one list, so it can't take anyone else off. Runs on the page's button,
  * never on opening the link, because mail scanners open links on their own.

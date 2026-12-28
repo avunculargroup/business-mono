@@ -25,7 +25,7 @@ describe('mailjetConfigFromEnv', () => {
         MAILJET_LIST_ID: '7',
         MAILJET_MINUTE_LIST_ID: 'x',
       }),
-    ).toEqual({ apiKey: 'a', secretKey: 'b', lists: [{ name: 'The Treasury Note', listId: 7 }] });
+    ).toEqual({ apiKey: 'a', secretKey: 'b', lists: [{ name: 'The Treasury Block', listId: 7 }] });
     expect(
       mailjetConfigFromEnv({ MAILJET_API_KEY: 'a', MAILJET_SECRET_KEY: 'b', MAILJET_MINUTE_LIST_ID: '9' })?.lists,
     ).toEqual([{ name: 'Minute waitlist', listId: 9 }]);
@@ -65,14 +65,14 @@ describe('summariseList', () => {
   ];
 
   it('counts current subscribers and this week’s joins and leaves', () => {
-    const summary = summariseList('The Treasury Note', rows, NOW);
+    const summary = summariseList('The Treasury Block', rows, NOW);
     expect(summary.subscribers).toBe(3);
     expect(summary.joined7d).toBe(1);
     expect(summary.left7d).toBe(1);
   });
 
   it('rebuilds the last 30 days, ending at today’s count', () => {
-    const { daily } = summariseList('The Treasury Note', rows, NOW);
+    const { daily } = summariseList('The Treasury Block', rows, NOW);
     expect(daily).toHaveLength(30);
     // 29 days ago: the 60-day and 40-day rows plus the undated one.
     expect(daily[0]).toBe(3);
@@ -83,7 +83,7 @@ describe('summariseList', () => {
 });
 
 describe('getMailjetSubscribers', () => {
-  const cfg = { apiKey: 'key', secretKey: 'secret', lists: [{ name: 'The Treasury Note', listId: 7 }] };
+  const cfg = { apiKey: 'key', secretKey: 'secret', lists: [{ name: 'The Treasury Block', listId: 7 }] };
 
   it('only ever reads listrecipient, with basic auth, filtered to the list', async () => {
     const fetchImpl = vi.fn(
@@ -103,7 +103,7 @@ describe('getMailjetSubscribers', () => {
     expect((init.headers as Record<string, string>).Authorization).toBe(
       `Basic ${Buffer.from('key:secret').toString('base64')}`,
     );
-    expect(result).toEqual([expect.objectContaining({ name: 'The Treasury Note', subscribers: 1, joined7d: 1 })]);
+    expect(result).toEqual([expect.objectContaining({ name: 'The Treasury Block', subscribers: 1, joined7d: 1 })]);
   });
 
   it('pages until a short page comes back', async () => {

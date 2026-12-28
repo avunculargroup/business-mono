@@ -39,7 +39,7 @@ export async function middleware(request: NextRequest) {
   // Public share links (/share/<id>) resolve files for unauthenticated
   // visitors; RLS keeps them limited to files marked public.
   const isPublicShare = request.nextUrl.pathname.startsWith('/share/');
-  // The Treasury Note's unsubscribe page: readers aren't HQ users. Only a
+  // The Treasury Block's unsubscribe page: readers aren't HQ users. Only a
   // signed token from their own email can take them off the list.
   const isUnsubscribe = request.nextUrl.pathname === '/unsubscribe';
 

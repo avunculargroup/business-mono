@@ -56,7 +56,7 @@ export function SubscribersView({ lists, configured }: { lists: ListSummary[] | 
   );
 }
 
-/** The Treasury Note and the Minute waitlist, from Mailjet. */
+/** The Treasury Block and the Minute waitlist, from Mailjet. */
 export async function SubscribersCard() {
   const config = mailjetConfigFromEnv();
   const lists = await getMailjetSubscribers(config);

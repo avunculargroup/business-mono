@@ -16,7 +16,7 @@ export const newsletterInputSchema = z.object({
   // override is given, so accept null here (not just undefined) — otherwise the
   // routine-launched run fails Zod parse at the startNewsletterRun boundary.
   audienceContext: z.string().nullish(),
-  // A named publication (e.g. The Treasury Note) — its name heads the issue,
+  // A named publication (e.g. The Treasury Block) — its name heads the issue,
   // its tagline closes it, and its voice replaces the default advisor tone in
   // the drafting prompts. Unset = the generic BTS newsletter, as before. Nullish
   // for the same reason as audienceContext.
