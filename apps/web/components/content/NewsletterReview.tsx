@@ -13,6 +13,10 @@ import {
   readableGateMessage,
   splitIssue,
   stepOf,
+  sectionPart,
+  editableBody,
+  leadIntro,
+  type EditablePart,
 } from '@/lib/content/newsletterReview';
 import { GATE_STATUSES, NOTICE_STATUSES, useNewsletterRun, type NewsletterRun } from './NewsletterRunProvider';
 import { NewsletterMailjet } from './NewsletterMailjet';
@@ -31,7 +35,8 @@ type Decision =
   | { decision: 'adjust'; adjustment: string }
   | { decision: 'publish' }
   | { decision: 'hold' }
-  | { decision: 'revise'; storyNumber: number; instruction: string };
+  | { decision: 'revise'; storyNumber: number; instruction: string }
+  | { decision: 'edit'; part: EditablePart; storyNumber?: number; title?: string; body: string };
 
 // What the pane says between pressing a button and the run moving on.
 export const SENT_LABEL: Record<string, string> = {
@@ -39,6 +44,7 @@ export const SENT_LABEL: Record<string, string> = {
   adjust: 'Changes sent. Reworking the shortlist…',
   publish: 'Saving the newsletter…',
   revise: 'Revision sent. Redrafting the story…',
+  edit: 'Saving your edit…',
   hold: 'Holding the newsletter…',
 };
 
@@ -113,7 +119,8 @@ export function NewsletterReview() {
   const atGate = GATE_STATUSES.includes(run.status) && sentDecision === null;
 
   if (!atGate) {
-    const step = sentDecision === 'approve' ? 2 : sentDecision === 'publish' ? 4 : stepOf(run.status, passedGate1);
+    const step =
+      sentDecision === 'approve' ? 2 : sentDecision === 'publish' ? 4 : sentDecision === 'edit' ? 3 : stepOf(run.status, passedGate1);
     const label =
       (run.status !== 'running' && sentDecision ? SENT_LABEL[sentDecision] : null) ??
       stepLabel ??
@@ -147,6 +154,10 @@ function GateReview({ run, onSent }: { run: NewsletterRun; onSent: (decision: st
   const [changes, setChanges] = useState('');
   const [revising, setRevising] = useState<number | null>(null);
   const [instruction, setInstruction] = useState('');
+  // The part being edited by hand: 'intro', 'outro' or 'story-<n>'.
+  const [editing, setEditing] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editBody, setEditBody] = useState('');
 
   const isGate1 = run.status === 'suspended_gate1';
   const held = run.status === 'suspended_hold';
@@ -272,6 +283,76 @@ function GateReview({ run, onSent }: { run: NewsletterRun; onSent: (decision: st
 
   const scorecard = parseScorecard(run.gate_message);
   const { lead, sections } = splitIssue(run.gate_draft_markdown, scorecard);
+  // From 28 Dec 2026 the intro has no heading and sits in the lead.
+  const introInLead = sections.some((s) => sectionPart(s) === 'intro') ? '' : leadIntro(lead);
+
+  const startEdit = (key: string, title: string, body: string) => {
+    setRevising(null);
+    setEditing(key);
+    setEditTitle(title);
+    setEditBody(body);
+  };
+
+  const editForm = (part: EditablePart, storyNumber?: number) => {
+    const id = storyNumber ? `edit-story-${storyNumber}` : `edit-${part}`;
+    const what = part === 'story' ? `story ${storyNumber}` : part === 'intro' ? 'the intro' : 'the sign-off';
+    return (
+      <div className={styles.form}>
+        {part === 'story' && (
+          <>
+            <label htmlFor={`${id}-title`} className={styles.formLabel}>
+              Heading
+            </label>
+            <input
+              id={`${id}-title`}
+              className={styles.input}
+              type="text"
+              value={editTitle}
+              onChange={(e) => setEditTitle(e.target.value)}
+            />
+          </>
+        )}
+        <label htmlFor={id} className={styles.formLabel}>
+          {part === 'story' ? 'Text' : part === 'intro' ? 'Intro' : 'Sign-off'}
+        </label>
+        <textarea
+          id={id}
+          className={styles.textarea}
+          value={editBody}
+          onChange={(e) => setEditBody(e.target.value)}
+          rows={part === 'story' ? 12 : 5}
+        />
+        <p className={styles.quiet}>
+          It goes in as you write it. **Bold**, *italic* and [links](https://example.com) work
+          {part === 'story' ? ", and the Further reading links stay as they are" : ''}.
+        </p>
+        <div className={styles.formActions}>
+          <Button variant="ghost" size="sm" disabled={isPending} onClick={() => setEditing(null)}>
+            Cancel
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            loading={isPending}
+            disabled={editBody.trim().length === 0}
+            onClick={() =>
+              submit(
+                {
+                  decision: 'edit',
+                  part,
+                  ...(storyNumber ? { storyNumber, title: editTitle.trim() } : {}),
+                  body: editBody.trim(),
+                },
+                `Saving your edit to ${what}.`,
+              )
+            }
+          >
+            Save edit
+          </Button>
+        </div>
+      </div>
+    );
+  };
   const primaryLabel = run.mailjet_handoff ? 'Send to Mailjet as a draft' : 'Save to the content pipeline';
 
   return (
@@ -295,6 +376,16 @@ function GateReview({ run, onSent }: { run: NewsletterRun; onSent: (decision: st
           <div className={styles.card}>
             <span className={styles.sectionLabel}>As subscribers will see it</span>
             <MarkdownRecordDisplay content={lead} />
+            {introInLead &&
+              (editing === 'intro' ? (
+                editForm('intro')
+              ) : (
+                <div>
+                  <Button variant="secondary" size="sm" disabled={isPending} onClick={() => startEdit('intro', '', introInLead)}>
+                    Edit the intro
+                  </Button>
+                </div>
+              ))}
           </div>
         )}
         {sections.map((section, i) => (
@@ -313,7 +404,27 @@ function GateReview({ run, onSent }: { run: NewsletterRun; onSent: (decision: st
                 Charlie couldn&apos;t write this story. Ask for a change to have him try again.
               </p>
             )}
+            {(() => {
+              const part = sectionPart(section);
+              if (!part || part === 'story') return null;
+              return editing === part ? (
+                editForm(part)
+              ) : (
+                <div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={isPending}
+                    onClick={() => startEdit(part, '', editableBody(section))}
+                  >
+                    {part === 'intro' ? 'Edit the intro' : 'Edit the sign-off'}
+                  </Button>
+                </div>
+              );
+            })()}
+            {section.story && editing === `story-${section.story.number}` && editForm('story', section.story.number)}
             {section.story &&
+              editing !== `story-${section.story.number}` &&
               (revising === section.story.number ? (
                 <div className={styles.form}>
                   <label htmlFor={`revise-${section.story.number}`} className={styles.formLabel}>
@@ -347,12 +458,21 @@ function GateReview({ run, onSent }: { run: NewsletterRun; onSent: (decision: st
                   </div>
                 </div>
               ) : (
-                <div>
+                <div className={styles.buttonRow}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={isPending}
+                    onClick={() => startEdit(`story-${section.story!.number}`, section.heading, editableBody(section))}
+                  >
+                    Edit
+                  </Button>
                   <Button
                     variant="secondary"
                     size="sm"
                     disabled={isPending}
                     onClick={() => {
+                      setEditing(null);
                       setRevising(section.story!.number);
                       setInstruction('');
                     }}

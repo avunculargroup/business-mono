@@ -21,6 +21,7 @@ import {
   furtherReadingByStory,
 } from './retrieval.js';
 import { coerceToSchema } from './coerce.js';
+import { applyIssueEdit } from './editing.js';
 import { assembleNewsletter, countWords, overLengthStoryIds, type CompanyVars } from './assembly.js';
 import {
   buildGate1Message,
@@ -684,6 +685,7 @@ const gate2Step = createStep({
     message: z.string(),
     newsletterMarkdown: z.string(),
     held: z.boolean().optional(),
+    quiet: z.boolean().optional(),
   }),
   outputSchema: z.object({
     input: newsletterInputSchema,
@@ -694,7 +696,7 @@ const gate2Step = createStep({
     totalWordCount: z.number(),
   }),
   execute: async ({ inputData, resumeData, suspend, state, setState, runId }) => {
-    const { input, approvedStories, researchNotes, introOutro, title } = inputData;
+    const { input, approvedStories, researchNotes, title } = inputData;
 
     // A resumed step re-runs from the top, so prior revisions live in workflow
     // state, not local vars. Fall back to the freshly assembled inputData on the
@@ -704,10 +706,29 @@ const gate2Step = createStep({
     let markdown = working?.markdown ?? inputData.markdown;
     let totalWordCount = working?.totalWordCount ?? inputData.totalWordCount;
     let overLengthIds = working?.overLengthIds ?? inputData.overLengthIds;
+    let introOutro = working?.introOutro ?? inputData.introOutro;
+
+    const reassemble = async (): Promise<void> => {
+      const company = await fetchCompanyVars();
+      markdown = assembleNewsletter({
+        title,
+        date: new Date(),
+        intro: introOutro.intro,
+        outro: introOutro.outro,
+        stories: reviewed,
+        company,
+        links: linksFor(approvedStories),
+        tagline: input.tagline,
+      });
+      totalWordCount = reviewed.reduce((sum, s) => sum + s.word_count, 0);
+      overLengthIds = overLengthStoryIds(reviewed, input.targetWordCount);
+      // Persist so a later resume ("publish", another edit) sees it.
+      await setState({ working: { reviewed, markdown, totalWordCount, overLengthIds, introOutro } });
+    };
 
     const current = () => ({ input, approvedStories, reviewed, title, markdown, totalWordCount });
 
-    const buildAndSuspend = async (held?: boolean): Promise<void> => {
+    const buildAndSuspend = async (held?: boolean, quiet?: boolean): Promise<void> => {
       const message = buildGate2Message({
         stories: reviewed,
         totalWordCount,
@@ -716,7 +737,7 @@ const gate2Step = createStep({
         held,
       });
       await clearWorkflowProgress(runId);
-      await suspend({ gate: 'gate2' as const, message, newsletterMarkdown: markdown, held });
+      await suspend({ gate: 'gate2' as const, message, newsletterMarkdown: markdown, held, quiet });
     };
 
     if (!resumeData) {
@@ -726,6 +747,20 @@ const gate2Step = createStep({
 
     if (resumeData.decision === 'hold') {
       await buildAndSuspend(true);
+      return current();
+    }
+
+    // The director's own edit, as written: no redraft, no review, no email.
+    if (resumeData.decision === 'edit') {
+      const edited = applyIssueEdit({ reviewed, introOutro }, resumeData);
+      if (edited) {
+        reviewed = edited.reviewed;
+        introOutro = edited.introOutro;
+        await reassemble();
+      } else {
+        log.warn({ runId, part: resumeData.part, storyNumber: resumeData.storyNumber }, 'edit did not fit the issue (ignored)');
+      }
+      await buildAndSuspend(false, true);
       return current();
     }
 
@@ -745,23 +780,7 @@ const gate2Step = createStep({
           );
           const reReviewed = await reviewDraft(revisedDraft, input);
           reviewed = reviewed.map((s, i) => (i === idx ? reReviewed : s));
-
-          const company = await fetchCompanyVars();
-          markdown = assembleNewsletter({
-            title,
-            date: new Date(),
-            intro: introOutro.intro,
-            outro: introOutro.outro,
-            stories: reviewed,
-            company,
-            links: linksFor(approvedStories),
-            tagline: input.tagline,
-          });
-          totalWordCount = reviewed.reduce((sum, s) => sum + s.word_count, 0);
-          overLengthIds = overLengthStoryIds(reviewed, input.targetWordCount);
-
-          // Persist the revision so a later "publish" resume sees it.
-          await setState({ working: { reviewed, markdown, totalWordCount, overLengthIds } });
+          await reassemble();
         }
       }
       await buildAndSuspend();

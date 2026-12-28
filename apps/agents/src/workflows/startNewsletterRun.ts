@@ -83,6 +83,8 @@ interface GatePayload {
   message: string;
   newsletterMarkdown?: string;
   held?: boolean;
+  /** After a director's own edit in HQ: update the row, notify nobody. */
+  quiet?: boolean;
   shortlist?: GateShortlist;
 }
 
@@ -130,6 +132,7 @@ export function extractSuspendPayload(result: RunResult): GatePayload | null {
     message: merged.message ?? '',
     newsletterMarkdown: merged.newsletterMarkdown,
     held: merged.held,
+    quiet: merged.quiet,
     shortlist: merged.shortlist,
   };
 }
@@ -193,6 +196,9 @@ export async function handleRunResult(args: {
         ...(payload.shortlist ? { shortlist: payload.shortlist } : {}),
       })
       .eq('workflow_run_id', runId);
+
+    // The director just edited the issue in HQ, which shows it straight away.
+    if (payload.quiet) return;
 
     if (signalNumber) {
       const attachments =

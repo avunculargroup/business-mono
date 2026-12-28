@@ -149,9 +149,13 @@ export const gate1ResumeSchema = z.object({
 export type Gate1Resume = z.infer<typeof gate1ResumeSchema>;
 
 export const gate2ResumeSchema = z.object({
-  decision: z.enum(['publish', 'revise', 'hold']),
+  decision: z.enum(['publish', 'revise', 'hold', 'edit']),
   storyNumber: z.number().int().optional(),
   instruction: z.string().optional(),
+  // A director's own edit (decision 'edit'): which part, and its new text.
+  part: z.enum(['intro', 'outro', 'story']).optional(),
+  title: z.string().optional(),
+  body: z.string().optional(),
 });
 export type Gate2Resume = z.infer<typeof gate2ResumeSchema>;
 
@@ -183,6 +187,8 @@ export const gate2SuspendSchema = z.object({
   message: z.string(),
   newsletterMarkdown: z.string(),
   held: z.boolean().optional(),
+  // After a director's own edit: update HQ, send no email or Signal message.
+  quiet: z.boolean().optional(),
 });
 
 // A reviewed story carries the final body chosen for assembly (editor revision
@@ -233,6 +239,8 @@ export const newsletterStateSchema = z.object({
       markdown: z.string(),
       totalWordCount: z.number(),
       overLengthIds: z.array(z.string()),
+      // Set once the director edits the intro or outro by hand.
+      introOutro: introOutroSchema.optional(),
     })
     .optional(),
 });
