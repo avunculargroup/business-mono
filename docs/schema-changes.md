@@ -6,6 +6,16 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-28 — A feature image for the newsletter
+
+`20261228140000_newsletter_feature_image.sql` adds `feature_image_options` and `feature_image`
+(both JSONB) to `newsletter_runs`, and a public `newsletter-images` bucket that only the team can
+write to, for JPEG, PNG and GIF up to 5 MB. When an issue reaches review the agents list the
+pictures of the news items behind its approved stories; the director picks one in HQ, which copies
+it into the bucket so the email doesn't load it from the publisher's server, and keeps the source
+for the credit under it. Public because mail apps load pictures without signing in. Issues made
+before this have no list, and HQ reads their pictures from the issue's own links instead.
+
 ## 2026-12-28 — The Treasury Note becomes The Treasury Block
 
 `20261228120000_rename_treasury_block.sql` renames the newsletter routine and the publication name

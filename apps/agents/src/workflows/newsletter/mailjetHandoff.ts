@@ -28,7 +28,7 @@ import {
 import { loadCompanyFooter } from '../../lib/sendNewsDigest.js';
 import type { CompanyFooter } from '../../lib/emailLayout.js';
 import { MAILJET_APP_URL, sendGateEmail } from './gateEmail.js';
-import { renderSubscriberEmail, type FromBts } from './subscriberEmail.js';
+import { renderSubscriberEmail, usableFeatureImage, type FromBts } from './subscriberEmail.js';
 import { mempoolAdapter } from '../../lib/onchain/adapters/mempool.js';
 
 const log = createLogger('newsletter-mailjet');
@@ -43,6 +43,8 @@ interface RunRow {
   mailjet_handoff?: boolean | null;
   from_bts?: FromBts | null;
   mailjet_draft_id?: string | null;
+  /** The feature image picked in HQ, if any. */
+  feature_image?: unknown;
 }
 
 export interface HandoffDeps {
@@ -155,6 +157,7 @@ async function renderIssue(
     notice,
     fromBts: run.from_bts,
     blockHeight,
+    featureImage: usableFeatureImage(run.feature_image),
   });
 }
 

@@ -14,6 +14,7 @@ import {
 } from '@/app/actions/newsletterMailjet';
 import { nextTuesdayMorning, sendTimeLabel, zonedLocalToDate, type CampaignSummary } from '@/lib/newsletter/mailjetCampaign';
 import type { NewsletterRun } from './NewsletterRunProvider';
+import { NewsletterFeatureImage } from './NewsletterFeatureImage';
 import { NewsletterIssueBar } from './NewsletterIssueBar';
 import styles from './NewsletterReview.module.css';
 
@@ -144,6 +145,13 @@ export function NewsletterMailjet({ run, edition, Steps }: Props) {
           The campaign isn&apos;t a draft in Mailjet any more (it may have been archived or changed there), so HQ
           won&apos;t send it. Open it in Mailjet to see where it stands.
         </p>
+      )}
+
+      {campaign.state === 'draft' && (
+        <NewsletterFeatureImage
+          workflowRunId={run.workflow_run_id}
+          note="The Mailjet draft takes a new pick when you press Update with the latest design."
+        />
       )}
 
       {campaign.state === 'draft' && (

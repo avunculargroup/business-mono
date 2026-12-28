@@ -22,6 +22,7 @@ import {
 } from './retrieval.js';
 import { coerceToSchema } from './coerce.js';
 import { applyIssueEdit } from './editing.js';
+import { saveFeatureImageOptions } from './featureImages.js';
 import { parseIssue, pastProseBrief, pastStoriesBrief, repeatedPhrases, type PastIssue } from './recentIssues.js';
 import { assembleNewsletter, countWords, overLengthStoryIds, type CompanyVars } from './assembly.js';
 import {
@@ -813,6 +814,8 @@ const gate2Step = createStep({
     };
 
     if (!resumeData) {
+      // The pictures HQ offers for the feature image, from this issue's stories.
+      await saveFeatureImageOptions(supabase as never, runId, { stories: approvedStories, researchNotes, reviewed });
       await buildAndSuspend();
       return current();
     }

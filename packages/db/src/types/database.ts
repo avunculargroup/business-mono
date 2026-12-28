@@ -5651,6 +5651,8 @@ export type Database = {
           discarded_at: string | null
           discarded_by: string | null
           editorial_scores: Json | null
+          feature_image: Json | null
+          feature_image_options: Json | null
           from_bts: Json | null
           gate_draft_markdown: string | null
           gate_message: string | null
@@ -5692,6 +5694,8 @@ export type Database = {
           discarded_at?: string | null
           discarded_by?: string | null
           editorial_scores?: Json | null
+          feature_image?: Json | null
+          feature_image_options?: Json | null
           from_bts?: Json | null
           gate_draft_markdown?: string | null
           gate_message?: string | null
@@ -5732,6 +5736,8 @@ export type Database = {
           discarded_at?: string | null
           discarded_by?: string | null
           editorial_scores?: Json | null
+          feature_image?: Json | null
+          feature_image_options?: Json | null
           from_bts?: Json | null
           gate_draft_markdown?: string | null
           gate_message?: string | null

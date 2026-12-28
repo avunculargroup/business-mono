@@ -17,6 +17,7 @@ const {
   MASTHEAD_BLOCK_URL,
   STORY_MARK_URL,
   editionDate,
+  usableFeatureImage,
 } = await import(
   './subscriberEmail.js'
 );
@@ -176,5 +177,41 @@ describe('renderSubscriberEmail', () => {
     expect(email.html).toContain('Minute tracks bitcoin for your board.');
     expect(email.html).toContain('href="https://minute.example/"');
     expect(email.text).toContain('See Minute: https://minute.example/');
+  });
+});
+
+describe('the feature image', () => {
+  const featureImage = {
+    url: 'https://zqtudpzojsmjemqxaaxb.supabase.co/storage/v1/object/public/newsletter-images/run/pic.jpg',
+    credit: 'The Block',
+    credit_url: 'https://www.theblock.co/news/story',
+    story_title: 'Strategy buys more bitcoin',
+  };
+
+  it('runs full width under the masthead, credited to its publisher', () => {
+    const { html } = renderSubscriberEmail({ title: 'The Treasury Block — 26 December 2026', markdown, publicationName: 'The Treasury Block', company, featureImage });
+    const img = html.indexOf(featureImage.url);
+    expect(img).toBeGreaterThan(html.indexOf('The Treasury Block</div>'));
+    expect(img).toBeLessThan(html.lastIndexOf('ETF flows turn'));
+    expect(html).toContain('alt="Strategy buys more bitcoin"');
+    expect(html).toContain('max-width:600px');
+    expect(html).toMatch(/Picture: <a href="https:\/\/www\.theblock\.co\/news\/story"[^>]*>The Block<\/a>/);
+  });
+
+  it('is left out when none was picked', () => {
+    const { html } = renderSubscriberEmail({ title: 'T — 26 December 2026', markdown, publicationName: 'The Treasury Block', company });
+    expect(html).not.toContain('Picture:');
+  });
+
+  it('takes only an https picture', () => {
+    expect(usableFeatureImage({ url: 'http://example.com/a.jpg' })).toBeNull();
+    expect(usableFeatureImage({ url: 'javascript:alert(1)' })).toBeNull();
+    expect(usableFeatureImage(null)).toBeNull();
+    expect(usableFeatureImage({ url: 'https://example.com/a.jpg', credit_url: 'javascript:x' })).toEqual({
+      url: 'https://example.com/a.jpg',
+      credit: null,
+      credit_url: null,
+      story_title: null,
+    });
   });
 });

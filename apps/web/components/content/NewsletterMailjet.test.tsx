@@ -9,6 +9,10 @@ const actions = {
   sendMailjetCampaign: vi.fn(async () => ({ success: true })),
   requestMailjetDraftUpdate: vi.fn(async () => ({ success: true })),
 };
+vi.mock('@/app/actions/newsletterFeatureImage', () => ({
+  loadFeatureImages: vi.fn(async () => ({ success: true, gallery: { options: [], picked: null, locked: null } })),
+  pickFeatureImage: vi.fn(),
+}));
 vi.mock('@/app/actions/newsletterMailjet', () => actions);
 vi.mock('@platform/ui/ToastProvider', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }));
 
