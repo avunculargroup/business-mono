@@ -17,6 +17,14 @@ nothing new: a team member or a disabled seat gets no row, and no active Service
 `disclosure_current` is false, which fails closed as before. The app starts calling it in a
 follow-up change, merged after this migration has applied.
 
+## 2026-12-29 — Product logos
+
+`20261229130000_product_logos.sql` sets `products_services.logo_url` for the 29 products in the
+register, pointing at files HQ now serves from `apps/web/public/logos`. Chris asked for logos on
+every product. Each is the company's own mark: its GitHub organisation picture, its website
+header, or for Ledger and Trezor the MIT-licensed `@web3icons/core` icons. No schema change; only
+rows with no logo are touched, so a logo set by hand stays.
+
 ## 2026-12-29 — Glossary chips from a story's summary
 
 `20261229120000_brief_headline_glossary_slugs.sql` adds `brief_headline_glossary_slugs(edition_id)`,

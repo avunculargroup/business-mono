@@ -1648,3 +1648,18 @@ match and bodies stay out.
   suite checks every slug is a published term.
 - **Page.** `glossaryTermsFor` takes `slugs`; the Brief's news chips add each headline's slugs to
   what the titles and quote match. Law and rulings chips still match titles only.
+
+### 2026-12-29 — One Cite in a pack menu
+
+The overnight code review found Cite in a pack written three times: `CiteInAPack` on the register,
+`CiteFinding` in the Brief and `CiteLaw` on law and rulings, each with its own CSS, and each button
+reading every pack's citations on its own (six findings and three packs meant about 24 store reads).
+
+- **Component.** `components/CiteInPack.tsx` holds the menu once. The three callers are short
+  wrappers that say which kind they cite, how to recognise their item and how to build a citation.
+  `lib/prepare/cite.ts` maps each kind to its store functions and which packs accept it.
+- **Placement.** Law and findings now get the register's on-screen menu fix. `placeMenu` takes
+  `prefer`, so they still open rightwards from the button by default and flip when that would run
+  off the screen.
+- **Reads.** `loadCiteState(kind)` shares one in-flight read between buttons that mount together,
+  and keeps nothing once it settles, so a pack made later is still seen.
