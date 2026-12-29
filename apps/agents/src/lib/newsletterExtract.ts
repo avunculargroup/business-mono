@@ -206,3 +206,27 @@ export function senderAllowed(fromEmail: string, allowlist: readonly string[]): 
   }
   return false;
 }
+
+// Account emails that arrive at a research address when Chris subscribes to a
+// newsletter: one-time codes, "confirm your subscription" links, password
+// resets. They aren't news, and a code or sign-in link must not be stored as
+// a news item (CoinDesk's "Your verification code" was, on 29 Dec 2026).
+// Matched on the subject only, so an issue that merely mentions verification
+// in its body still goes through.
+const ACCOUNT_EMAIL_SUBJECT_RE = new RegExp(
+  [
+    String.raw`\bverification code\b`,
+    String.raw`\b(?:one[- ]time|security|sign[- ]?in|log[- ]?in|login|access) (?:code|link|passcode)\b`,
+    String.raw`\bverify (?:your )?(?:email|e-mail|account|address|subscription)\b`,
+    String.raw`\bconfirm (?:your )?(?:email|e-mail|account|address|subscription|sign[- ]?up)\b`,
+    String.raw`\b(?:reset|change) (?:your )?password\b`,
+    String.raw`\bpassword reset\b`,
+    String.raw`\bactivate your account\b`,
+    String.raw`\byour (?:code|passcode) is\b`,
+  ].join('|'),
+  'i',
+);
+
+export function isAccountEmail(subject: string | null | undefined): boolean {
+  return !!subject && ACCOUNT_EMAIL_SUBJECT_RE.test(subject);
+}

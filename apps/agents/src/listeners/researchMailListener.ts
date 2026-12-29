@@ -37,6 +37,7 @@ import {
   extractCanonicalUrl,
   synthesizeEmailUrl,
   senderAllowed,
+  isAccountEmail,
   MAX_HTML_CHARS,
   EMAIL_EXTRACTOR_VERSION,
 } from '../lib/newsletterExtract.js';
@@ -277,6 +278,10 @@ export async function processResearchEmail(
   }
   if (isAuthFail(email.headers)) {
     return { status: 'skipped', reason: 'auth_fail' };
+  }
+  // Sign-up codes and confirmation links are not news, and must not be stored.
+  if (isAccountEmail(email.subject)) {
+    return { status: 'skipped', reason: 'account_email' };
   }
 
   // 3. Content: HTML → markdown (template stripped), or plain-text fallback.
