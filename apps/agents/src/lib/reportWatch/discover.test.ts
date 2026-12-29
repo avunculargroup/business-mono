@@ -174,6 +174,36 @@ describe('discoverForSource', () => {
     expect(knownRows[0]).not.toHaveProperty('skip_reason');
   });
 
+  it('leaves already-worked candidates out of the queue before capping it', async () => {
+    const { urlHash } = await import('./normalize.js');
+    fakeSupabase.__setResponse('report_candidates', {
+      data: [
+        { url_hash: urlHash('https://river.com/reports/a.pdf'), status: 'acquired' },
+        { url_hash: urlHash('https://river.com/reports/b.pdf'), status: 'skipped' },
+        { url_hash: urlHash('https://river.com/reports/c.pdf'), status: 'new' },
+      ],
+      error: null,
+    });
+    // An undated index page lists the same links in the same order every run.
+    discoverMock.mockResolvedValue({
+      ok: true,
+      candidates: [
+        found('https://river.com/reports/a.pdf'),
+        found('https://river.com/reports/b.pdf'),
+        found('https://river.com/reports/c.pdf'),
+        found('https://river.com/reports/d.pdf'),
+      ],
+    });
+
+    const outcome = await discoverForSource(source({ max_candidates_per_run: 2 }), NOW);
+
+    expect(outcome.found).toBe(4);
+    expect(outcome.queued.map((c) => c.url)).toEqual([
+      'https://river.com/reports/c.pdf',
+      'https://river.com/reports/d.pdf',
+    ]);
+  });
+
   it('gives every row in a batch the same columns', async () => {
     const { urlHash } = await import('./normalize.js');
     fakeSupabase.__setResponse('report_candidates', {

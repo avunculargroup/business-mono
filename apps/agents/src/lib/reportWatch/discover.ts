@@ -153,16 +153,23 @@ export function orderByRecency(candidates: EvaluatedCandidate[]): EvaluatedCandi
 async function persistCandidates(
   sourceId: string,
   candidates: EvaluatedCandidate[],
-): Promise<number> {
-  if (candidates.length === 0) return 0;
+): Promise<{ newCount: number; settled: Set<string> }> {
+  if (candidates.length === 0) return { newCount: 0, settled: new Set() };
 
   const hashes = candidates.map((c) => c.urlHash);
   const { data: existing } = await reportDb
     .from('report_candidates')
-    .select<{ url_hash: string }>('url_hash')
+    .select<{ url_hash: string; status?: string | null }>('url_hash, status')
     .eq('source_id', sourceId)
     .in('url_hash', hashes);
   const known = new Set((existing ?? []).map((r) => r.url_hash));
+  // Rows already worked (acquired, skipped, failed, ...) that must not take a
+  // slot in this run's queue.
+  const settled = new Set(
+    (existing ?? [])
+      .filter((r) => r.status != null && r.status !== 'new' && r.status !== 'queued')
+      .map((r) => r.url_hash),
+  );
 
   const now = new Date().toISOString();
   const base = (c: EvaluatedCandidate) => ({
@@ -197,7 +204,7 @@ async function persistCandidates(
   );
   await upsert(seen.map(base));
 
-  return freshSaved ? fresh.length : 0;
+  return { newCount: freshSaved ? fresh.length : 0, settled };
 }
 
 /**
@@ -278,9 +285,14 @@ export async function discoverForSource(
     source.detection_config ?? {},
     source.site_url,
   );
-  const newCandidates = await persistCandidates(source.id, evaluated);
+  const { newCount: newCandidates, settled } = await persistCandidates(source.id, evaluated);
 
-  const accepted = orderByRecency(evaluated.filter((c) => c.skipReason === null));
+  // Drop candidates already worked BEFORE the cap. Capping first handed a page
+  // with no dates (River) the same five acquired links on every run, so the
+  // rest of its backlog was never reached.
+  const accepted = orderByRecency(
+    evaluated.filter((c) => c.skipReason === null && !settled.has(c.urlHash)),
+  );
   const cap = source.max_candidates_per_run > 0 ? source.max_candidates_per_run : 25;
 
   log.info(
