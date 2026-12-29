@@ -25,4 +25,14 @@ describe('placeMenu', () => {
       placeMenu({ anchorLeft: 40, anchorRight: 120, menuWidth: 300, viewportWidth: 320 }),
     ).toEqual({ side: 'start', maxWidth: 264 });
   });
+
+  it('opens rightwards first when the start side is preferred, and flips when that runs off', () => {
+    expect(
+      placeMenu({ anchorLeft: 40, anchorRight: 160, menuWidth: 220, viewportWidth: 1440, prefer: 'start' }),
+    ).toEqual({ side: 'start' });
+    // A button near the right edge of a phone: rightwards would run off.
+    expect(
+      placeMenu({ anchorLeft: 300, anchorRight: 386, menuWidth: 220, viewportWidth: 402, prefer: 'start' }),
+    ).toEqual({ side: 'end' });
+  });
 });
