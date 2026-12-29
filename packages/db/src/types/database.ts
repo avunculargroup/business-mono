@@ -1313,6 +1313,85 @@ export type Database = {
           },
         ]
       }
+      client_feedback: {
+        Row: {
+          account_id: string
+          brief_id: string | null
+          client_user_id: string
+          created_at: string
+          id: string
+          kind: string
+          rating: string | null
+          reasons: string[]
+          status: string
+          status_changed_at: string | null
+          topic: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          brief_id?: string | null
+          client_user_id?: string
+          created_at?: string
+          id?: string
+          kind: string
+          rating?: string | null
+          reasons?: string[]
+          status?: string
+          status_changed_at?: string | null
+          topic: string
+        }
+        Update: {
+          account_id?: string
+          brief_id?: string | null
+          client_user_id?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          rating?: string | null
+          reasons?: string[]
+          status?: string
+          status_changed_at?: string | null
+          topic?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_feedback_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "client_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_feedback_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "v_client_subscriptions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_feedback_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "v_client_usage"
+            referencedColumns: ["account_id"]
+          },
+          {
+            foreignKeyName: "client_feedback_client_user_id_fkey"
+            columns: ["client_user_id"]
+            isOneToOne: false
+            referencedRelation: "client_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_feedback_client_user_id_fkey"
+            columns: ["client_user_id"]
+            isOneToOne: false
+            referencedRelation: "v_client_usage"
+            referencedColumns: ["client_user_id"]
+          },
+        ]
+      }
       client_glossary_entries: {
         Row: {
           aliases: string[]
@@ -1934,64 +2013,6 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
-      }
-      client_feedback: {
-        Row: {
-          account_id: string
-          brief_id: string | null
-          client_user_id: string
-          created_at: string
-          id: string
-          kind: string
-          rating: string | null
-          reasons: string[]
-          status: string
-          status_changed_at: string | null
-          topic: string
-        }
-        ComputedFields: never
-        Insert: {
-          account_id: string
-          brief_id?: string | null
-          client_user_id?: string
-          created_at?: string
-          id?: string
-          kind: string
-          rating?: string | null
-          reasons?: string[]
-          status?: string
-          status_changed_at?: string | null
-          topic: string
-        }
-        Update: {
-          account_id?: string
-          brief_id?: string | null
-          client_user_id?: string
-          created_at?: string
-          id?: string
-          kind?: string
-          rating?: string | null
-          reasons?: string[]
-          status?: string
-          status_changed_at?: string | null
-          topic?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "client_feedback_account_id_fkey"
-            columns: ["account_id"]
-            isOneToOne: false
-            referencedRelation: "client_accounts"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "client_feedback_client_user_id_fkey"
-            columns: ["client_user_id"]
-            isOneToOne: false
-            referencedRelation: "client_users"
-            referencedColumns: ["id"]
-          },
-        ]
       }
       client_section_visits: {
         Row: {
