@@ -89,6 +89,7 @@ vi.mock('./ReviewQueue', () => ({
     awaiting,
     live,
     glossary = {},
+    library = {},
   }: {
     awaiting: Array<{ slug: string; kind: string; checks?: { lex: { passes: boolean } | null } | null }>;
     live: Array<{ slug: string }>;
@@ -96,6 +97,7 @@ vi.mock('./ReviewQueue', () => ({
       string,
       { summary: string; related: Array<{ slug: string; term: string | null; status: string | null }> }
     >;
+    library?: Record<string, { sectionTitle: string; references: string[] }>;
   }) => (
     <div
       data-testid="queue"
@@ -103,6 +105,9 @@ vi.mock('./ReviewQueue', () => ({
       data-live={live.map((i) => i.slug).join(',')}
       data-checks={awaiting
         .map((i) => `${i.slug}:${i.checks === undefined || i.checks === null ? '-' : i.checks.lex?.passes ? 'pass' : 'flag'}`)
+        .join(',')}
+      data-library={Object.entries(library)
+        .map(([id, entry]) => `${id}:${entry.sectionTitle}:${entry.references.join('|')}`)
         .join(',')}
       data-glossary={Object.entries(glossary)
         .map(
@@ -204,11 +209,34 @@ describe('CompliancePage', () => {
 
     render(await CompliancePage());
 
-    // Both are unscheduled, so they order by slug rather than by table — the
-    // queue is one list, not two stacked ones.
+    // Library entries lead, so a batch of drafts is at the top of the queue.
     expect(screen.getByTestId('queue')).toHaveAttribute(
       'data-awaiting',
       'library:custody-basics,template:trustee-minute',
+    );
+  });
+
+  it('puts library drafts ahead of other drafts whatever their slugs', async () => {
+    supabase.__setResponse('prepare_templates', { data: [template({ slug: 'a-template' })], error: null });
+    supabase.__setResponse('client_library_entries', { data: [libraryEntry({ slug: 'z-entry' })], error: null });
+
+    render(await CompliancePage());
+
+    expect(screen.getByTestId('queue')).toHaveAttribute('data-awaiting', 'library:z-entry,template:a-template');
+  });
+
+  it('hands the queue each library entry with its section and references', async () => {
+    supabase.__setResponse('client_library_sections', { data: [librarySection()], error: null });
+    supabase.__setResponse('client_library_entries', {
+      data: [libraryEntry({ regulatory_references: ['SIS Regulations reg 4.09'] })],
+      error: null,
+    });
+
+    render(await CompliancePage());
+
+    expect(screen.getByTestId('queue')).toHaveAttribute(
+      'data-library',
+      `l1:${librarySection().title}:SIS Regulations reg 4.09`,
     );
   });
 

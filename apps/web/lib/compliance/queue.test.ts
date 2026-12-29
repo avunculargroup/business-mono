@@ -4,6 +4,7 @@ import {
   isAwaitingReview,
   isLive,
   reviewUrgency,
+  sortAwaiting,
   sortQueue,
   type ReviewableRow,
 } from './queue';
@@ -121,5 +122,18 @@ describe('sortQueue', () => {
     sortQueue(rows);
 
     expect(rows.map((r) => r.slug)).toEqual(['b', 'a']);
+  });
+});
+
+describe('sortAwaiting', () => {
+  it('puts library entries first and keeps the usual order inside each part', () => {
+    const sorted = sortAwaiting([
+      { ...row({ slug: 'a-glossary' }), kind: 'glossary' },
+      { ...row({ slug: 'z-library' }), kind: 'library' },
+      { ...row({ slug: 'b-template' }), kind: 'template' },
+      { ...row({ slug: 'c-library' }), kind: 'library' },
+    ]);
+
+    expect(sorted.map((r) => r.slug)).toEqual(['c-library', 'z-library', 'a-glossary', 'b-template']);
   });
 });

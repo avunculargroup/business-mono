@@ -108,3 +108,21 @@ export function sortQueue<T extends ReviewableRow>(rows: readonly T[]): T[] {
     return a.slug.localeCompare(b.slug);
   });
 }
+
+/**
+ * The awaiting list, with library entries first.
+ *
+ * One list, sorted as `sortQueue` sorts it, would be enough if the queue were
+ * short. It is not: glossary, law and template drafts sit in it for weeks, and
+ * library drafts from Charlie's queue arrive seven at a time and want reading
+ * the day they land. Sorted by slug they were scattered through twenty-odd
+ * cards at the foot of a long page, and could not be found on a phone. So
+ * library entries lead, and each part keeps `sortQueue`'s order.
+ */
+export function sortAwaiting<T extends ReviewableRow & { kind: string }>(rows: readonly T[]): T[] {
+  const sorted = sortQueue(rows);
+  return [
+    ...sorted.filter((row) => row.kind === 'library'),
+    ...sorted.filter((row) => row.kind !== 'library'),
+  ];
+}

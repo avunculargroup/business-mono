@@ -133,6 +133,47 @@ export function GlossaryPreview({ entry }: { entry: GlossaryPreviewEntry }) {
   );
 }
 
+export interface LibraryPreviewEntry {
+  sectionTitle: string;
+  title: string;
+  body: string;
+  references: string[];
+}
+
+/**
+ * A library entry laid out the way a subscriber reads it in Minute: the section,
+ * the title, the body as rendered prose and what it cites. Before this, a
+ * library draft in the queue showed only its title and checks, and the text
+ * could be read only by opening the editor.
+ */
+export function LibraryPreview({ entry }: { entry: LibraryPreviewEntry }) {
+  return (
+    <article className={styles.glossaryPreview} aria-label={`${entry.title}, as it reads in Minute`}>
+      <p className={styles.previewCrumb}>Library / {entry.sectionTitle}</p>
+      <h4 className={styles.previewTerm}>{entry.title}</h4>
+
+      {entry.body ? (
+        <div className={styles.previewBody}>
+          <ArticleMarkdown>{entry.body}</ArticleMarkdown>
+        </div>
+      ) : (
+        <p className={styles.empty}>No body yet.</p>
+      )}
+
+      {entry.references.length > 0 ? (
+        <section className={styles.previewPart}>
+          <h5 className={styles.previewPartTitle}>References</h5>
+          <ul className={styles.previewList}>
+            {entry.references.map((reference) => (
+              <li key={reference}>{reference}</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </article>
+  );
+}
+
 /** Opens the whole entry, laid out as Minute shows it. */
 export function ReadEntryButton({ reading, onToggle }: { reading: boolean; onToggle: () => void }) {
   return (
