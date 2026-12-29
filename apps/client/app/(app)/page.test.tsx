@@ -50,12 +50,14 @@ describe('BriefPage', () => {
     const indicators = document.getElementById('indicators')!;
     expect(within(indicators).getByRole('link', { name: 'RBA cash rate' })).toBeInTheDocument();
 
-    // By alias: the headlines name the cash rate and a treasury policy.
+    // By alias: the headlines name the cash rate and a treasury policy. By a
+    // story's summary: the private credit story's summary uses volatility,
+    // which its title does not.
     const news = document.getElementById('news')!;
     const chips = within(within(news).getByRole('list', { name: 'In the glossary' }))
       .getAllByRole('link')
       .map((link) => link.textContent);
-    expect(chips).toEqual(['RBA cash rate', 'Treasury policy']);
+    expect(chips).toEqual(['RBA cash rate', 'Realised volatility', 'Treasury policy']);
   });
 
   it('links the legislation a headline names, under the glossary chips', async () => {

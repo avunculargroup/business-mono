@@ -365,6 +365,13 @@ export function describeClientContract(adapter: ClientAdapterUnderTest): void {
         expect(headline.sourceUrl).toMatch(/^https?:\/\//);
         expect(headline.sourceName).toBeTruthy();
       }
+
+      // Summary matches arrive as slugs only, and only of terms a subscriber
+      // can open.
+      const published = new Set((await ctx.glossary.terms(read)).map((one) => one.slug));
+      for (const slug of result.headlines.flatMap((one) => one.glossarySlugs ?? [])) {
+        expect([...published], `headline glossary slug ${slug} is a published term`).toContain(slug);
+      }
     });
 
     it('orders headlines by category then newest first, never by the editor', async () => {

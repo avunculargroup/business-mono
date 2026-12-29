@@ -55,6 +55,14 @@ describe('glossaryTermsFor', () => {
     ]);
   });
 
+  it('adds slugs matched elsewhere, such as a story summary, in the given order and once', () => {
+    const chips = glossaryTermsFor(TERMS, {
+      texts: ['Quantum computing firm raises funds'],
+      slugs: ['mayer-multiple', 'quantum-resistant-cryptography', 'not-a-published-term'],
+    });
+    expect(chips.map((chip) => chip.slug)).toEqual(['mayer-multiple', 'quantum-resistant-cryptography']);
+  });
+
   it('links nothing for a section with no text and no keys', () => {
     expect(glossaryTermsFor(TERMS, {})).toEqual([]);
     expect(glossaryTermsFor(TERMS, { texts: ['', '  '] })).toEqual([]);

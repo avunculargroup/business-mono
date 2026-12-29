@@ -196,6 +196,12 @@ export interface BriefHeadline {
   publishedAt: string | null;
   /** The linked page is behind a paywall; Minute says so beside the publisher. */
   paywalled: boolean;
+  /**
+   * Published glossary slugs the story's internal summary uses, matched where
+   * the summary is stored so the summary itself never reaches a subscriber.
+   * Adds to what the title matches; never shown as text. Empty when none.
+   */
+  glossarySlugs?: string[];
 }
 
 /**

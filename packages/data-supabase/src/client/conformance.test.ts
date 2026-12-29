@@ -850,6 +850,39 @@ describe('the client adapter beyond the conformance suite', () => {
     expect(result.state === 'populated' && result.quote).toBeNull();
   });
 
+  it('adds the glossary slugs each story summary uses, read by edition, without the summary', async () => {
+    const client = createFakeSupabase();
+    seed(client, true);
+    client.rpc.mockResolvedValueOnce({
+      data: [
+        { headline_id: 'h-macro-new', slug: 'rba-cash-rate' },
+        { headline_id: 'h-macro-new', slug: 'consumer-price-index' },
+        { headline_id: 'h-withdrawn', slug: 'mayer-multiple' },
+      ],
+      error: null,
+    });
+    const result = await createClientRepositories(client as unknown as ClientSupabaseClient, principal).brief.headlines(ctx);
+
+    expect(client.rpc).toHaveBeenCalledWith('brief_headline_glossary_slugs', { p_edition_id: 'edition-published' });
+    expect(result.state).toBe('populated');
+    if (result.state !== 'populated') return;
+    const byId = Object.fromEntries(result.headlines.map((h) => [h.id, h.glossarySlugs]));
+    expect(byId['h-macro-new']).toEqual(['consumer-price-index', 'rba-cash-rate']);
+    expect(byId['h-corporate']).toBeUndefined();
+    expect(result.headlines.some((h) => h.id === 'h-withdrawn')).toBe(false);
+  });
+
+  it('serves the headlines without slugs when the slug read fails', async () => {
+    const client = createFakeSupabase();
+    seed(client, true);
+    client.rpc.mockResolvedValueOnce({ data: null, error: { message: 'denied' } });
+    const result = await createClientRepositories(client as unknown as ClientSupabaseClient, principal).brief.headlines(ctx);
+
+    expect(result.state).toBe('populated');
+    if (result.state !== 'populated') return;
+    expect(result.headlines.every((h) => h.glossarySlugs === undefined)).toBe(true);
+  });
+
   it('reads an empty edition as the empty state, not as not yet', async () => {
     const client = createFakeSupabase();
     seed(client, true);

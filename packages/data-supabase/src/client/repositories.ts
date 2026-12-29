@@ -294,6 +294,21 @@ export function createClientBriefRepository(
       // nothing in it stands.
       if (headlines.length === 0) return { state: 'empty', ...base };
 
+      // Glossary terms each story's summary uses. The summary is internal and
+      // stays in the database: the function returns slugs only. A failed read
+      // costs the extra chips, never the headlines.
+      const { data: slugRows } = await adapter.client.rpc('brief_headline_glossary_slugs', {
+        p_edition_id: row.id,
+      });
+      const slugsByHeadline = new Map<string, string[]>();
+      for (const one of (slugRows ?? []) as Array<{ headline_id: string; slug: string }>) {
+        slugsByHeadline.set(one.headline_id, [...(slugsByHeadline.get(one.headline_id) ?? []), one.slug]);
+      }
+      for (const headline of headlines) {
+        const slugs = slugsByHeadline.get(headline.id);
+        if (slugs) headline.glossarySlugs = [...slugs].sort();
+      }
+
       // RLS serves a quote only while its headline is live. The check against
       // the rows above says the same in code, so a quote never shows without
       // the story it came from.

@@ -224,6 +224,9 @@ export function headlineEdition(anchor: Date): {
         category: 'macro',
         publishedAt: at(anchor, -1.5),
         paywalled: true,
+        // The story's summary, never shown, talks about volatility; the title
+        // does not.
+        glossarySlugs: ['realised-volatility'],
       },
       {
         id: 'headline-corporate',

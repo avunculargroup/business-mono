@@ -99,6 +99,7 @@ export default async function BriefPage() {
   const glossary = {
     news: glossaryTermsFor(terms, {
       texts: headlines.state === 'populated' ? newsTexts(headlines) : [],
+      slugs: headlines.state === 'populated' ? headlines.headlines.flatMap((one) => one.glossarySlugs ?? []) : [],
     }),
     report: glossaryTermsFor(terms, { texts: populated ? [brief.narration] : [] }),
     findings: glossaryTermsFor(terms, {
