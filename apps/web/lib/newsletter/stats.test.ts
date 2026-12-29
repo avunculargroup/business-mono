@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { isTestList, issueBefore, issueDate, latestRealIssue, linkLabel, rate, readAgo, type IssueStats } from './stats';
+import { isTestList, issueBefore, issueDate, latestRealIssue, linkLabel, rate, readAgo, withLeaves, type IssueStats } from './stats';
 
 const issue = (over: Partial<IssueStats>): IssueStats => ({
   runId: 'r',
   publicationName: 'The Treasury Block',
+  listId: 9,
   listName: 'The Treasury Block',
   sentAt: '2027-01-04T20:00:00Z',
   sent: 100,
@@ -58,7 +59,7 @@ describe('linkLabel', () => {
 
 describe('issueBefore and latestRealIssue', () => {
   const issues = [
-    issue({ runId: 'test', listName: 'Dev Testing', sentAt: '2027-01-05T20:00:00Z' }),
+    issue({ runId: 'test', listId: 3, listName: 'Dev Testing', sentAt: '2027-01-05T20:00:00Z' }),
     issue({ runId: 'b', sentAt: '2027-01-04T20:00:00Z' }),
     issue({ runId: 'a', sentAt: '2026-12-28T20:00:00Z' }),
   ];
@@ -69,5 +70,27 @@ describe('issueBefore and latestRealIssue', () => {
   });
   it('skips test sends for the dashboard', () => {
     expect(latestRealIssue(issues)?.runId).toBe('b');
+  });
+});
+
+describe('withLeaves', () => {
+  const issues = [
+    issue({ runId: 'b', sentAt: '2027-01-04T20:00:00Z', unsubscribed: 0 }),
+    issue({ runId: 'a', sentAt: '2026-12-28T20:00:00Z', unsubscribed: 2 }),
+    issue({ runId: 'test', listId: 3, listName: 'Dev Testing', sentAt: '2026-12-29T04:34:00Z', unsubscribed: 0 }),
+  ];
+  const left = (listId: number, at: string) => ({ listId, email: 'x@x.test', kind: 'left' as const, occurredAt: at, listName: null });
+  it("counts leaves on the issue's list until the next send to it", () => {
+    const out = withLeaves(issues, [
+      left(9, '2027-01-05T01:00:00Z'),
+      left(9, '2027-01-06T01:00:00Z'),
+      left(9, '2026-12-30T01:00:00Z'),
+      left(3, '2026-12-29T04:45:00Z'),
+    ]);
+    expect(out.map((i) => `${i.runId} ${i.unsubscribed}`)).toEqual(['b 2', 'a 2', 'test 1']);
+  });
+  it("finds the issue before a leave on that leave's own list", () => {
+    expect(issueBefore('2026-12-29T05:00:00Z', issues, 3)?.runId).toBe('test');
+    expect(issueBefore('2026-12-29T05:00:00Z', issues, 9)?.runId).toBe('a');
   });
 });

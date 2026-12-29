@@ -60,6 +60,30 @@ export function findSentCampaign(
   return sameSubject[0]?.id ?? null;
 }
 
+/**
+ * The links worth showing, as a reader would know them. A reader's own
+ * unsubscribe link carries their address in its token, so it is never kept,
+ * and every other link loses its query string (tracking, and anything else
+ * personal) before it is saved.
+ */
+export function publicLinks(links: readonly LinkClicks[]): LinkClicks[] {
+  const merged = new Map<string, LinkClicks>();
+  for (const link of links) {
+    let url: URL;
+    try {
+      url = new URL(link.url);
+    } catch {
+      continue;
+    }
+    if (/\/unsubscribe\b/i.test(url.pathname) || /unsub/i.test(url.search)) continue;
+    const clean = `${url.origin}${url.pathname}`;
+    const seen = merged.get(clean);
+    if (seen) merged.set(clean, { url: clean, people: seen.people + link.people, clicks: seen.clicks + link.clicks });
+    else merged.set(clean, { url: clean, people: link.people, clicks: link.clicks });
+  }
+  return [...merged.values()].sort((a, b) => b.people - a.people || b.clicks - a.clicks);
+}
+
 export interface IssueStatsRow {
   run_id: string;
   mailjet_campaign_id: number;
@@ -106,7 +130,7 @@ export function issueStatsRow(args: {
     blocked: c.blocked,
     spam: c.spam,
     unsubscribed: c.unsubscribed,
-    links: args.links.slice(0, MAX_LINKS),
+    links: publicLinks(args.links).slice(0, MAX_LINKS),
     read_error: null,
     read_at: args.now.toISOString(),
   };

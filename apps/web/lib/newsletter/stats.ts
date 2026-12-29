@@ -20,6 +20,7 @@ export interface IssueLink {
 export interface IssueStats {
   runId: string;
   publicationName: string | null;
+  listId: number | null;
   listName: string | null;
   sentAt: string | null;
   sent: number;
@@ -36,6 +37,7 @@ export interface IssueStats {
 }
 
 export interface SubscriberChange {
+  listId: number | null;
   email: string;
   kind: 'joined' | 'left';
   occurredAt: string;
@@ -91,16 +93,36 @@ export function linkLabel(url: string): string {
   }
 }
 
-/** The issue a leave came after: the latest one sent before it. */
-export function issueBefore(at: string, issues: readonly IssueStats[]): IssueStats | null {
+/**
+ * The issue a leave came after: the latest one sent to the same list before
+ * it, a test send included when the leave was from the test list. A change
+ * with no list id falls back to the latest issue sent to a real list.
+ */
+export function issueBefore(at: string, issues: readonly IssueStats[], listId: number | null = null): IssueStats | null {
   const t = Date.parse(at);
   let best: IssueStats | null = null;
   for (const issue of issues) {
-    if (!issue.sentAt || isTestList(issue.listName)) continue;
+    if (!issue.sentAt) continue;
+    if (listId !== null ? issue.listId !== listId : isTestList(issue.listName)) continue;
     const s = Date.parse(issue.sentAt);
     if (s <= t && (!best || s > Date.parse(best.sentAt!))) best = issue;
   }
   return best;
+}
+
+/**
+ * Unsubscribes after each issue. Mailjet counts only the ones made through its
+ * own link, and The Treasury Block uses HQ's unsubscribe page, so the leaves on
+ * the issue's list between its send and the next send to that list count too.
+ * The higher of the two is shown, so nothing is counted twice.
+ */
+export function withLeaves(issues: readonly IssueStats[], leaves: readonly SubscriberChange[]): IssueStats[] {
+  return issues.map((issue) => {
+    const counted = leaves.filter(
+      (c) => c.kind === 'left' && c.listId !== null && c.listId === issue.listId && issueBefore(c.occurredAt, issues, c.listId)?.runId === issue.runId,
+    ).length;
+    return counted > issue.unsubscribed ? { ...issue, unsubscribed: counted } : issue;
+  });
 }
 
 /** The newest issue sent to the real list, for the dashboard. */
@@ -113,13 +135,37 @@ function toLinks(value: unknown): IssueLink[] {
   return value
     .map((l) => l as Record<string, unknown>)
     .filter((l) => typeof l['url'] === 'string')
+    // A reader's own unsubscribe link carries their address; never show one.
+    .filter((l) => !/\/unsubscribe\b/i.test(String(l['url'])))
     .map((l) => ({ url: String(l['url']), people: Number(l['people'] ?? 0) || 0, clicks: Number(l['clicks'] ?? 0) || 0 }));
 }
 
 type Client = SupabaseClient<Database>;
 
-/** Sent issues, newest first. */
+/** Sent issues, newest first, with the leaves after each counted in. */
 export async function loadIssueStats(supabase: Client, limit = 30): Promise<IssueStats[]> {
+  const issues = await loadIssueRows(supabase, limit);
+  const oldest = issues.reduce<string | null>((min, i) => (i.sentAt && (!min || i.sentAt < min) ? i.sentAt : min), null);
+  if (!oldest) return issues;
+  const { data } = await supabase
+    .from('newsletter_subscriber_events')
+    .select('list_id, email, kind, occurred_at, list_name')
+    .eq('kind', 'left')
+    .gte('occurred_at', oldest);
+  return withLeaves(issues, (data ?? []).map(toChange));
+}
+
+function toChange(row: { list_id: number | null; email: string; kind: string; occurred_at: string; list_name: string | null }): SubscriberChange {
+  return {
+    listId: row.list_id,
+    email: row.email,
+    kind: row.kind === 'left' ? 'left' : 'joined',
+    occurredAt: row.occurred_at,
+    listName: row.list_name,
+  };
+}
+
+async function loadIssueRows(supabase: Client, limit: number): Promise<IssueStats[]> {
   const { data, error } = await supabase
     .from('newsletter_issue_stats')
     .select('*, newsletter_runs(publication_name)')
@@ -131,6 +177,7 @@ export async function loadIssueStats(supabase: Client, limit = 30): Promise<Issu
     return {
       runId: row.run_id,
       publicationName: run?.publication_name ?? null,
+      listId: row.list_id,
       listName: row.list_name,
       sentAt: row.sent_at,
       sent: row.sent,
@@ -152,14 +199,9 @@ export async function loadIssueStats(supabase: Client, limit = 30): Promise<Issu
 export async function loadSubscriberChanges(supabase: Client, limit = 50): Promise<SubscriberChange[]> {
   const { data, error } = await supabase
     .from('newsletter_subscriber_events')
-    .select('email, kind, occurred_at, list_name')
+    .select('list_id, email, kind, occurred_at, list_name')
     .order('occurred_at', { ascending: false })
     .limit(limit);
   if (error || !data) return [];
-  return data.map((row) => ({
-    email: row.email,
-    kind: row.kind === 'left' ? 'left' : 'joined',
-    occurredAt: row.occurred_at,
-    listName: row.list_name,
-  }));
+  return data.map(toChange);
 }

@@ -20,7 +20,8 @@ import styles from './NewsletterStats.module.css';
 function deliveredLine(issue: IssueStats): string {
   if (issue.readError && issue.delivered === 0) return 'Figures not in yet';
   const test = isTestList(issue.listName);
-  return `${test ? `${issue.listName}, ` : ''}${formatCount(issue.delivered)} delivered`;
+  const delivered = `${formatCount(issue.delivered)} delivered`;
+  return test ? `Test send to ${issue.listName ?? 'a test list'}, ${delivered}` : delivered;
 }
 
 export function IssueList({ issues, hrefFor, now }: { issues: IssueStats[]; hrefFor: (runId: string) => string; now: Date }) {
@@ -45,7 +46,6 @@ export function IssueList({ issues, hrefFor, now }: { issues: IssueStats[]; href
           </thead>
           <tbody>
             {issues.map((issue) => {
-              const test = isTestList(issue.listName);
               return (
                 <tr key={issue.runId}>
                   <th scope="row">
@@ -54,11 +54,9 @@ export function IssueList({ issues, hrefFor, now }: { issues: IssueStats[]; href
                       <span className={styles.secondary}>{deliveredLine(issue)}</span>
                     </Link>
                   </th>
-                  <td className={styles.num} data-quiet={test || undefined}>
-                    {test ? 'test' : rate(issue.clicked, issue.delivered)}
-                  </td>
+                  <td className={styles.num}>{rate(issue.clicked, issue.delivered)}</td>
                   <td className={styles.num} data-quiet>
-                    {test ? 'test' : rate(issue.opened, issue.delivered)}
+                    {rate(issue.opened, issue.delivered)}
                   </td>
                   <td className={styles.num} data-quiet>{formatCount(issue.unsubscribed)}</td>
                 </tr>
@@ -75,7 +73,11 @@ export function IssueDetail({ issue, backHref, now }: { issue: IssueStats; backH
   const metrics = [
     { label: 'Clicked', value: rate(issue.clicked, issue.delivered), note: `${formatCount(issue.clicked)} ${issue.clicked === 1 ? 'person' : 'people'}` },
     { label: 'Opened', value: rate(issue.opened, issue.delivered), note: 'Apple Mail inflates this' },
-    { label: 'Delivered', value: formatCount(issue.delivered), note: `${formatCount(issue.bounced)} bounced` },
+    {
+      label: 'Delivered',
+      value: formatCount(issue.delivered),
+      note: issue.blocked > 0 ? `${formatCount(issue.bounced)} bounced, ${formatCount(issue.blocked)} blocked` : `${formatCount(issue.bounced)} bounced`,
+    },
     { label: 'Unsubscribed', value: formatCount(issue.unsubscribed), note: `${formatCount(issue.spam)} marked spam` },
   ];
   return (
@@ -130,7 +132,7 @@ export function SubscriberChanges({ changes, issues }: { changes: SubscriberChan
       ) : (
         <ul className={styles.changes}>
           {changes.map((c) => {
-            const after = c.kind === 'left' ? issueBefore(c.occurredAt, issues) : null;
+            const after = c.kind === 'left' ? issueBefore(c.occurredAt, issues, c.listId) : null;
             return (
               <li key={`${c.email}-${c.kind}-${c.occurredAt}`} className={styles.change}>
                 <span className={styles.email}>{c.email}</span>
@@ -138,7 +140,7 @@ export function SubscriberChanges({ changes, issues }: { changes: SubscriberChan
                   <span data-kind={c.kind} className={styles.kind}>{c.kind === 'joined' ? 'Joined' : 'Left'}</span>
                   <span className={styles.muted}>
                     {shortDate(c.occurredAt)}
-                    {after?.sentAt ? `, after the ${shortDate(after.sentAt)} issue` : ''}
+                    {after?.sentAt ? `, after the ${shortDate(after.sentAt)} ${isTestList(after.listName) ? 'test send' : 'issue'}` : ''}
                   </span>
                 </span>
               </li>
