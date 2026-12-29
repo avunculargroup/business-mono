@@ -42,14 +42,3 @@ export async function createProject(formData: FormData) {
   revalidatePath('/projects');
   return { success: true, project };
 }
-
-export async function deleteProject(id: string) {
-  const auth = await getAuthedClient();
-  if (!auth.ok) return { error: auth.error };
-  const { supabase } = auth;
-  const { error } = await supabase.from('projects').delete().eq('id', id);
-  if (error) return { error: humanizeError(error) };
-
-  revalidatePath('/projects');
-  return { success: true };
-}
