@@ -13,7 +13,7 @@ import {
   Undo2,
   Redo2,
 } from 'lucide-react';
-import styles from './TemplateVersionEditor.module.css';
+import styles from './VersionEditor.module.css';
 
 interface ToolbarButtonProps {
   onClick: () => void;

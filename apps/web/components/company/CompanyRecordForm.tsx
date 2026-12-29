@@ -7,7 +7,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { Markdown } from 'tiptap-markdown';
 import { Button } from '@platform/ui/Button';
 import { SlideOver } from '@platform/ui/SlideOver';
-import { RichTextToolbar } from '@/components/discovery/RichTextToolbar';
+import { RichTextToolbar } from '@/components/editor/RichTextToolbar';
 import { CompanyTypeForm } from './CompanyTypeForm';
 import { createCompanyRecord, updateCompanyRecord, createCompanyUploadSignedUrl } from '@/app/actions/company';
 import { createClient } from '@/lib/supabase/browser';
