@@ -67,37 +67,6 @@ export async function createCompanyRecordType(params: {
   return { success: true, key: data.key };
 }
 
-export async function deleteCompanyRecordType(
-  key: string,
-): Promise<{ error: string } | { success: true }> {
-  const auth = await getAuthedClient();
-  if (!auth.ok) return { error: auth.error };
-  const { supabase } = auth;
-
-  const { data: type } = await supabase
-    .from('company_record_types')
-    .select('is_builtin')
-    .eq('key', key)
-    .single();
-
-  if (type?.is_builtin) return { error: 'Built-in types cannot be deleted.' };
-
-  const { count } = await supabase
-    .from('company_records')
-    .select('*', { count: 'exact', head: true })
-    .eq('type_key', key);
-
-  if (count && count > 0) return { error: 'Remove all records of this type before deleting it.' };
-
-  const { error } = await supabase
-    .from('company_record_types')
-    .delete()
-    .eq('key', key);
-
-  if (error) return { error: humanizeError(error) };
-  return { success: true };
-}
-
 // ──────────────────────────────────────────────────────────
 // Records
 // ──────────────────────────────────────────────────────────

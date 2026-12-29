@@ -60,33 +60,6 @@ export async function createFeedback(formData: FormData) {
   return { success: true, entry };
 }
 
-export async function updateFeedback(id: string, formData: FormData) {
-  const parsed = parseForm(feedbackSchema.partial(), formData);
-  if (!parsed.ok) return { error: parsed.error };
-
-  const auth = await getAuthedClient();
-  if (!auth.ok) return { error: auth.error };
-  const { supabase } = auth;
-  const updateData: Record<string, unknown> = {};
-
-  for (const [key, value] of Object.entries(parsed.data)) {
-    if (value === undefined) continue;
-    if (key === 'tags') {
-      updateData[key] = parseTags(value as string);
-    } else if (key === 'rating') {
-      updateData[key] = value === '' ? null : Number(value);
-    } else {
-      updateData[key] = value === '' ? null : value;
-    }
-  }
-
-  const { error } = await fb(supabase).update(updateData).eq('id', id);
-  if (error) return { error: humanizeError(error) };
-
-  revalidatePath('/discovery/feedback');
-  return { success: true };
-}
-
 export async function deleteFeedback(id: string) {
   const auth = await getAuthedClient();
   if (!auth.ok) return { error: auth.error };

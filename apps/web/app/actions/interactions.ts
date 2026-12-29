@@ -50,15 +50,3 @@ export async function createInteraction(formData: FormData) {
   revalidatePath('/crm');
   return { success: true };
 }
-
-export async function deleteInteraction(id: string) {
-  const auth = await getAuthedClient();
-  if (!auth.ok) return { error: auth.error };
-  const { supabase } = auth;
-  const { error } = await supabase.from('interactions').delete().eq('id', id);
-
-  if (error) return { error: humanizeError(error) };
-
-  revalidatePath('/crm');
-  return { success: true };
-}
