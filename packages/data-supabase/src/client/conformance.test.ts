@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { describeClientContract, testReadContext } from '@platform/data/testing';
-import type { Principal } from '@platform/data';
+import { DisclosureRequiredError, type Principal } from '@platform/data';
 import { createFakeSupabase, type FakeSupabaseClient } from '../../test/mocks/supabase';
 import { createClientRepositories } from './bundle';
 import type { ClientSupabaseClient } from './context';
@@ -937,6 +937,29 @@ describe('the client adapter beyond the conformance suite', () => {
     // One request, not three. A dashboard touching a dozen surfaces should not
     // ask a dozen times.
     expect(client.__buildersFor('compliance_documents')).toHaveLength(1);
+  });
+
+  it('asks no disclosure question when the caller already read the answer', async () => {
+    const client = createFakeSupabase();
+    seed(client, false);
+    const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal, {
+      disclosureCurrent: true,
+    });
+
+    await repos.signals.list(ctx);
+
+    expect(client.__buildersFor('compliance_documents')).toHaveLength(0);
+    expect(client.__buildersFor('client_disclosures')).toHaveLength(0);
+  });
+
+  it('still refuses a read when the answer passed in is no', async () => {
+    const client = createFakeSupabase();
+    seed(client, true);
+    const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal, {
+      disclosureCurrent: false,
+    });
+
+    await expect(repos.signals.list(ctx)).rejects.toBeInstanceOf(DisclosureRequiredError);
   });
 });
 

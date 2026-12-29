@@ -56,8 +56,15 @@ export { DisclosureRequiredError };
 export function createClientAdapterContext(
   client: ClientSupabaseClient,
   principal: Extract<Principal, { kind: 'client' }>,
+  /**
+   * The answer, when the caller already read it this request (apps/client
+   * reads it with the seat, from `client_gate_state()`). Saves the two reads
+   * below. Leave it out and the context asks for itself.
+   */
+  knownDisclosureCurrent?: boolean,
 ): ClientAdapterContext {
-  let pending: Promise<boolean> | null = null;
+  let pending: Promise<boolean> | null =
+    knownDisclosureCurrent === undefined ? null : Promise.resolve(knownDisclosureCurrent);
 
   const resolve = async (): Promise<boolean> => {
     // The Service Statement is the document the gate is about. None active
