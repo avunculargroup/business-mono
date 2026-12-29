@@ -8,6 +8,7 @@ const reinstate = vi.fn();
 const approve = vi.fn();
 const keep = vi.fn();
 const dropQuote = vi.fn();
+const rerunLex = vi.fn();
 vi.mock('@/app/actions/briefHeadlines', () => ({
   dropBriefQuote: (...a: unknown[]) => dropQuote(...a),
   publishBriefEdition: (...a: unknown[]) => publish(...a),
@@ -17,6 +18,7 @@ vi.mock('@/app/actions/briefHeadlines', () => ({
   ignorePublisherHost: vi.fn(),
   withdrawBriefEdition: vi.fn(),
   withdrawBriefHeadline: vi.fn(),
+  requestBriefLexRerun: (...a: unknown[]) => rerunLex(...a),
 }));
 vi.mock('@platform/ui/ToastProvider', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }));
 
@@ -53,6 +55,8 @@ function edition(overrides: Partial<BriefEdition> = {}): BriefEdition {
     headlines: [],
     quotes: [],
     quoteLive: false,
+    noCredit: false,
+    rerun: null,
     ...overrides,
   };
 }
@@ -63,6 +67,7 @@ beforeEach(() => {
   reinstate.mockReset();
   approve.mockReset();
   keep.mockReset();
+  rerunLex.mockReset();
 });
 
 const imf = (overrides: Partial<EditionReview> = {}) =>
@@ -243,5 +248,49 @@ describe('BriefHeadlinesReview, the quote of the day', () => {
 
     expect(screen.getByText('No quote today. Nothing in the stories was suitable.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Publish 2' })).toBeInTheDocument();
+  });
+});
+
+describe('BriefHeadlinesReview with no model credit', () => {
+  const unchecked = edition({
+    noCredit: true,
+    reviews: [
+      review('p', { verdict: 'withheld', complianceClass: null, complianceNotes: 'Not checked: the model ran out of credit' }),
+      review('t', {
+        verdict: 'dropped',
+        origin: 'top_up',
+        complianceClass: null,
+        complianceNotes: 'Left out: no model credit to check it',
+      }),
+    ],
+  });
+
+  it('says Lex did not run and offers to run it again', async () => {
+    rerunLex.mockResolvedValue({ success: true });
+    render(<BriefHeadlinesReview edition={unchecked} today="2026-12-24" />);
+
+    expect(screen.getByRole('status')).toHaveTextContent('the model ran out of credit');
+    expect(screen.getByText('Not checked by Lex')).toBeInTheDocument();
+    expect(screen.getByText('Left out: no model credit to check it')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Run Lex again' }));
+    expect(rerunLex).toHaveBeenCalledWith('ed-1');
+    expect(screen.getByRole('status')).toHaveTextContent('Lex is checking them again');
+    expect(screen.queryByRole('button', { name: 'Run Lex again' })).not.toBeInTheDocument();
+  });
+
+  it('shows why the last try failed', () => {
+    render(
+      <BriefHeadlinesReview
+        edition={{ ...unchecked, rerun: { status: 'failed', error: 'The model is still out of credit.' } }}
+        today="2026-12-24"
+      />,
+    );
+    expect(screen.getByText('Last try: The model is still out of credit.')).toBeInTheDocument();
+  });
+
+  it('shows no notice on a normal run', () => {
+    render(<BriefHeadlinesReview edition={edition()} today="2026-12-24" />);
+    expect(screen.queryByRole('button', { name: 'Run Lex again' })).not.toBeInTheDocument();
   });
 });

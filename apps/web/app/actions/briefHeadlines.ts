@@ -74,6 +74,36 @@ export async function publishBriefEdition(editionId: string): Promise<Result<{ s
   };
 }
 
+/**
+ * Run Lex again on an edition that ran while the model was out of credit. The
+ * agents server picks the request up and redoes the edition from the editor's
+ * picks; it replaces anything reinstated on it so far.
+ */
+export async function requestBriefLexRerun(editionId: string): Promise<Result> {
+  const auth = await getAuthedClient();
+  if (!auth.ok) return { error: auth.error };
+  const { supabase, user } = auth;
+
+  const { data: edition } = await supabase
+    .from('brief_headline_editions')
+    .select('status')
+    .eq('id', editionId)
+    .maybeSingle();
+  if (!edition) return { error: "That edition couldn't be found." };
+  if (edition.status !== 'pending') return { error: "This edition is already published, so Lex can't run on it again." };
+
+  const { error } = await supabase
+    .from('brief_headline_rerun_requests')
+    .insert({ edition_id: editionId, requested_by: user.id });
+  if (error) {
+    // The open-request index: a press while Lex is already running.
+    if (error.code === '23505') return { error: 'Lex is already checking this edition.' };
+    return { error: humanizeError(error, "Couldn't ask Lex to run again.") };
+  }
+  revalidatePath(DAILY);
+  return { success: true };
+}
+
 /** Put a withheld title back. On a live edition it reaches subscribers straight away. */
 export async function reinstateBriefHeadline(reviewId: string): Promise<Result> {
   const auth = await getAuthedClient();
