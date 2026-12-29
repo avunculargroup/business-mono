@@ -1663,3 +1663,28 @@ reading every pack's citations on its own (six findings and three packs meant ab
   off the screen.
 - **Reads.** `loadCiteState(kind)` shares one in-flight read between buttons that mount together,
   and keeps nothing once it settles, so a pack made later is still seen.
+
+### 2026-12-29 — Feedback from taps, and Help and feedback
+
+Chris asked for customer service and feedback built into Minute without it feeling bolted on. He
+looked at mockups and picked two quiet ways of asking, and asked that Minute not ask on every page.
+
+- **On the Brief.** At most one question per Brief, from `components/feedback/BriefFeedback.tsx`:
+  either a small "Useful? Yes · Not quite" line under one section, with optional reasons after Not
+  quite, or "How was today's Brief?" after the last section, with optional section names after
+  Mixed or Not for me. The two take turns.
+- **How often.** Decided on the device by `nextPrompt` in `lib/feedback.ts`: a Brief that was
+  answered is never asked about again, and Minute stops asking for seven days after an answer or
+  after three Briefs show a question and get no answer. No pop-ups, badges or emails. Nothing
+  renders before that decision, so a Brief with no question looks as it did.
+- **Help and feedback** (`/account/help`), linked from Account and the footer: taps for a problem
+  or for what to cover next, the support address and the complaints contact, both from
+  `company_profile`.
+- **The boundary.** `recordFeedback` is the fourth write. Every field is a member of a closed list
+  in `CLIENT_FEEDBACK` or a Brief's id; `parseFeedback` refuses anything else, including an extra
+  field, and the `client_feedback_shape` CHECK refuses it again. Section 3 of the Service Statement
+  stays true. A note box would change that, and needs section 3 reworded and the adviser first.
+- **HQ.** `/clients/feedback` lists every tap with a status (new, looked at, fixed, logged for
+  review), four counts at the top, and filters by kind.
+- **Not built yet.** The "Changed after your feedback" list from the mockup needs a place in HQ to
+  write those lines, so it waits for Chris's word.

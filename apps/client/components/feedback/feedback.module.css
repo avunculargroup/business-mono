@@ -1,0 +1,156 @@
+/* Feedback from taps. Quiet by design: grey text, no fill, no gold. Gold as a
+   dot means freshness and nothing else, and gold text fails contrast. */
+
+.quiet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0 var(--space-1);
+  margin-top: var(--space-4);
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.quietAsk {
+  margin-right: var(--space-1);
+}
+
+.dot {
+  color: var(--color-text-tertiary);
+}
+
+.textButton {
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  color: var(--color-text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--color-border);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: var(--tap-highlight);
+}
+
+.textButton:hover {
+  text-decoration-color: var(--color-text-secondary);
+}
+
+.panel,
+.end {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.end {
+  margin-top: var(--space-8);
+}
+
+.panelAsk {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.endAsk {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.ratings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  max-width: 480px;
+}
+
+.rating,
+.chip {
+  min-height: 44px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+  -webkit-tap-highlight-color: var(--tap-highlight);
+  transition: border-color var(--duration-fast) var(--ease-default);
+}
+
+.rating {
+  border-radius: var(--radius-lg);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chip {
+  padding: 0 var(--space-3);
+  border-radius: 22px;
+}
+
+.rating[aria-pressed='true'],
+.chip[aria-pressed='true'] {
+  border: 1.5px solid var(--color-text-primary);
+  background: var(--color-surface-subtle);
+}
+
+.rating:focus-visible,
+.chip:focus-visible,
+.textButton:focus-visible,
+.send:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.send {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--color-text-primary);
+  border-radius: var(--radius-lg);
+  background: var(--color-text-primary);
+  color: var(--color-surface);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.send:disabled,
+.rating:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.outcome {
+  margin: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rating,
+  .chip {
+    transition: none;
+  }
+}

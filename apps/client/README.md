@@ -80,6 +80,7 @@ Register corporate-only. See [the client edition config spec](../../docs/feature
 | `/law` · `/law/[slug]` | Legislation, ATO rulings and court decisions, each with its standing and official sources; `?kind=` narrows the list. Brief chips link entries by alias (`lib/law.ts`), and an entry can be cited in a pack. Both editions, each seeing `both` or its own entries |
 | `/prepare` · `/prepare/[slug]` | Board papers, trustee minutes, auditor evidence packs |
 | `/account` | Seats, subscription, disclosure history. Deliberately thin |
+| `/account/help` | Help and feedback: taps for a problem or what to cover next, and the support and complaints contacts from `company_profile`. Linked from Account and the footer |
 | `/account/how-we-make-money` | Generated from `commercial_relationships`, never hand-maintained. Linked from Account and the footer |
 | `/not-in-edition` | Where the middleware sends a route outside the subscriber's edition. Names no other edition |
 
@@ -99,13 +100,15 @@ Outside the authenticated shell, because neither gate applies yet:
 
 ## The three things that are not obvious
 
-### The write surface is three methods, and that is the control
+### The write surface is four methods, and that is the control
 
 Minute never captures a subscriber's personal circumstances — not fund balance, not age, not
 member details, not risk tolerance, not holdings. This is enforced by there being **no columns
-to put them in**, and by `ClientWriteRepository` having exactly three methods, none of which
+to put them in**, and by `ClientWriteRepository` having exactly four methods, none of which
 accepts free text: acknowledging a disclosure, recording that a pack was generated or exported,
-and recording that a section was opened (a member of a closed list, for the usage counts).
+recording that a section was opened (a member of a closed list, for the usage counts), and
+recording a feedback tap (`recordFeedback`: every field a member of a closed list in
+`CLIENT_FEEDBACK`, checked again by the table). Feedback in words goes by email, outside Minute.
 
 Personal circumstances are the ingredient that turns information into advice. A service that
 cannot receive them cannot give it, and "we have no facility for you to tell us" is a true
