@@ -40,6 +40,9 @@ export const SHARED_COPY: ClientEditionConfig['copy'] = {
     howWeMakeMoney:
       'Bitcoin Treasury Solutions earns from two things: Minute subscriptions, and the workshops, '
       + 'facilitation and coaching it runs for organisations.',
+    help:
+      'Tell us what is not working in Minute, or what you would like it to cover next. '
+      + 'A tap is enough.',
     notInEdition: 'Your Minute subscription does not include this section.',
   },
   briefMargin: {

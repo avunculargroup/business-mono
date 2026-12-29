@@ -35,6 +35,7 @@ export type PageKey =
   | 'prepareTemplate'
   | 'account'
   | 'howWeMakeMoney'
+  | 'help'
   | 'notInEdition';
 
 /** Every empty state the config owns: a page or section with nothing to show. */

@@ -1717,6 +1717,17 @@ CREATE TABLE paywalled_domains (
 --     titles; returns slugs only, so the internal summary never reaches a
 --     subscriber. Clients and team only.
 --
+-- CLIENT FEEDBACK (migration: 20261229150000_client_feedback)
+-- Taps on fixed choices in Minute: a Brief section or the Brief rated, a problem
+-- reported on Help and feedback, an idea picked. No text column.
+--   client_feedback(id, client_user_id DEFAULT auth.uid(), account_id, kind
+--     section|brief|problem|idea, topic, rating, reasons[], brief_id
+--     (market_reports id, no FK), status new|looked_at|fixed|logged,
+--     status_changed_at, created_at). CHECK client_feedback_shape: each kind's
+--     topic, rating and reasons from its closed list (CLIENT_FEEDBACK in
+--     @platform/data). Subscribers insert own rows as new and read none; team
+--     all, read in HQ at /clients/feedback.
+--
 -- CLIENT LAW AND RULINGS (migration: 20261227200000_client_law)
 -- Legislation, ATO rulings and court decisions at /law, each with its standing.
 --   client_law_entries(id, slug UNIQUE, kind legislation|ruling|case, title,
