@@ -840,13 +840,63 @@ export const CLIENT_SECTIONS = [
 export type ClientSection = (typeof CLIENT_SECTIONS)[number];
 
 /**
- * All three are deliberately narrow, and none accepts free text.
+ * What a subscriber can tap to give feedback. Every value is a closed list,
+ * mirrored by the CHECK constraints in `20261229150000_client_feedback.sql`;
+ * `apps/client/lib/feedback.test.ts` fails if the two disagree.
+ *
+ * - `section`: one section of the Brief, useful or not quite, with optional
+ *   reasons.
+ * - `brief`: the Brief as a whole, with optional sections that could be better.
+ * - `problem` and `idea`: picked on Account's Help and feedback page.
+ */
+export const CLIENT_FEEDBACK = {
+  briefSections: ['news', 'report', 'findings', 'changes', 'indicators'],
+  sectionRatings: ['useful', 'not_quite'],
+  sectionReasons: [
+    'hard_to_follow',
+    'out_of_date',
+    'figure_looks_wrong',
+    'link_broken',
+    'too_long',
+    'missing_something',
+  ],
+  briefRatings: ['useful', 'mixed', 'not_for_me'],
+  problems: ['page_wont_load', 'signing_in', 'export_or_print', 'figure_looks_wrong'],
+  ideas: ['more_library', 'more_law', 'another_template'],
+} as const;
+
+export type ClientBriefSection = (typeof CLIENT_FEEDBACK.briefSections)[number];
+export type ClientSectionReason = (typeof CLIENT_FEEDBACK.sectionReasons)[number];
+
+export type ClientFeedback =
+  | {
+      kind: 'section';
+      briefId: string;
+      section: ClientBriefSection;
+      rating: (typeof CLIENT_FEEDBACK.sectionRatings)[number];
+      reasons: ClientSectionReason[];
+    }
+  | {
+      kind: 'brief';
+      briefId: string;
+      rating: (typeof CLIENT_FEEDBACK.briefRatings)[number];
+      sections: ClientBriefSection[];
+    }
+  | { kind: 'problem'; topic: (typeof CLIENT_FEEDBACK.problems)[number] }
+  | { kind: 'idea'; topic: (typeof CLIENT_FEEDBACK.ideas)[number] };
+
+/**
+ * All four are deliberately narrow, and none accepts free text.
  *
  * The third, `recordVisit`, arrived for the go/no-go usage counts (Dec 2026).
  * It passed the test the comment here used to pose — is the boundary still
  * architectural? — because its only argument is a member of a closed list and
- * the table behind it has no column a sentence could land in. A fourth write
- * is the moment to ask again.
+ * the table behind it has no column a sentence could land in.
+ *
+ * The fourth, `recordFeedback` (Dec 2026), was asked the same question and
+ * passes for the same reason: every field is a member of a list in
+ * `CLIENT_FEEDBACK` or a BTS content id, and the table checks each one. A
+ * fifth write is the moment to ask again.
  */
 export interface ClientWriteRepository {
   acknowledgeDisclosure(input: {
@@ -868,6 +918,12 @@ export interface ClientWriteRepository {
    * no query string, no referrer. A repeat the same day is a no-op.
    */
   recordVisit(section: ClientSection): Promise<void>;
+
+  /**
+   * A tap on one of the fixed feedback choices. Never words: see
+   * `CLIENT_FEEDBACK`. Subscribers cannot read their feedback back.
+   */
+  recordFeedback(feedback: ClientFeedback): Promise<void>;
 }
 
 // ============================================================

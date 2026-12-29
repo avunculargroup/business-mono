@@ -106,6 +106,9 @@ export default async function AccountPage() {
       </section>
 
       <p className={styles.note}>
+        <Link href="/account/help">Help and feedback</Link>
+      </p>
+      <p className={styles.note}>
         <Link href="/account/how-we-make-money">How we make money</Link>
       </p>
 

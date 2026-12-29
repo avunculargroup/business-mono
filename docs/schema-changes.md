@@ -6,6 +6,19 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-29 — Minute feedback from taps
+
+`20261229150000_client_feedback.sql` adds `client_feedback`: one row per feedback tap in Minute.
+Chris asked for customer service and feedback built into Minute; he picked a quiet "Useful?" line
+under one Brief section and one question at the end of the Brief, taking turns, plus a Help and
+feedback page on Account. Every value a subscriber controls (`kind`, `topic`, `rating`,
+`reasons`) is checked against a closed list in one `client_feedback_shape` CHECK, mirrored by
+`CLIENT_FEEDBACK` in `@platform/data` and asserted by `apps/client/lib/feedback.test.ts`. There is
+no column for words, so the Service Statement's section 3 stays true. Subscribers insert their own
+rows, always as `new`, and read none; team members read all and move `status` through new,
+looked_at, fixed and logged in HQ's `/clients/feedback`. How often Minute asks is decided on the
+device, so the app needs no read of the table.
+
 ## 2026-12-29 — Product logos
 
 `20261229130000_product_logos.sql` sets `products_services.logo_url` for the 29 products in the

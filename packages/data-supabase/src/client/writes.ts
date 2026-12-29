@@ -1,16 +1,22 @@
-import type { ArtefactType, ClientSection, ClientWriteRepository, Fact } from '@platform/data';
+import type {
+  ArtefactType,
+  ClientFeedback,
+  ClientSection,
+  ClientWriteRepository,
+  Fact,
+} from '@platform/data';
 import type { Json } from '@platform/db';
 import type { ClientAdapterContext } from './context';
 
 /**
  * The entire write surface of `apps/client`.
  *
- * Three methods. None accepts free text, and none can be given any: the
+ * Four methods. None accepts free text, and none can be given any: the
  * tables behind them have no column a sentence could land in. That is the
  * not-advice boundary expressed as a schema rather than as a rule anyone has to
  * remember.
  *
- * If a third method appears here, the question to ask is not "is this write
+ * If a fifth method appears here, the question to ask is not "is this write
  * safe" but "is the boundary still architectural". It stops being architectural
  * the moment the answer depends on reviewing the caller.
  */
@@ -73,6 +79,38 @@ export function createClientWriteRepository(
       // One row per seat, section and day: the second open today hits the
       // unique index, and that is the dedupe working rather than a failure.
       if (error && error.code !== '23505') throw error;
+    },
+
+    async recordFeedback(feedback: ClientFeedback): Promise<void> {
+      // Mapped field by field, so nothing the caller adds to the object can
+      // reach the insert. The table's CHECK refuses any value outside
+      // CLIENT_FEEDBACK as well.
+      const row =
+        feedback.kind === 'section'
+          ? {
+              kind: 'section',
+              topic: feedback.section,
+              rating: feedback.rating,
+              reasons: [...feedback.reasons],
+              brief_id: feedback.briefId,
+            }
+          : feedback.kind === 'brief'
+            ? {
+                kind: 'brief',
+                topic: 'brief',
+                rating: feedback.rating,
+                reasons: [...feedback.sections],
+                brief_id: feedback.briefId,
+              }
+            : { kind: feedback.kind, topic: feedback.topic };
+
+      const { error } = await adapter.client.from('client_feedback').insert({
+        client_user_id: adapter.principal.userId,
+        account_id: adapter.principal.accountId,
+        ...row,
+      });
+
+      if (error) throw error;
     },
   };
 }

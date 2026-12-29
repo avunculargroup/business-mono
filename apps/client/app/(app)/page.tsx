@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { Brief, BriefHeadlines, IndicatorReading, Signal } from '@platform/data';
 import { ChangeFigure } from '@/components/ChangeFigure';
 import { EmptyDay } from '@/components/EmptyDay';
+import { BriefFeedback } from '@/components/feedback/BriefFeedback';
 import { EditionSection, FindingList, Masthead, Stated } from '@/components/edition/Edition';
 import { GlossaryChips } from '@/components/edition/GlossaryChips';
 import { InTheNews } from '@/components/edition/InTheNews';
@@ -120,6 +121,13 @@ export default async function BriefPage() {
     }),
   };
 
+  // The Brief's one question, if it has one today: a quiet line under one
+  // section or a question at its end. Which, and how often, is decided on the
+  // device (lib/feedback.ts). Only a published Brief asks.
+  const sectionIds = sections.map((one) => one.id);
+  const ask = (slot: SectionId | 'end') =>
+    brief ? <BriefFeedback briefId={brief.id} sections={sectionIds} slot={slot} /> : null;
+
   const date = brief ? editionDate(brief.publishedAt) : null;
   const lede = brief ? editionLede(brief, changes?.length ?? 0) : null;
 
@@ -140,6 +148,7 @@ export default async function BriefPage() {
       <EditionSection id="news" number={number('news')} label="In the news" margin={rail.news}>
         <InTheNews headlines={headlines} quietLine={notes.headlinesQuiet} notYetLine={notes.headlinesNotYet} />
         <GlossaryChips label="news" chips={glossary.news} law={laws.news} />
+        {ask('news')}
       </EditionSection>
 
       {brief === null ? (
@@ -163,6 +172,7 @@ export default async function BriefPage() {
               <Stated>{notes.reportWithoutFindings}</Stated>
             ) : null}
             <GlossaryChips label="report" chips={glossary.report} law={laws.report} />
+            {ask('report')}
           </EditionSection>
 
           {brief.findings.length > 0 ? (
@@ -173,6 +183,7 @@ export default async function BriefPage() {
                 briefDate={editionKey(brief)}
               />
               <GlossaryChips label="findings" chips={glossary.findings} law={laws.findings} />
+              {ask('findings')}
             </EditionSection>
           ) : null}
         </>
@@ -181,6 +192,7 @@ export default async function BriefPage() {
       {changes !== null ? (
         <EditionSection id="changes" number={number('changes')} label="What changed" margin={rail.changes}>
           <WhatChanged signals={changes} none={notes.briefNoChanges} />
+          {ask('changes')}
         </EditionSection>
       ) : null}
 
@@ -188,8 +200,11 @@ export default async function BriefPage() {
         <EditionSection id="indicators" number={number('indicators')} label="Indicators" margin={rail.indicators}>
           <IndicatorTable series={series} />
           <GlossaryChips label="indicators" chips={glossary.indicators} />
+          {ask('indicators')}
         </EditionSection>
       ) : null}
+
+      {ask('end')}
 
       {brief ? (
         <EndOfEdition brief={brief} recent={recent} />
