@@ -23,17 +23,6 @@ export async function getAssets(): Promise<AssetRow[]> {
   return data ?? [];
 }
 
-export async function getAsset(id: string): Promise<AssetRow | null> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('assets')
-    .select('*')
-    .eq('id', id)
-    .single();
-  if (error) return null;
-  return data;
-}
-
 // ──────────────────────────────────────────────────────────
 // Upload helpers (called from client after direct Storage upload)
 // ──────────────────────────────────────────────────────────
@@ -92,14 +81,4 @@ export async function registerUploadedAsset(params: {
 
   if (error) return { error: humanizeError(error) };
   return { success: true, id: data.id };
-}
-
-// ──────────────────────────────────────────────────────────
-// Public URL for rendering
-// ──────────────────────────────────────────────────────────
-
-export async function getAssetUrl(path: string): Promise<string | null> {
-  const supabase = await createClient();
-  const { data } = await supabase.storage.from(BUCKET).createSignedUrl(path, 3600);
-  return data?.signedUrl ?? null;
 }
