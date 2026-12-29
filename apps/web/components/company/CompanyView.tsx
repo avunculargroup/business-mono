@@ -1,12 +1,12 @@
 'use client';
 
 import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import { Button } from '@platform/ui/Button';
 import { EmptyState } from '@platform/ui/EmptyState';
 import { ConfirmDialog } from '@platform/ui/ConfirmDialog';
 import { CompanyHero } from './CompanyHero';
 import { CompanyCategory } from './CompanyCategory';
-import { CompanyRecordForm } from './CompanyRecordForm';
 import { DomainsSection } from './DomainsSection';
 import { SubscriptionsSection } from './SubscriptionsSection';
 import { deleteCompanyRecord } from '@/app/actions/company';
@@ -15,6 +15,12 @@ import { useRouter } from 'next/navigation';
 import { Building2, Plus } from 'lucide-react';
 import type { CompanyRecord, CompanyRecordType, CompanyDomain, CompanySubscription } from '@platform/shared';
 import styles from './CompanyView.module.css';
+
+// The form carries the Tiptap editor; load it after the page, not with it.
+const CompanyRecordForm = dynamic(
+  () => import('./CompanyRecordForm').then((m) => m.CompanyRecordForm),
+  { ssr: false },
+);
 
 const CATEGORY_ORDER = ['Legal', 'Identity', 'Content', 'Documents', 'Custom'];
 
