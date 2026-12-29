@@ -8,7 +8,13 @@ import { updateLibraryEntryBody } from '@/app/actions/clientLibrary';
 import { updateGlossaryEntryBody } from '@/app/actions/clientGlossary';
 import { updateLawEntryBody } from '@/app/actions/clientLaw';
 import { BodyEditor } from './BodyEditor';
-import { GlossaryPreview, ReadEntryButton, type GlossaryPreviewEntry } from './GlossaryPreview';
+import {
+  GlossaryPreview,
+  LibraryPreview,
+  ReadEntryButton,
+  type GlossaryPreviewEntry,
+  type LibraryPreviewEntry,
+} from './GlossaryPreview';
 import {
   daysUntilReview,
   reviewUrgency,
@@ -36,6 +42,8 @@ interface Props {
   live: QueueItem[];
   /** Glossary entries by id, for reading the whole entry before reviewing it. */
   glossary?: Record<string, GlossaryPreviewEntry>;
+  /** Library entries by id, for the same reason. */
+  library?: Record<string, LibraryPreviewEntry>;
 }
 
 /** A year out. A default, not a rule — the field is editable and required. */
@@ -45,12 +53,20 @@ function defaultDueDate(): string {
   return date.toISOString().slice(0, 10);
 }
 
-export function ReviewQueue({ awaiting, live, glossary = {} }: Props) {
+export function ReviewQueue({ awaiting, live, glossary = {}, library = {} }: Props) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [readingId, setReadingId] = useState<string | null>(null);
 
-  const previewFor = (item: QueueItem) => (item.kind === 'glossary' ? glossary[item.id] : undefined);
+  const hasPreview = (item: QueueItem) =>
+    (item.kind === 'glossary' && glossary[item.id] !== undefined)
+    || (item.kind === 'library' && library[item.id] !== undefined);
+  const previewFor = (item: QueueItem) =>
+    item.kind === 'glossary' ? (
+      <GlossaryPreview entry={glossary[item.id]!} />
+    ) : (
+      <LibraryPreview entry={library[item.id]!} />
+    );
   const toggleReading = (key: string) => setReadingId((current) => (current === key ? null : key));
 
   return (
@@ -78,18 +94,17 @@ export function ReviewQueue({ awaiting, live, glossary = {} }: Props) {
 
                 {item.checks && <DraftChecksPanel checks={item.checks} />}
 
-                {/* A glossary entry is read in full while its review is open,
-                    so the review is of what a subscriber will see. */}
-                {previewFor(item)
-                  && (readingId === `${item.kind}-${item.id}` || openId === `${item.kind}-${item.id}`) && (
-                  <GlossaryPreview entry={previewFor(item)!} />
-                )}
+                {/* A glossary or library entry is read in full while its
+                    review is open, so the review is of what a subscriber will see. */}
+                {hasPreview(item)
+                  && (readingId === `${item.kind}-${item.id}` || openId === `${item.kind}-${item.id}`)
+                  && previewFor(item)}
 
                 {openId === `${item.kind}-${item.id}` ? (
                   <ReviewForm item={item} onCancel={() => setOpenId(null)} />
                 ) : (
                   <div className={styles.formActions}>
-                    {previewFor(item) && (
+                    {hasPreview(item) && (
                       <ReadEntryButton
                         reading={readingId === `${item.kind}-${item.id}`}
                         onToggle={() => toggleReading(`${item.kind}-${item.id}`)}
@@ -185,13 +200,13 @@ export function ReviewQueue({ awaiting, live, glossary = {} }: Props) {
 
                   {item.reach && <Reach reach={item.reach} />}
 
-                  {previewFor(item) && (
+                  {hasPreview(item) && (
                     <>
                       <ReadEntryButton
                         reading={readingId === `${item.kind}-${item.id}`}
                         onToggle={() => toggleReading(`${item.kind}-${item.id}`)}
                       />
-                      {readingId === `${item.kind}-${item.id}` && <GlossaryPreview entry={previewFor(item)!} />}
+                      {readingId === `${item.kind}-${item.id}` && previewFor(item)}
                     </>
                   )}
 

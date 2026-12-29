@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import { PageHeader } from '@/components/app-shell/PageHeader';
-import { isAwaitingReview, isLive, sortQueue, type ReviewableRow } from '@/lib/compliance/queue';
+import { isAwaitingReview, isLive, sortAwaiting, sortQueue, type ReviewableRow } from '@/lib/compliance/queue';
 import {
   documentReadiness,
   profileFieldsUsedBy,
@@ -14,6 +14,7 @@ import { LibrarySections, type LibrarySectionRow } from './LibrarySections';
 import { toDraftChecks } from '@/lib/compliance/draftChecks';
 import { GlossaryEntries, type GlossaryEntryRow } from './GlossaryEntries';
 import { LawEntries, type LawEntryRow } from './LawEntries';
+import type { LibraryPreviewEntry } from './GlossaryPreview';
 import styles from './compliance.module.css';
 
 /**
@@ -60,6 +61,7 @@ type LibraryRow = {
   lex_verdict: unknown;
   copy_flags: unknown;
   draft_sources: unknown;
+  regulatory_references: string[] | null;
 };
 
 type LibraryBriefRecord = {
@@ -173,7 +175,7 @@ export default async function CompliancePage() {
     supabase
       .from('client_library_entries')
       .select(
-        'id, section_id, slug, title, body, status, lex_reviewed_at, review_due_date, lex_verdict, copy_flags, draft_sources',
+        'id, section_id, slug, title, body, status, lex_reviewed_at, review_due_date, lex_verdict, copy_flags, draft_sources, regulatory_references',
       ),
     supabase
       .from('client_library_sections')
@@ -361,7 +363,21 @@ export default async function CompliancePage() {
         })),
     }));
 
-  const awaiting = sortQueue(items.filter(isAwaitingReview));
+  const awaiting = sortAwaiting(items.filter(isAwaitingReview));
+
+  // Each library entry as a subscriber reads it, so the queue can open it.
+  const sectionTitles = new Map(sectionRows.map((section) => [section.id, section.title]));
+  const libraryPreviews: Record<string, LibraryPreviewEntry> = Object.fromEntries(
+    libraryRows.map((row) => [
+      row.id,
+      {
+        sectionTitle: sectionTitles.get(row.section_id) ?? 'Library',
+        title: row.title,
+        body: row.body ?? '',
+        references: row.regulatory_references ?? [],
+      },
+    ]),
+  );
   const live = sortQueue(items.filter((item) => isLive(item, item.kind)));
 
   // A read that failed and a table that is empty look identical downstream, and
@@ -507,6 +523,7 @@ export default async function CompliancePage() {
           awaiting={awaiting}
           live={live}
           glossary={Object.fromEntries(glossaryEntries.map((entry) => [entry.id, entry]))}
+          library={libraryPreviews}
         />
       </div>
     </>

@@ -1628,6 +1628,12 @@ entries and no way to draft one but typing it into `/compliance`.
   far from the asked length or opens with working notes, so a founder never sees one. The six
   drafts were archived with `-discarded-20261228` on their slugs, the stray `content_items` draft
   archived, and the seven briefs set back to pending once the fix was live.
+- **Reading the drafts (29 Dec).** The seven redrafts reached the queue and could not be found or
+  read there: the awaiting list sorted 28 cards by slug at the foot of the page, and a library card
+  showed only its title and checks, its text only behind Edit body. Library entries now lead the
+  awaiting list (`sortAwaiting`), and each has a Read entry button that shows it as Minute does:
+  section, title, rendered body and references. It stays open while the review is recorded, as a
+  glossary entry's does.
 
 ### 2026-12-29 — Glossary chips from a headline's story summary
 
@@ -1642,4 +1648,3 @@ match and bodies stay out.
   suite checks every slug is a published term.
 - **Page.** `glossaryTermsFor` takes `slugs`; the Brief's news chips add each headline's slugs to
   what the titles and quote match. Law and rulings chips still match titles only.
-
