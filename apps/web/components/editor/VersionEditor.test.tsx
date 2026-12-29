@@ -10,20 +10,23 @@ const versions: EditableVersion[] = [
   { id: 'v2', version_number: 2, status: 'draft', content: { markdown: 'Second' } },
 ];
 
-function renderEditor(overrides: Partial<Parameters<typeof VersionEditor>[0]> = {}) {
-  const props = {
-    versions,
-    toMarkdown: (v: EditableVersion) => (v.content as { markdown: string }).markdown,
-    statusLabels: { draft: 'Draft', approved: 'Approved' },
-    backHref: '/docs',
-    backLabel: 'Docs',
+function renderEditor() {
+  const actions = {
     saveVersion: vi.fn().mockResolvedValue({}),
     createVersion: vi.fn().mockResolvedValue({ version_number: 3 }),
     approveVersion: vi.fn().mockResolvedValue({}),
-    ...overrides,
   };
-  render(<VersionEditor {...props} />);
-  return props;
+  render(
+    <VersionEditor
+      versions={versions}
+      toMarkdown={(v) => (v.content as { markdown: string }).markdown}
+      statusLabels={{ draft: 'Draft', approved: 'Approved' }}
+      backHref="/docs"
+      backLabel="Docs"
+      {...actions}
+    />,
+  );
+  return actions;
 }
 
 describe('VersionEditor', () => {
