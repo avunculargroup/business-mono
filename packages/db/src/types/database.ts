@@ -5649,7 +5649,7 @@ export type Database = {
           clicked: number
           created_at: string
           delivered: number
-          links: Json
+          links: NonNullable<Json>
           list_id: number | null
           list_name: string | null
           mailjet_campaign_id: number | null
@@ -5662,13 +5662,14 @@ export type Database = {
           spam: number
           unsubscribed: number
         }
+        ComputedFields: never
         Insert: {
           blocked?: number
           bounced?: number
           clicked?: number
           created_at?: string
           delivered?: number
-          links?: Json
+          links?: NonNullable<Json>
           list_id?: number | null
           list_name?: string | null
           mailjet_campaign_id?: number | null
@@ -5687,7 +5688,7 @@ export type Database = {
           clicked?: number
           created_at?: string
           delivered?: number
-          links?: Json
+          links?: NonNullable<Json>
           list_id?: number | null
           list_name?: string | null
           mailjet_campaign_id?: number | null
@@ -5879,6 +5880,7 @@ export type Database = {
           occurred_at: string
           recorded_at: string
         }
+        ComputedFields: never
         Insert: {
           email: string
           id?: string
