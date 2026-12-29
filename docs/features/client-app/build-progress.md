@@ -1648,3 +1648,13 @@ match and bodies stay out.
   suite checks every slug is a published term.
 - **Page.** `glossaryTermsFor` takes `slugs`; the Brief's news chips add each headline's slugs to
   what the titles and quote match. Law and rulings chips still match titles only.
+
+### 2026-12-29 — the transition period, counted from commencement
+
+A12 in `assumptions.md` said the transition arrangements run for eighteen months from
+commencement. They run for six months from commencement, which ends eighteen months after
+assent; the eighteen months is ASIC's implementation timeline, counted from assent. A12 now says
+so, and notes that ASIC gives commencement as 9 April 2027 where the Act's date column says
+8 April. The 1.1 template drafts from 16 Dec already say six months; the
+three active 1.0 templates still say April 2026 and eighteen months until the 1.1 drafts are
+activated from `/compliance`.
