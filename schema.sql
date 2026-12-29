@@ -1687,6 +1687,12 @@ CREATE TABLE paywalled_domains (
 --   v_publisher_queue (security_invoker): unattributed hosts with 2+ strong or
 --     5+ items in 30 days, with sample ids and Brief drop counts.
 --
+-- BRIEF HEADLINES: RUN LEX AGAIN (migration: 20261230090000_brief_headline_rerun_requests)
+-- A run with no model credit keeps only the editor's picks, unchecked, and waits.
+--   brief_headline_rerun_requests(team only): id, edition_id CASCADE, status
+--     pending|working|done|failed, error, requested_by, timestamps, completed_at.
+--     One open request an edition. Realtime; briefHeadlinesRerunListener claims it.
+--
 -- CLIENT GLOSSARY (migration: 20261227120000_client_glossary)
 -- The terms the Brief links to from the end of each section, at /glossary.
 --   client_glossary_entries(id, slug UNIQUE, term, category indicators|bitcoin|

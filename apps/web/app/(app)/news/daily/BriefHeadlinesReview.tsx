@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Button } from '@platform/ui/Button';
 import { ConfirmDialog } from '@platform/ui/ConfirmDialog';
 import { useToast } from '@platform/ui/ToastProvider';
-import { NEWS_CATEGORY_LABELS, type NewsCategory } from '@platform/shared';
+import { BRIEF_NO_CREDIT_SKIPPED, NEWS_CATEGORY_LABELS, type NewsCategory } from '@platform/shared';
 import {
   approvePublisherHost,
   dropBriefQuote,
@@ -13,6 +13,7 @@ import {
   keepBriefStory,
   publishBriefEdition,
   reinstateBriefHeadline,
+  requestBriefLexRerun,
   withdrawBriefEdition,
   withdrawBriefHeadline,
 } from '@/app/actions/briefHeadlines';
@@ -199,6 +200,11 @@ export function BriefHeadlinesReview({ edition: initial, today }: Props) {
     });
   };
 
+  const handleRerun = async () => {
+    const ok = await run('rerun', () => requestBriefLexRerun(edition.id), 'Lex is checking the headlines again');
+    if (ok) setEdition({ ...edition, rerun: { status: 'pending', error: null } });
+  };
+
   const handleWithdrawEdition = async () => {
     const ok = await run('withdraw-edition', () => withdrawBriefEdition(edition.id), 'Edition withdrawn');
     setConfirmWithdraw(false);
@@ -234,6 +240,10 @@ export function BriefHeadlinesReview({ edition: initial, today }: Props) {
           )}
         </div>
       </div>
+
+      {edition.noCredit && edition.status === 'pending' && (
+        <NoCreditNotice rerun={edition.rerun} busy={busy === 'rerun'} onRerun={handleRerun} />
+      )}
 
       {edition.status !== 'withdrawn' && (
         <QuoteOfTheDay
@@ -334,7 +344,7 @@ export function BriefHeadlinesReview({ edition: initial, today }: Props) {
       )}
 
       {withheld.length > 0 && edition.status !== 'withdrawn' && (
-        <ReviewList title="Withheld by Lex">
+        <ReviewList title={edition.noCredit ? 'Not checked by Lex' : 'Withheld by Lex'}>
           {withheld.map((r) => (
             <Row key={r.id} review={r}>
               <Button
@@ -379,6 +389,42 @@ export function BriefHeadlinesReview({ edition: initial, today }: Props) {
         />
       )}
     </section>
+  );
+}
+
+/**
+ * Said when the run found the model out of credit: what was kept, what was
+ * left out, and a button to run Lex again once credit is back. Running it
+ * again redoes the edition, so anything reinstated so far is replaced.
+ */
+function NoCreditNotice({
+  rerun,
+  busy,
+  onRerun,
+}: {
+  rerun: BriefEdition['rerun'];
+  busy: boolean;
+  onRerun: () => void;
+}) {
+  const running = rerun?.status === 'pending' || rerun?.status === 'working';
+  return (
+    <div className={styles.noCredit} role="status">
+      <p>
+        <strong>Lex didn’t check these headlines because the model ran out of credit.</strong> Only the editor’s
+        picks are here, unchecked. Top-ups and stories from new sites were left out.
+      </p>
+      {running ? (
+        <p>Lex is checking them again. Refresh in a minute or two to see the result.</p>
+      ) : (
+        <>
+          <p>Once the credit is topped up, run Lex again. It redoes this edition and replaces anything you’ve reinstated.</p>
+          {rerun?.status === 'failed' && rerun.error && <p>Last try: {rerun.error}</p>}
+          <Button size="sm" variant="secondary" onClick={onRerun} loading={busy}>
+            Run Lex again
+          </Button>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -496,8 +542,8 @@ function Row({ review, children }: { review: EditionReview; children?: React.Rea
     site && (review.complianceClass === 'neutral' || review.verdict === 'reinstated')
       ? null
       : review.verdict === 'dropped'
-        ? review.complianceNotes === 'Over the edition limit'
-          ? 'Over the edition limit'
+        ? review.complianceNotes === 'Over the edition limit' || review.complianceNotes === BRIEF_NO_CREDIT_SKIPPED
+          ? review.complianceNotes
           : (ELIGIBILITY_LABELS[review.eligibility] ?? review.eligibility)
         : review.verdict === 'withheld'
           ? (CLASS_LABELS[review.complianceClass ?? ''] ?? review.complianceNotes ?? 'Withheld')

@@ -47,6 +47,7 @@ import { startLibraryBriefListener } from '../listeners/libraryBriefListener.js'
 import { startFeedbackDistillListener } from '../listeners/feedbackDistillListener.js';
 import { startMarketReportFeedbackListener } from '../listeners/marketReportFeedbackListener.js';
 import { startContentImageRequestListener } from '../listeners/contentImageRequestListener.js';
+import { startBriefHeadlinesRerunListener } from '../listeners/briefHeadlinesRerunListener.js';
 import { AgentActivitySpanProcessor } from '../observability/agentActivityProcessor.js';
 import { TraceRecorderProcessor } from '../observability/traceRecorderProcessor.js';
 
@@ -300,6 +301,10 @@ startMarketReportFeedbackListener();
 // brief, re-check alt text after an edit). Same web→DB→agents pattern; startup
 // sweep plus a 5-minute one for requests missed while down or left 'working'.
 startContentImageRequestListener();
+
+// "Run Lex again" on /news/daily, for a Brief headlines edition that ran while
+// the model was out of credit. Same web→DB→agents pattern and sweeps.
+startBriefHeadlinesRerunListener();
 
 // Publish due scheduled LinkedIn posts (content_items status='scheduled',
 // scheduled_for <= now) via the Posts API using stored social_credentials.

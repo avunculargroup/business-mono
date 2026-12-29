@@ -551,6 +551,55 @@ export type Database = {
         }
         Relationships: []
       }
+      brief_headline_rerun_requests: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          edition_id: string
+          error: string | null
+          id: string
+          requested_by: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          edition_id: string
+          error?: string | null
+          id?: string
+          requested_by?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          edition_id?: string
+          error?: string | null
+          id?: string
+          requested_by?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "brief_headline_rerun_requests_edition_id_fkey"
+            columns: ["edition_id"]
+            isOneToOne: false
+            referencedRelation: "brief_headline_editions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "brief_headline_rerun_requests_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       brief_headline_reviews: {
         Row: {
           compliance_class: string | null

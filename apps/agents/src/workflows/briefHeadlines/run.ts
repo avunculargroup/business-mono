@@ -15,7 +15,8 @@
  *
  * Spec: "Feature Spec — Headlines in The Brief (Minute)", Pipeline.
  */
-import { cleanNewsTitle } from '@platform/shared';
+import { BRIEF_NO_CREDIT_NOTE, BRIEF_NO_CREDIT_SKIPPED, cleanNewsTitle } from '@platform/shared';
+import { isOutOfCreditError } from '../../lib/llmErrors.js';
 import { createLogger } from '../../lib/logger.js';
 import { buildClassifyPrompt, verdictsByIndex, type ComplianceClass } from './classify.js';
 import { eligibilityOf, type Eligibility, type HeadlineCandidate } from './eligibility.js';
@@ -130,10 +131,12 @@ export interface EditionNotice {
   status: 'pending' | 'published' | 'empty';
   ready: Array<{ title: string; publisher: string; origin: 'curated' | 'top_up' }>;
   withheld: Array<{ title: string; publisher: string; complianceClass: ComplianceClass | null; notes: string }>;
-  dropped: Array<{ title: string; eligibility: Eligibility }>;
+  dropped: Array<{ title: string; eligibility: Eligibility; notes?: string | null }>;
   toVet: Array<{ title: string; host: string; platform: boolean }>;
   /** The quote of the day, when one was chosen. */
   quote?: { text: string; speaker: string; title: string } | null;
+  /** Lex could not run because the model provider is out of credit. */
+  noCredit?: boolean;
 }
 
 /** Sites behind today's picks that have no publisher yet, one entry per site. */
@@ -163,7 +166,10 @@ export interface BriefHeadlinesStore {
 
 export interface BriefHeadlinesDeps {
   store: BriefHeadlinesStore;
-  /** Lex's structured answer for the prompt, or null when the call failed. */
+  /**
+   * Lex's structured answer for the prompt, or null when the call failed.
+   * Throws when the provider is out of credit, so the run can say so.
+   */
   classify: (prompt: string) => Promise<unknown>;
   notify: (notice: EditionNotice) => Promise<void>;
   /** Emails the settings' vet_notify_ids. Optional so a run without it still works. */
@@ -178,6 +184,8 @@ export interface BriefHeadlinesResult {
   ready: number;
   withheld: number;
   dropped: number;
+  /** Lex could not run for want of model credit. */
+  noCredit?: boolean;
 }
 
 export async function runBriefHeadlines(
@@ -272,6 +280,7 @@ export async function runBriefHeadlines(
   const classified = [...eligible, ...toVet];
 
   let verdicts: ReturnType<typeof verdictsByIndex> = [];
+  let noCredit = false;
   if (classified.length > 0) {
     let raw: unknown = null;
     try {
@@ -287,8 +296,9 @@ export async function runBriefHeadlines(
           }),
         ),
       );
-    } catch {
+    } catch (err) {
       raw = null; // every title withheld below: fail closed
+      noCredit = isOutOfCreditError(err);
     }
     verdicts = verdictsByIndex(raw, classified.length);
   }
@@ -303,6 +313,18 @@ export async function runBriefHeadlines(
         compliance_class: null,
         compliance_notes: overLimit ? 'Over the edition limit' : null,
         verdict: 'dropped',
+      };
+    }
+    // No credit: nothing was checked. Keep only the editor's own picks for a
+    // founder, unchecked, and leave out the top-ups and the stories from sites
+    // nobody has vetted, which would only add to what needs vetting by hand.
+    if (noCredit) {
+      const keep = p.row.origin === 'curated' && !toVet.includes(p);
+      return {
+        ...p.row,
+        compliance_class: null,
+        compliance_notes: keep ? BRIEF_NO_CREDIT_NOTE : BRIEF_NO_CREDIT_SKIPPED,
+        verdict: keep ? 'withheld' : 'dropped',
       };
     }
     const v = verdicts[index]!;
@@ -339,17 +361,19 @@ export async function runBriefHeadlines(
       .map((r) => ({ title: r.title ?? '', publisher: publisherOf(r), complianceClass: r.compliance_class, notes: r.compliance_notes ?? '' })),
     dropped: reviewRows
       .filter((r) => r.verdict === 'dropped')
-      .map((r) => ({ title: r.title ?? '(untitled)', eligibility: r.eligibility })),
+      .map((r) => ({ title: r.title ?? '(untitled)', eligibility: r.eligibility, notes: r.compliance_notes })),
     toVet: reviewRows
       .filter((r) => r.site_host)
       .map((r) => ({ title: r.title ?? '', host: r.site_host!, platform: isPlatform(r, pending) })),
     quote,
+    noCredit,
   };
 
   // Nothing eligible publishes as a stated quiet day, review mode or not:
-  // there is nothing for a founder to approve.
+  // there is nothing for a founder to approve. With no credit the edition
+  // always waits, so Lex can be run again on it once credit is back.
   let status: BriefHeadlinesResult['status'] = 'pending';
-  if ((eligible.length === 0 && toVet.length === 0) || !input.settings.review_mode) {
+  if (!noCredit && ((eligible.length === 0 && toVet.length === 0) || !input.settings.review_mode)) {
     const published = await store.publish(edition.id);
     status = published.status === 'published' ? 'published' : 'empty';
   }
@@ -357,8 +381,9 @@ export async function runBriefHeadlines(
 
   await store.logActivity({
     agent_name: 'lex',
-    action:
-      status === 'pending'
+    action: noCredit
+      ? `Brief headlines for ${input.editionDate}: not checked, the model ran out of credit`
+      : status === 'pending'
         ? `Brief headlines for ${input.editionDate}: ${notice.ready.length} ready for review`
         : `Brief headlines for ${input.editionDate}: ${status}`,
     status: status === 'pending' ? 'pending' : 'auto',
@@ -378,7 +403,8 @@ export async function runBriefHeadlines(
 
   // One email per run, to whoever the settings name, listing each site behind
   // today's picks that kept a story out for want of a vetted publisher.
-  const sites = sitesToVet(toVet, reviewRows);
+  // With no credit those stories were left out, so there is nothing to vet.
+  const sites = noCredit ? [] : sitesToVet(toVet, reviewRows);
   if (sites.length > 0 && input.settings.vet_notify_ids.length > 0 && deps.notifyVet) {
     await deps.notifyVet({ editionDate: input.editionDate, sites }, input.settings.vet_notify_ids);
   }
@@ -389,6 +415,7 @@ export async function runBriefHeadlines(
     ready: notice.ready.length,
     withheld: notice.withheld.length,
     dropped: notice.dropped.length,
+    ...(noCredit ? { noCredit } : {}),
   };
 }
 
