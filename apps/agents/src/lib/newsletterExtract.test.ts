@@ -7,6 +7,7 @@ import {
   extractCanonicalUrl,
   synthesizeEmailUrl,
   senderAllowed,
+  isAccountEmail,
 } from './newsletterExtract.js';
 import { buildJmapEmail } from '../../test/factories.js';
 
@@ -135,5 +136,37 @@ describe('normaliseMarkdown', () => {
 
   it('trims', () => {
     expect(normaliseMarkdown('  \n\nBody  \n\n')).toBe('Body');
+  });
+});
+
+describe('isAccountEmail', () => {
+  it.each([
+    'CoinDesk: Your verification code',
+    'Your one-time code',
+    'Your sign-in link for Substack',
+    'Verify your email address',
+    'Please confirm your subscription',
+    'Confirm your email',
+    'Reset your password',
+    'Password reset request',
+    'Activate your account',
+    'Your code is 123456',
+  ])('treats "%s" as an account email', (subject) => {
+    expect(isAccountEmail(subject)).toBe(true);
+  });
+
+  it.each([
+    'CoinDesk Headlines: Bitcoin tops $100K',
+    'Crypto Daybook Americas: ETF flows turn',
+    'Tree Rings — Issue 42',
+    'Why proof-of-reserves verification matters for treasuries',
+    'The code behind Bitcoin Core 30',
+  ])('lets the newsletter issue "%s" through', (subject) => {
+    expect(isAccountEmail(subject)).toBe(false);
+  });
+
+  it('is false for a missing subject', () => {
+    expect(isAccountEmail(undefined)).toBe(false);
+    expect(isAccountEmail('')).toBe(false);
   });
 });

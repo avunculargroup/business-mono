@@ -107,6 +107,13 @@ describe('processResearchEmail', () => {
     expect(res).toEqual({ status: 'skipped', reason: 'auth_fail' });
   });
 
+  it('skips sign-up and verification emails without ingesting them', async () => {
+    const email = newsletterEmail({ subject: 'CoinDesk: Your verification code' });
+    const res = await processResearchEmail(email, sources(GROMEN));
+    expect(res).toEqual({ status: 'skipped', reason: 'account_email' });
+    expect(ingestNewsItem).not.toHaveBeenCalled();
+  });
+
   it('skips when the body is empty', async () => {
     const email = newsletterEmail({ htmlBody: '   ', textBody: '' });
     const res = await processResearchEmail(email, sources(GROMEN));
