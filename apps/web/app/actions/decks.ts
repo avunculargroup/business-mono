@@ -26,17 +26,6 @@ export async function getDecks(): Promise<DeckRow[]> {
   return data ?? [];
 }
 
-export async function getDeck(id: string): Promise<DeckRow | null> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('decks')
-    .select('*')
-    .eq(idColumn(id), id)
-    .single();
-  if (error) return null;
-  return data;
-}
-
 export async function getDeckWithSlides(
   id: string,
 ): Promise<{ deck: DeckRow; slides: DeckSlideRow[] } | null> {
@@ -82,37 +71,6 @@ export async function createDeck(
   if (error) return { error: humanizeError(error) };
   revalidatePath('/decks');
   return { success: true, id: data.id };
-}
-
-export async function updateDeckMeta(
-  deckId: string,
-  patch: Partial<Pick<DeckRow, 'title' | 'status' | 'theme_id' | 'aspect_ratio'>>,
-): Promise<{ error: string } | { success: true }> {
-  const auth = await getAuthedClient();
-  if (!auth.ok) return { error: auth.error };
-  const { supabase, user } = auth;
-
-  const { error } = await supabase
-    .from('decks')
-    .update({ ...patch, updated_by: user.id })
-    .eq('id', deckId);
-
-  if (error) return { error: humanizeError(error) };
-  revalidatePath(`/decks/${deckId}/edit`);
-  revalidatePath('/decks');
-  return { success: true };
-}
-
-export async function deleteDeck(
-  deckId: string,
-): Promise<{ error: string } | { success: true }> {
-  const auth = await getAuthedClient();
-  if (!auth.ok) return { error: auth.error };
-  const { supabase } = auth;
-  const { error } = await supabase.from('decks').delete().eq('id', deckId);
-  if (error) return { error: humanizeError(error) };
-  revalidatePath('/decks');
-  return { success: true };
 }
 
 // ──────────────────────────────────────────────────────────
