@@ -423,4 +423,47 @@ describe('the quote of the day', () => {
     expect(parseSettings({ enabled: true })?.quote_of_the_day).toBe(true);
     expect(parseSettings({ enabled: true, quote_of_the_day: false })?.quote_of_the_day).toBe(false);
   });
+
+  it('keeps only the editor\'s picks, unchecked, when the model is out of credit', async () => {
+    const { store, reviews } = fakeStore({ items, topUps: [item('t1'), item('t2')] });
+    const classify = vi.fn(async () => {
+      throw Object.assign(new Error('This request requires more credits, or fewer max_tokens.'), { statusCode: 402 });
+    });
+    const notify = vi.fn(async () => {});
+    const notifyVet = vi.fn(async () => {});
+
+    const result = await runBriefHeadlines(
+      input({ settings: { enabled: true, review_mode: false, min_items: 5, max_items: 6, vet_notify_ids: ['00000000-0000-4000-8000-000000000001'] } }),
+      { store, classify, notify, notifyVet },
+    );
+
+    expect(result).toMatchObject({ status: 'pending', ready: 0, noCredit: true });
+    // Review mode is off, but the edition still waits so Lex can run again.
+    expect(store.publish).not.toHaveBeenCalled();
+
+    const byId = (id: string) => reviews.find((r) => r.news_item_id === id)!;
+    for (const id of ['n1', 'n2', 'n4']) {
+      expect(byId(id)).toMatchObject({ verdict: 'withheld', compliance_notes: 'Not checked: the model ran out of credit' });
+    }
+    for (const id of ['t1', 't2', 'n3']) {
+      expect(byId(id)).toMatchObject({ verdict: 'dropped', compliance_notes: 'Left out: no model credit to check it' });
+    }
+    expect(notifyVet).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ noCredit: true, toVet: [] }));
+    expect(store.logActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'Brief headlines for 2026-12-24: not checked, the model ran out of credit' }),
+    );
+  });
+
+  it('treats any other Lex failure as before: every title withheld, nothing marked', async () => {
+    const { store, reviews } = fakeStore({ items });
+    const classify = vi.fn(async () => {
+      throw new Error('socket hang up');
+    });
+
+    const result = await runBriefHeadlines(input(), { store, classify, notify: vi.fn(async () => {}) });
+
+    expect(result.noCredit).toBeUndefined();
+    expect(reviews.filter((r) => r.compliance_notes === 'Classification unavailable').length).toBeGreaterThan(0);
+  });
 });

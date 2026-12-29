@@ -7,6 +7,7 @@ import { supabase } from '@platform/db';
 import { melbourneDate } from '@platform/shared';
 import { lex } from '../../agents/compliance/index.js';
 import { stepRequestContext } from '../../config/model.js';
+import { isOutOfCreditError } from '../../lib/llmErrors.js';
 import { createLogger } from '../../lib/logger.js';
 import { deliverTeamEmail, loadCompanyFooter } from '../../lib/sendNewsDigest.js';
 import { CLASSIFY_SCOPE_KEY, headlineVerdictsSchema } from './classify.js';
@@ -166,8 +167,12 @@ export const supabaseHeadlinesStore: BriefHeadlinesStore = {
   },
 };
 
-/** Lex over the titles; null when the call fails, which withholds every title. */
-async function classifyWithLex(prompt: string): Promise<unknown> {
+/**
+ * Lex over the titles; null when the call fails, which withholds every title.
+ * An out-of-credit error is thrown on, so the run can mark the edition: the
+ * model can hand it back on the result instead of throwing, so both are read.
+ */
+export async function classifyWithLex(prompt: string): Promise<unknown> {
   try {
     const response = await lex.generate([{ role: 'user', content: prompt }], {
       requestContext: stepRequestContext(CLASSIFY_SCOPE_KEY),
@@ -177,8 +182,13 @@ async function classifyWithLex(prompt: string): Promise<unknown> {
         fallbackValue: { verdicts: [] },
       },
     });
+    if (response.error && isOutOfCreditError(response.error)) throw response.error;
     return response.object ?? null;
   } catch (err) {
+    if (isOutOfCreditError(err)) {
+      log.warn({ err }, 'Lex headline classification failed: out of model credit');
+      throw err;
+    }
     log.warn({ err }, 'Lex headline classification failed — withholding every title');
     return null;
   }
@@ -255,4 +265,56 @@ export async function startBriefHeadlines(input: {
     log.error({ err, editionDate }, 'brief headlines run failed');
     return null;
   }
+}
+
+/**
+ * Runs Lex again on a pending edition, from HQ's "Run Lex again" after the
+ * model credit was topped up. Uses the editor's own picks from the first run,
+ * in the same order and window, so the edition is redone as the morning would
+ * have done it: top-ups and new-site stories included this time. A founder's
+ * reinstatements on the pending edition are replaced, as on any re-run.
+ * Throws with a sentence for HQ when it can't.
+ */
+export async function rerunBriefHeadlines(editionId: string): Promise<BriefHeadlinesResult> {
+  const { data: edition, error } = await supabase
+    .from('brief_headline_editions')
+    .select('id, status, window_start, window_end')
+    .eq('id', editionId)
+    .maybeSingle();
+  fail('reading the edition', error);
+  if (!edition) throw new Error('That edition no longer exists.');
+  if (edition.status !== 'pending') throw new Error('This edition is already published, so Lex can\'t run on it again.');
+
+  const { data: picks, error: picksError } = await supabase
+    .from('brief_headline_reviews')
+    .select('news_item_id, episode_id, editor_position')
+    .eq('edition_id', editionId)
+    .eq('origin', 'curated')
+    .order('editor_position', { ascending: true, nullsFirst: false });
+  fail("reading the editor's picks", picksError);
+  const stories: Array<{ kind: 'news' | 'podcast'; id: string }> = [];
+  for (const p of picks ?? []) {
+    if (p.news_item_id) stories.push({ kind: 'news', id: p.news_item_id });
+    else if (p.episode_id) stories.push({ kind: 'podcast', id: p.episode_id });
+  }
+
+  const { data: routines, error: routineError } = await supabase
+    .from('routines')
+    .select('action_config')
+    .eq('action_type', 'news_curation');
+  fail('reading the curation settings', routineError);
+  const settingsRaw = (routines ?? [])
+    .map((r) => (r.action_config as Record<string, unknown> | null)?.['brief_headlines'])
+    .find((raw) => parseSettings(raw) !== null);
+  if (!settingsRaw) throw new Error('Brief headlines are switched off in the curation routine.');
+
+  const result = await startBriefHeadlines({
+    settingsRaw,
+    windowStart: edition.window_start as string,
+    windowEnd: edition.window_end as string,
+    stories,
+  });
+  if (!result) throw new Error("Lex couldn't run again. Try again in a few minutes.");
+  if (result.noCredit) throw new Error('The model is still out of credit, so Lex checked nothing. Top up and try again.');
+  return result;
 }

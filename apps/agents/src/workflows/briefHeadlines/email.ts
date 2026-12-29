@@ -22,6 +22,7 @@ import {
   type CompanyFooter,
   type RenderedEmail,
 } from '../../lib/emailLayout.js';
+import { BRIEF_NO_CREDIT_SKIPPED } from '@platform/shared';
 import type { EditionNotice, VetNotice } from './run.js';
 
 const ELIGIBILITY_LABEL: Record<string, string> = {
@@ -50,22 +51,33 @@ export function renderEditionEmail(notice: EditionNotice, company: CompanyFooter
     timeZone: 'UTC',
   });
   const counts = `${notice.ready.length} ready, ${notice.withheld.length} withheld, ${notice.dropped.length} dropped`;
-  const subject =
-    notice.status === 'pending'
+  const subject = notice.noCredit
+    ? `Brief headlines for ${day}: not checked, the model ran out of credit`
+    : notice.status === 'pending'
       ? `Brief headlines for ${day}: ${counts}`
       : `Brief headlines for ${day} published, ${notice.withheld.length} withheld`;
-  const heading =
-    notice.status === 'pending'
+  const heading = notice.noCredit
+    ? "Lex couldn't check today's headlines because the model ran out of credit"
+    : notice.status === 'pending'
       ? "Today's headlines are waiting for you to publish them"
       : `Today's headlines are live in Minute, and Lex held back ${notice.withheld.length}`;
+  // Said once, above the lists, so the morning's reader knows what to do.
+  const lede = notice.noCredit
+    ? "Only the editor's picks are waiting, unchecked. Top-ups and stories from new sites were left out. Top up the model credit and press Run Lex again in HQ, or check the picks yourself."
+    : null;
 
   const readyLines = notice.ready.map(
     (r) => `${r.title} (${r.publisher})${r.origin === 'top_up' ? ' [top-up]' : ''}`,
   );
-  const withheldLines = notice.withheld.map(
-    (w) => `${w.title} (${w.publisher}): ${w.complianceClass ? CLASS_LABEL[w.complianceClass] ?? w.complianceClass : 'not classified'}${w.notes ? `. ${w.notes}` : ''}`,
+  const withheldLines = notice.withheld.map((w) =>
+    notice.noCredit
+      ? `${w.title} (${w.publisher})`
+      : `${w.title} (${w.publisher}): ${w.complianceClass ? CLASS_LABEL[w.complianceClass] ?? w.complianceClass : 'not classified'}${w.notes ? `. ${w.notes}` : ''}`,
   );
-  const droppedLines = notice.dropped.map((d) => `${d.title}: ${ELIGIBILITY_LABEL[d.eligibility] ?? d.eligibility}`);
+  const droppedLines = notice.dropped.map(
+    (d) =>
+      `${d.title}: ${d.notes === BRIEF_NO_CREDIT_SKIPPED ? 'left out, no model credit to check it' : ELIGIBILITY_LABEL[d.eligibility] ?? d.eligibility}`,
+  );
 
   const href = webAppUrl ? safeHref(`${webAppUrl.replace(/\/$/, '')}/news/daily`) : null;
   const cta = notice.status === 'pending' ? 'Review in HQ' : 'Open in HQ';
@@ -80,13 +92,14 @@ export function renderEditionEmail(notice: EditionNotice, company: CompanyFooter
     ['Ready', readyLines],
     ['Quote of the day', quoteLines],
     ['New sites to vet', vetLines],
-    ['Withheld by Lex', withheldLines],
+    [notice.noCredit ? 'Waiting for you, unchecked' : 'Withheld by Lex', withheldLines],
     ['Dropped', droppedLines],
   ];
 
   const text = [
     heading,
     '',
+    ...(lede ? [lede, ''] : []),
     ...sections.flatMap(([label, lines]) => (lines.length ? [`${label}:`, ...lines.map((l) => `- ${l}`), ''] : [])),
     href ? `${cta}: ${href}` : '',
     '',
@@ -104,7 +117,11 @@ export function renderEditionEmail(notice: EditionNotice, company: CompanyFooter
     subject,
     preheader: counts,
     company,
-    rows: `${eyebrowRow('Brief headlines')}${titleRow(heading, 16)}${sections.map(([l, lines]) => list(l, lines)).join('')}${
+    rows: `${eyebrowRow('Brief headlines')}${titleRow(heading, 16)}${
+      lede
+        ? `<tr><td style="padding:0 0 16px 0;font-family:${FONT_BODY};font-size:${T.base};line-height:1.55;color:${C.textPrimary};">${escapeHtml(lede)}</td></tr>`
+        : ''
+    }${sections.map(([l, lines]) => list(l, lines)).join('')}${
       href ? `<tr><td style="padding:4px 0 20px 0;">${button(href, cta)}</td></tr>` : ''
     }`,
   });

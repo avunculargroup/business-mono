@@ -6,6 +6,17 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-30 — Run Lex again on Brief headlines
+
+`20261230090000_brief_headline_rerun_requests.sql` adds `brief_headline_rerun_requests`, a
+team-only request table. On 30 Dec the OpenRouter credit ran out before the morning run, so Lex
+checked none of the titles and every story, top-ups and new-site stories included, landed in
+vetting. Chris picked "mark the run": with no credit the run now keeps only the editor's picks,
+unchecked, leaves the rest out, and waits. Once credit is back, "Run Lex again" on
+`/news/daily` inserts a row here and the agents' `briefHeadlinesRerunListener` redoes the pending
+edition. The flag that a run had no credit lives on the team-only reviews (their notes), not on
+`brief_headline_editions`, which subscribers can read.
+
 ## 2026-12-29 — Minute feedback from taps
 
 `20261229150000_client_feedback.sql` adds `client_feedback`: one row per feedback tap in Minute.

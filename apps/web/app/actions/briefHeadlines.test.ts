@@ -22,6 +22,7 @@ import {
   mapHostToPublisher,
   publishBriefEdition,
   reinstateBriefHeadline,
+  requestBriefLexRerun,
   withdrawBriefEdition,
   withdrawBriefHeadline,
 } from './briefHeadlines';
@@ -32,6 +33,35 @@ beforeEach(() => {
   supabase.__setResponse('brief_headline_editions', { data: null, error: null });
   authed = true;
   revalidatePath.mockClear();
+});
+
+describe('run Lex again', () => {
+  it('queues a request for a pending edition, from the founder who asked', async () => {
+    supabase.__setResponse('brief_headline_editions', { data: { status: 'pending' }, error: null });
+    supabase.__setResponse('brief_headline_rerun_requests', { data: null, error: null });
+
+    const result = await requestBriefLexRerun('ed-1');
+
+    const builder = supabase.__buildersFor('brief_headline_rerun_requests')[0]!;
+    expect(builder.insert).toHaveBeenCalledWith({ edition_id: 'ed-1', requested_by: 'founder-1' });
+    expect(result).toEqual({ success: true });
+  });
+
+  it('refuses a published edition', async () => {
+    supabase.__setResponse('brief_headline_editions', { data: { status: 'published' }, error: null });
+
+    const result = await requestBriefLexRerun('ed-1');
+
+    expect(result).toEqual({ error: "This edition is already published, so Lex can't run on it again." });
+    expect(supabase.__buildersFor('brief_headline_rerun_requests')).toHaveLength(0);
+  });
+
+  it('says so when Lex is already running on it', async () => {
+    supabase.__setResponse('brief_headline_editions', { data: { status: 'pending' }, error: null });
+    supabase.__setResponse('brief_headline_rerun_requests', { data: null, error: { code: '23505', message: 'duplicate' } as { message: string } });
+
+    expect(await requestBriefLexRerun('ed-1')).toEqual({ error: 'Lex is already checking this edition.' });
+  });
 });
 
 describe('editions', () => {

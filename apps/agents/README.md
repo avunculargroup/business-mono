@@ -189,6 +189,7 @@ being sent to a guessed address.
 | `feedbackDistillListener` | Realtime | Distils director feedback into reusable guidance |
 | `marketReportFeedbackListener` | Realtime | The same loop for market reports |
 | `contentImageRequestListener` | Realtime + 5-min sweep | Founder image actions from `/content/[id]` (`content_image_requests`): regenerate, render with an edited brief, re-check alt text, and `recompose` (rebuild a headline card's platform cards from the stored art with new words: no render, Lex re-checks the headline). Fails requests left `working` |
+| `briefHeadlinesRerunListener` | Realtime + 5-min sweep | "Run Lex again" on `/news/daily` (`brief_headline_rerun_requests`): redoes a pending Brief headlines edition from the editor's picks after a run that found the model out of credit. Fails requests left `working` |
 
 ## Webhooks
 
