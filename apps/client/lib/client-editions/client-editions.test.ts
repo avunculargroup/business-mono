@@ -15,6 +15,7 @@ const PAGE_KEYS: PageKey[] = [
   'prepareTemplate',
   'account',
   'howWeMakeMoney',
+  'help',
   'notInEdition',
 ];
 

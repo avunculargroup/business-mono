@@ -30,6 +30,7 @@ import {
   ShieldCheck,
   UserRound,
   X,
+  MessageSquare,
 } from 'lucide-react';
 import { useCurrentUser } from '@/providers/UserProvider';
 import { logout } from '@/app/actions/auth';
@@ -88,6 +89,7 @@ const workNav = [
 
 const systemNav = [
   { href: '/clients', label: 'Subscribers', icon: UserRound },
+  { href: '/clients/feedback', label: 'Minute feedback', icon: MessageSquare },
   { href: '/compliance', label: 'Compliance review', icon: ShieldCheck },
   { href: '/activity', label: 'Agent Activity', icon: Activity },
   { href: '/brand',    label: 'Brand Hub',      icon: Bookmark },
@@ -160,6 +162,7 @@ const moreNav: MoreNavSection[] = [
     label: 'System',
     items: [
       { href: '/clients',    label: 'Subscribers',       icon: UserRound  },
+      { href: '/clients/feedback', label: 'Minute feedback', icon: MessageSquare },
       { href: '/compliance', label: 'Compliance review', icon: ShieldCheck },
       { href: '/activity', label: 'Agent Activity', icon: Activity },
       { href: '/brand',    label: 'Brand Hub',      icon: Bookmark },
@@ -186,6 +189,7 @@ export function Sidebar({ pendingCount }: SidebarProps) {
     if (href === '/') return pathname === '/';
     if (href === '/crm') return pathname.startsWith('/crm') && !pathname.startsWith('/crm/interviews') && !pathname.startsWith('/crm/segments');
     if (href === '/discovery') return pathname.startsWith('/discovery') || pathname.startsWith('/crm/interviews') || pathname.startsWith('/crm/segments');
+    if (href === '/clients') return pathname.startsWith('/clients') && !pathname.startsWith('/clients/feedback');
     if (href === '/ecosystem') return pathname.startsWith('/products') || pathname.startsWith('/advisors') || pathname.startsWith('/signals');
     return pathname.startsWith(href);
   };

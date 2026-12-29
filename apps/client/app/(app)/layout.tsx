@@ -50,6 +50,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {/* Beside the notice, not inside it: the notice's text and its single
               placement here are fixed. */}
           <p className={styles.footerLinks}>
+            <Link href="/account/help">Help and feedback</Link>
+            {' · '}
             <Link href="/account/how-we-make-money">How we make money</Link>
           </p>
         </footer>

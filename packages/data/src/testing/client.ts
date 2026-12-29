@@ -117,18 +117,19 @@ export function describeClientContract(adapter: ClientAdapterUnderTest): void {
           expect(
             MUTATING_NAME.test(name),
             `${domain}.${name} reads as a write. The not-advice boundary is `
-              + `enforced by the read repositories having no write path; a third `
+              + `enforced by the read repositories having no write path; a new `
               + `write belongs in ClientWriteRepository or nowhere.`,
           ).toBe(false);
         }
       }
     });
 
-    it('keeps the write repository to the three writes the app is allowed', async () => {
+    it('keeps the write repository to the four writes the app is allowed', async () => {
       const ctx = await adapter.createContext('corporate');
 
       expect(methodNames(ctx.writes).sort()).toEqual([
         'acknowledgeDisclosure',
+        'recordFeedback',
         'recordGeneration',
         'recordVisit',
       ]);

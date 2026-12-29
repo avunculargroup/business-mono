@@ -52,6 +52,7 @@ export type {
   VariantReview,
 } from './repositories/campaigns';
 export {
+  CLIENT_FEEDBACK,
   CLIENT_READ_DOMAINS,
   CLIENT_SECTIONS,
   GLOSSARY_CATEGORIES,
@@ -89,6 +90,9 @@ export type {
   ClientSubscription,
   ClientType,
   ClientSection,
+  ClientBriefSection,
+  ClientFeedback,
+  ClientSectionReason,
   ClientWriteRepository,
   CompanyIdentity,
   CompanyProfile,
