@@ -154,7 +154,7 @@ export async function createCampaignDraft(
 /**
  * Replace a draft campaign's HTML and text with a fresh render, for example
  * after the email's design changed, and set its From name when given and
- * different. Only while Mailjet still shows it as a draft (Status 0): a
+ * different, and its list when MAILJET_LIST_ID names another. Only while Mailjet still shows it as a draft (Status 0): a
  * scheduled or sent campaign is left as it is. Sends nothing.
  */
 export async function updateCampaignDraftContent(
@@ -164,7 +164,7 @@ export async function updateCampaignDraftContent(
   fetchImpl: FetchLike = fetch,
 ): Promise<void> {
   const current = (await call(cfg, `/campaigndraft/${id}`, undefined, fetchImpl)) as {
-    Data?: Array<{ Status?: number; SenderName?: string; Subject?: string; Title?: string }>;
+    Data?: Array<{ Status?: number; SenderName?: string; Subject?: string; Title?: string; ContactsListID?: number | string }>;
   };
   const status = current.Data?.[0]?.Status;
   if (status !== 0) {
@@ -180,8 +180,15 @@ export async function updateCampaignDraftContent(
   if (senderName && draft.SenderName !== senderName) Object.assign(fields, { Sender: senderName, SenderName: senderName });
   if (input.subject && draft.Subject !== input.subject) fields['Subject'] = input.subject;
   if (input.title && draft.Title !== input.title) fields['Title'] = input.title;
-  if (Object.keys(fields).length > 0) {
-    await call(cfg, `/campaigndraft/${id}`, fields, fetchImpl, 'PUT');
+  // The list, when MAILJET_LIST_ID now names another one: a draft made while
+  // it named the Dev Testing list (Dec 2026) moves to the real list on its next
+  // update. Sends nothing; HQ's Send and Schedule confirms name the list and
+  // its size, read live from the draft.
+  const draftList = draft.ContactsListID != null ? Number(draft.ContactsListID) : null;
+  const fieldsWithList: Record<string, string | number> = { ...fields };
+  if (draftList !== null && draftList !== cfg.listId) fieldsWithList['ContactsListID'] = cfg.listId;
+  if (Object.keys(fieldsWithList).length > 0) {
+    await call(cfg, `/campaigndraft/${id}`, fieldsWithList, fetchImpl, 'PUT');
   }
   await call(
     cfg,
