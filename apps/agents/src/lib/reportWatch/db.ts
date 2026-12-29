@@ -32,6 +32,7 @@ export interface ReportQuery<T> extends PromiseLike<DbResponse<T[]>> {
   select(columns?: string): ReportQuery<T>;
   eq(column: string, value: unknown): ReportQuery<T>;
   is(column: string, value: unknown): ReportQuery<T>;
+  gte(column: string, value: unknown): ReportQuery<T>;
   in(column: string, values: readonly unknown[]): ReportQuery<T>;
   order(column: string, options?: { ascending?: boolean }): ReportQuery<T>;
   limit(count: number): ReportQuery<T>;

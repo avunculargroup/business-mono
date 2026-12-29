@@ -33,6 +33,7 @@ import { RobotsCache } from './robots.js';
 import { extractReport } from './extract/index.js';
 import { persistReport } from './persistReport.js';
 import { reportToNewsItem } from './toNewsItem.js';
+import { retryFeedHandoff } from './feedRetry.js';
 import {
   markAcquired,
   markDuplicate,
@@ -356,6 +357,9 @@ export async function runReportWatchScan(
         if (feed.newsItemId) result.news_items_created += 1;
       }
     }
+
+    // Reports stored on an earlier run that never reached the feed.
+    result.news_items_created += await retryFeedHandoff(routineId, now);
 
     log.info(
       {

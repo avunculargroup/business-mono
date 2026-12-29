@@ -72,6 +72,8 @@ describe('reportToNewsItem', () => {
       hasPdfAttachment: true,
       attachmentCount: 1,
       rubricScopeKey: REPORT_RUBRIC_SCOPE,
+      // A newsletter citing the report must not keep the report out of the feed.
+      primarySource: true,
     });
     expect(extractMock.mock.calls[0][0]).toMatchObject({ scopeKey: REPORT_EXTRACT_SCOPE });
     expect(result).toMatchObject({ newsItemId: 'n1', relevanceScore: 0.82, status: 'inserted' });

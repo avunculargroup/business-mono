@@ -102,6 +102,8 @@ export async function reportToNewsItem(input: ToNewsItemInput): Promise<ToNewsIt
     ingestedBy: 'rex',
     routineId: input.routineId,
     rubricScopeKey: REPORT_RUBRIC_SCOPE,
+    // The publisher's own report: a newsletter that cites it must not keep it out.
+    primarySource: true,
     rexMetadataExtra: {
       report_id: input.reportId,
       // The rubric reads this: a 0.4 on a partial extraction is not the same
@@ -116,7 +118,7 @@ export async function reportToNewsItem(input: ToNewsItemInput): Promise<ToNewsIt
 
   if (result.status !== 'inserted' || !result.newsItemId) {
     log.info(
-      { reportId: input.reportId, status: result.status, reason: result.reason },
+      { reportId: input.reportId, status: result.status, reason: result.reason, matchedId: result.matchedId },
       'report not inserted into feed',
     );
     return {
