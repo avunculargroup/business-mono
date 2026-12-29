@@ -73,18 +73,6 @@ export async function createDeck(
   return { success: true, id: data.id };
 }
 
-export async function deleteDeck(
-  deckId: string,
-): Promise<{ error: string } | { success: true }> {
-  const auth = await getAuthedClient();
-  if (!auth.ok) return { error: auth.error };
-  const { supabase } = auth;
-  const { error } = await supabase.from('decks').delete().eq('id', deckId);
-  if (error) return { error: humanizeError(error) };
-  revalidatePath('/decks');
-  return { success: true };
-}
-
 // ──────────────────────────────────────────────────────────
 // Slides
 // ──────────────────────────────────────────────────────────
