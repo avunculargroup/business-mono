@@ -30,6 +30,7 @@ export const STOCK_PHRASES: Array<{ label: string; pattern: RegExp }> = [
   { label: 'in a nutshell', pattern: /\bin a nutshell\b/i },
   { label: "let's dive in", pattern: /\blet'?s (dive|dig) in\b/i },
   { label: 'a sign of the times', pattern: /\bsign of the times\b/i },
+  { label: "let's make sense of", pattern: /\blet'?s make sense of\b/i },
   // A paragraph of its own that only says the trend goes on.
   { label: '"The … continues." as a closing line', pattern: /(^|\n)\s*The [a-z]+(?: [a-z]+)? continues\.\s*($|\n)/i },
 ];

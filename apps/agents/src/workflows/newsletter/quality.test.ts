@@ -26,6 +26,7 @@ describe('stockPhrases', () => {
     expect(stockPhrases('The Premium Has Left the Building')).toEqual(['has left the building']);
     expect(stockPhrases('Holders are battening down.')).toEqual(['battening down']);
     expect(stockPhrases('Some text.\n\nThe reshuffling continues.\n')).toEqual(['"The … continues." as a closing line']);
+    expect(stockPhrases("Five stories. Let's make sense of what actually happened.")).toEqual(["let's make sense of"]);
     expect(stockPhrases('The Fed held rates.')).toEqual([]);
   });
 });

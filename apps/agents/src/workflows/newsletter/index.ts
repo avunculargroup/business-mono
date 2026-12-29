@@ -627,7 +627,7 @@ const draftStep = createStep({
 Audience: ${audienceFor(input)}
 This issue's stories: ${JSON.stringify(approvedStories.map((s) => s.working_title))}
 
-intro: 60–80 words that open the issue and set its editorial tone. It runs straight under the masthead, so give it no heading and don't open with "From the team" or a greeting. Name each story's subject at most once, and give no figures: the stories carry them. At most one dash; no stock phrases.
+intro: 60–80 words that open the issue and set its editorial tone. It runs straight under the masthead, so give it no heading and don't open with "From the team" or a greeting. Name each story's subject at most once, and give no figures: the stories carry them. At most one dash; no stock phrases. End on the week's point, not a signpost line about the issue itself (such as "Five stories. No predictions." or "Let's make sense of what happened").
 outro: a brief sign-off.
 
 No exclamation marks. Voice: ${voiceFor(input)}
