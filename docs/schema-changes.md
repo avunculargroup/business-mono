@@ -6,6 +6,17 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-29 — Glossary chips from a story's summary
+
+`20261229120000_brief_headline_glossary_slugs.sql` adds `brief_headline_glossary_slugs(edition_id)`,
+a SECURITY DEFINER function that returns (headline_id, slug) for each published glossary term a
+live headline's `news_items.summary` uses. Chris asked whether stories, not only titles, could link
+to the glossary. Matching whole article bodies over-linked in a test on 27 to 29 Dec (eight stories,
+most of them stray "quantum" mentions); summaries matched two, both right. `news_items` is
+team-only and the summary is internal text, so the match runs in the database and only slugs
+leave it. Matching follows `apps/client/lib/glossary.ts`: whole words, exact case for an alias
+with no lowercase letter.
+
 ## 2026-12-29 — Newsletter stats and subscriber changes
 
 `20261229090000_newsletter_stats.sql` adds `newsletter_issue_stats` (one row per sent issue:

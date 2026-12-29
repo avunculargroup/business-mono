@@ -1634,3 +1634,17 @@ entries and no way to draft one but typing it into `/compliance`.
   awaiting list (`sortAwaiting`), and each has a Read entry button that shows it as Minute does:
   section, title, rendered body and references. It stays open while the review is recorded, as a
   glossary entry's does.
+
+### 2026-12-29 — Glossary chips from a headline's story summary
+
+Chris asked whether the headlines section could link the glossary from the story, not only the
+title. Tested on the 20 stories of 27 to 29 Dec: titles linked one, whole article bodies eight
+(mostly stray mentions), the stored one-paragraph summaries two, both right. So summaries join the
+match and bodies stay out.
+
+- **Data.** `BriefHeadline` gains optional `glossarySlugs`, filled by the Supabase adapter from
+  `brief_headline_glossary_slugs(edition_id)` (migration `20261229120000`). The summary never
+  leaves the database; a failed read costs the extra chips, never the headlines. The contract
+  suite checks every slug is a published term.
+- **Page.** `glossaryTermsFor` takes `slugs`; the Brief's news chips add each headline's slugs to
+  what the titles and quote match. Law and rulings chips still match titles only.

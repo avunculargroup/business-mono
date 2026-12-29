@@ -11913,6 +11913,13 @@ export type Database = {
         Args: { p_host: string; p_limit?: number }
         Returns: number
       }
+      brief_headline_glossary_slugs: {
+        Args: { p_edition_id: string }
+        Returns: {
+          headline_id: string
+          slug: string
+        }[]
+      }
       brief_headline_source_name: {
         Args: { p_item_id: string }
         Returns: string

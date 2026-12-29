@@ -1702,6 +1702,11 @@ CREATE TABLE paywalled_domains (
 --     approved, on a published entry.
 --   trigger client_glossary_links_gate (BEFORE INSERT OR UPDATE): an approved
 --     article must be on an approved publisher's host; stamps publisher_id.
+--   brief_headline_glossary_slugs(edition_id) → (headline_id, slug), SECURITY
+--     DEFINER (20261229120000): published glossary terms each live headline's
+--     news_items.summary uses, matched in the database as the client matches
+--     titles; returns slugs only, so the internal summary never reaches a
+--     subscriber. Clients and team only.
 --
 -- CLIENT LAW AND RULINGS (migration: 20261227200000_client_law)
 -- Legislation, ATO rulings and court decisions at /law, each with its standing.
