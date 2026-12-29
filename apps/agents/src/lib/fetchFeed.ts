@@ -11,6 +11,21 @@ const BROWSER_UA =
 const FEED_ACCEPT =
   'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.7';
 
+// Some publishers answer a browser User-Agent on their feed address with a web
+// page and keep the XML for feed readers. news.com.au's content-feeds URLs did
+// this in Dec 2026 (an HTML page titled "Latest news finance"), so for those
+// hosts the scan says plainly that it is a feed reader.
+const FEED_READER_UA = 'BTS-FeedReader/1.0 (RSS reader)';
+const FEED_READER_UA_HOSTS = new Set(['news.com.au', 'www.news.com.au']);
+
+export function userAgentFor(feedUrl: string): string {
+  try {
+    return FEED_READER_UA_HOSTS.has(new URL(feedUrl).hostname.toLowerCase()) ? FEED_READER_UA : BROWSER_UA;
+  } catch {
+    return BROWSER_UA;
+  }
+}
+
 const parser = new Parser();
 
 // Stream the body, decoding as we go but aborting the moment the byte count
@@ -81,7 +96,7 @@ const NETWORK_RETRY_DELAY_MS = 1_000;
 // with a 422, so the source was lost for the day. An HTTP status is a real
 // answer from the server and goes straight to Jina as before.
 async function fetchDirect(feedUrl: string): Promise<string> {
-  const headers = { 'User-Agent': BROWSER_UA, Accept: FEED_ACCEPT };
+  const headers = { 'User-Agent': userAgentFor(feedUrl), Accept: FEED_ACCEPT };
   try {
     return await fetchText(feedUrl, headers);
   } catch (err) {

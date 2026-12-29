@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { escapeBareAmpersands, fetchFeed, fetchPodcastFeed, fetchText } from './fetchFeed.js';
+import { escapeBareAmpersands, fetchFeed, fetchPodcastFeed, fetchText, userAgentFor } from './fetchFeed.js';
 
 const RSS =
   '<?xml version="1.0"?><rss version="2.0"><channel><title>T</title>' +
@@ -161,6 +161,30 @@ describe('fetchFeed: tolerant parsing', () => {
     await expect(fetchFeed('https://example.com/feed')).rejects.toThrow(
       /^feed did not parse via direct \(.+\), starts: "<\?xml version="1\.0"\?><rss/,
     );
+  });
+});
+
+describe('userAgentFor', () => {
+  it('identifies as a feed reader to news.com.au', () => {
+    expect(userAgentFor('https://www.news.com.au/content-feeds/latest-news-finance/')).toBe(
+      'BTS-FeedReader/1.0 (RSS reader)',
+    );
+    expect(userAgentFor('https://news.com.au/feed')).toBe('BTS-FeedReader/1.0 (RSS reader)');
+  });
+
+  it('keeps the browser User-Agent everywhere else', () => {
+    expect(userAgentFor('https://bitcoinmagazine.com/feed')).toContain('Mozilla/5.0');
+    expect(userAgentFor('https://notnews.com.au.example.com/feed')).toContain('Mozilla/5.0');
+    expect(userAgentFor('not a url')).toContain('Mozilla/5.0');
+  });
+
+  it('sends the feed-reader User-Agent on the direct fetch for news.com.au', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(response(RSS));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await fetchFeed('https://www.news.com.au/content-feeds/latest-news-finance/');
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect((init.headers as Record<string, string>)['User-Agent']).toBe('BTS-FeedReader/1.0 (RSS reader)');
   });
 });
 
