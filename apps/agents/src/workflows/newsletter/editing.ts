@@ -36,6 +36,10 @@ export function applyIssueEdit(parts: IssueParts, edit: Gate2Resume): IssueParts
   if (!target || !body) return null;
   // A heading is one line; markdown heading marks come off.
   const title = (edit.title ?? '').replace(/\s+/g, ' ').replace(/^#+\s*/, '').trim() || target.title;
-  const edited: ReviewedStory = { ...target, title, body, word_count: countWords(body) };
+  // Figures still flagged are the ones the director's text kept.
+  const figures = (target.unchecked_figures ?? []).filter((f) => body.includes(f));
+  const { unchecked_figures: _dropped, ...rest } = target;
+  void _dropped;
+  const edited: ReviewedStory = { ...rest, title, body, word_count: countWords(body), ...(figures.length ? { unchecked_figures: figures } : {}) };
   return { ...parts, reviewed: parts.reviewed.map((s, i) => (i === idx ? edited : s)) };
 }

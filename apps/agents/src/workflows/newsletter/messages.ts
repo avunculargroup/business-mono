@@ -127,6 +127,9 @@ export function buildNoStoriesMessage(args: { timeRange: TimeRange; poolSize: nu
   ].join('\n');
 }
 
+/** Opens each line of figures to check; HQ reads these lines (lib/content/newsletterReview.ts). */
+export const FIGURES_TO_CHECK = 'Figures to check in story';
+
 export function buildGate2Message(args: {
   stories: ReviewedStory[];
   totalWordCount: number;
@@ -153,6 +156,12 @@ export function buildGate2Message(args: {
         : 'review unavailable';
     lines.push(`Story ${i + 1} "${s.title}" — ${score}${flag}`);
   });
+
+  // Figures no source behind the story gives, for the director to check.
+  const checks = stories
+    .map((s, i) => (s.unchecked_figures?.length ? `${FIGURES_TO_CHECK} ${i + 1}: ${s.unchecked_figures.join('; ')}` : null))
+    .filter((l): l is string => l !== null);
+  if (checks.length) lines.push('', ...checks);
 
   lines.push('');
   lines.push(...GATE2_REPLY_SIGNAL);

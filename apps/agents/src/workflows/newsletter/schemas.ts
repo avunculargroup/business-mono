@@ -199,6 +199,9 @@ export const reviewedStorySchema = z.object({
   body: z.string(),
   word_count: z.number(),
   review: editorialReviewSchema,
+  // Figures in the story that its sources don't give (quality.ts), for the
+  // director to check at review.
+  unchecked_figures: z.array(z.string()).optional(),
 });
 export type ReviewedStory = z.infer<typeof reviewedStorySchema>;
 

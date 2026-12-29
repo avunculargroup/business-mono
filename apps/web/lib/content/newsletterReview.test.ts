@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { discardBlock, issueStage, parseScorecard, readShortlist, readableGateMessage, splitIssue, stepOf } from './newsletterReview';
+import { discardBlock, issueStage, parseScorecard, readShortlist, readableGateMessage, splitIssue, stepOf, parseFigureChecks } from './newsletterReview';
 
 const gate2Message = [
   'Newsletter ready for review',
@@ -130,5 +130,19 @@ describe('discardBlock', () => {
     expect(discardBlock({ status: 'running' })).toMatch(/still working/);
     expect(discardBlock({ status: 'completed', mailjet_draft_id: '42', mailjet_scheduled_for: 'x' })).toMatch(/Cancel the schedule/);
     expect(discardBlock({ status: 'completed', mailjet_draft_id: '42', mailjet_sent_at: 'x' })).toMatch(/already been sent/);
+  });
+});
+
+describe('parseFigureChecks', () => {
+  it("reads each story's figures to check from the gate message", () => {
+    const message = [
+      'Editorial scorecard:',
+      'Story 1 "A" — 8/10',
+      'Story 2 "B" — 7/10',
+      '',
+      'Figures to check in story 2: US$45,000; 4.00–4.25%',
+    ].join('\n');
+    expect([...parseFigureChecks(message)]).toEqual([[2, ['US$45,000', '4.00–4.25%']]]);
+    expect(parseFigureChecks(null).size).toBe(0);
   });
 });

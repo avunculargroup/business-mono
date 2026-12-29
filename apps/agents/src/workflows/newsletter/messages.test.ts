@@ -87,6 +87,13 @@ describe('buildGate1Message', () => {
 });
 
 describe('buildGate2Message', () => {
+  it('lists the figures to check under the scorecard, by story', () => {
+    const stories = [reviewed('1', 'A', 8), { ...reviewed('2', 'B', 8), unchecked_figures: ['US$45,000', '4.00–4.25%'] }];
+    const msg = buildGate2Message({ stories, totalWordCount: 500, timeRange: 'week', overLengthIds: [] });
+    expect(msg).toContain('Figures to check in story 2: US$45,000; 4.00–4.25%');
+    expect(msg).not.toContain('Figures to check in story 1');
+  });
+
   it('renders the scorecard and flags failed/over-length stories', () => {
     const stories = [reviewed('1', 'A', 8), reviewed('2', 'B', 5, false)];
     const msg = buildGate2Message({
