@@ -6,6 +6,17 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-29 — One query for Minute's access gate
+
+`20261229213000_client_gate_state.sql` adds `client_gate_state()`, which returns the calling
+session's seat (account id, status), its account's edition and whether it has acknowledged the
+active Service Statement, in one row. The overnight Minute code review found the middleware making
+three table reads for this on every navigation and the page repeating them. The function is
+SECURITY INVOKER, so it reads under the same RLS policies the separate queries did and grants
+nothing new: a team member or a disabled seat gets no row, and no active Service Statement means
+`disclosure_current` is false, which fails closed as before. The app starts calling it in a
+follow-up change, merged after this migration has applied.
+
 ## 2026-12-29 — Glossary chips from a story's summary
 
 `20261229120000_brief_headline_glossary_slugs.sql` adds `brief_headline_glossary_slugs(edition_id)`,

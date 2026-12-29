@@ -11924,6 +11924,15 @@ export type Database = {
         Args: { p_item_id: string }
         Returns: string
       }
+      client_gate_state: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          account_id: string
+          status: string
+          client_type: string | null
+          disclosure_current: boolean
+        }[]
+      }
       client_invite_details: {
         Args: { invite_token: string }
         Returns: {
