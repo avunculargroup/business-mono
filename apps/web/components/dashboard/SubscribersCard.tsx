@@ -5,6 +5,16 @@ import {
   mailjetConfigFromEnv,
   type ListSummary,
 } from '@/lib/dashboard/mailjetSubscribers';
+import Link from 'next/link';
+import { createClient } from '@/lib/supabase/server';
+import {
+  NEWSLETTER_STATS_ITEM,
+  latestRealIssue,
+  loadIssueStats,
+  rate,
+  shortDate,
+  type IssueStats,
+} from '@/lib/newsletter/stats';
 import { AudienceSparkline } from './AudienceSparkline';
 import styles from './AudienceCards.module.css';
 
@@ -26,7 +36,30 @@ export function changeLine(list: ListSummary): string {
   return `${parts.join(', ')} this week`;
 }
 
-export function SubscribersView({ lists, configured }: { lists: ListSummary[] | null; configured: boolean }) {
+/** Where the dashboard's last-issue line opens: sent issues, on the Content page. */
+export const STATS_HREF = `/content?stage=published&item=${NEWSLETTER_STATS_ITEM}`;
+
+/** "Last issue, 5 Jan" and its click and open rates, from the figures the agents saved. */
+export function LastIssueLine({ issue }: { issue: IssueStats }) {
+  return (
+    <Link href={STATS_HREF} className={styles.row}>
+      <span className={styles.rowLabel}>Last issue, {shortDate(issue.sentAt!)}</span>
+      <span className={styles.rowValue}>
+        {rate(issue.clicked, issue.delivered)} clicked · {rate(issue.opened, issue.delivered)} opened
+      </span>
+    </Link>
+  );
+}
+
+export function SubscribersView({
+  lists,
+  configured,
+  lastIssue = null,
+}: {
+  lists: ListSummary[] | null;
+  configured: boolean;
+  lastIssue?: IssueStats | null;
+}) {
   if (!lists) {
     return (
       <Card>
@@ -52,6 +85,13 @@ export function SubscribersView({ lists, configured }: { lists: ListSummary[] | 
           <AudienceSparkline series={list.daily} />
         </section>
       ))}
+      {lastIssue && (
+        <ul className={styles.rows}>
+          <li>
+            <LastIssueLine issue={lastIssue} />
+          </li>
+        </ul>
+      )}
     </Card>
   );
 }
@@ -59,6 +99,9 @@ export function SubscribersView({ lists, configured }: { lists: ListSummary[] | 
 /** The Treasury Block and the Minute waitlist, from Mailjet. */
 export async function SubscribersCard() {
   const config = mailjetConfigFromEnv();
-  const lists = await getMailjetSubscribers(config);
-  return <SubscribersView lists={lists} configured={config !== null} />;
+  const [lists, issues] = await Promise.all([
+    getMailjetSubscribers(config),
+    createClient().then((supabase) => loadIssueStats(supabase, 10)).catch(() => []),
+  ]);
+  return <SubscribersView lists={lists} configured={config !== null} lastIssue={latestRealIssue(issues)} />;
 }

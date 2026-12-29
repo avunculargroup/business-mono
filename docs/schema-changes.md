@@ -6,6 +6,17 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-29 — Newsletter stats and subscriber changes
+
+`20261229090000_newsletter_stats.sql` adds `newsletter_issue_stats` (one row per sent issue:
+Mailjet's campaign id, the list, sent, delivered, opened, clicked, bounced, blocked, spam and
+unsubscribed counts, and the most clicked links) and `newsletter_subscriber_events` (one row per
+join or leave on the newsletter's list, with the email and when). The agents read both from
+Mailjet and save them: issue figures hourly for a week after the send, then daily for a month, and
+subscriber changes every 15 minutes. HQ reads only these tables, so a page view never calls
+Mailjet. Both are team-only SELECT; the subscriber table holds email addresses. A contact who
+leaves and rejoins keeps every row (unique on list, email, kind and time).
+
 ## 2026-12-28 — A feature image for the newsletter
 
 `20261228140000_newsletter_feature_image.sql` adds `feature_image_options` and `feature_image`

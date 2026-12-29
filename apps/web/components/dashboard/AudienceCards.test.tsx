@@ -69,6 +69,18 @@ describe('SubscribersView', () => {
     expect(screen.getByText('+2 this week')).toBeInTheDocument();
   });
 
+  it('shows the last issue and opens sent issues', () => {
+    const lastIssue = {
+      runId: 'r1', publicationName: null, listName: 'The Treasury Block', sentAt: '2027-01-04T20:00:00Z',
+      sent: 100, delivered: 100, opened: 41, clicked: 6, bounced: 0, blocked: 0, spam: 0, unsubscribed: 0,
+      links: [], readError: null, readAt: '2027-01-05T00:00:00Z',
+    };
+    render(<SubscribersView configured lists={[list()]} lastIssue={lastIssue} />);
+    const line = screen.getByRole('link', { name: /Last issue, 5 Jan/ });
+    expect(line).toHaveTextContent('6.0% clicked · 41% opened');
+    expect(line).toHaveAttribute('href', '/content?stage=published&item=newsletter-stats');
+  });
+
   it('says when Mailjet is not connected', () => {
     render(<SubscribersView lists={null} configured={false} />);
     expect(screen.getByText('Not connected to Mailjet yet')).toBeInTheDocument();

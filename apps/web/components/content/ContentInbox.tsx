@@ -16,6 +16,8 @@ import type { ContentStory } from '@/lib/content/stories';
 import { NEWSLETTER_ITEM } from '@/lib/content/newsletterReview';
 import { ContentForm } from './ContentForm';
 import { NewsletterInboxRow } from './NewsletterInboxRow';
+import { NewsletterStatsRow } from './NewsletterStatsRow';
+import { NEWSLETTER_STATS_ITEM } from '@/lib/newsletter/stats';
 import { NewsletterRunProvider } from './NewsletterRunProvider';
 import { RunNewsletterModal } from './RunNewsletterModal';
 import styles from './ContentInbox.module.css';
@@ -141,6 +143,13 @@ export function ContentInbox({
               <NewsletterInboxRow
                 href={inboxHref({ stage, account, item: NEWSLETTER_ITEM })}
                 selected={selectedSlug === NEWSLETTER_ITEM}
+              />
+            )}
+            {/* Sent issues are published work: how they did, and who joined or left. */}
+            {stage === 'published' && (
+              <NewsletterStatsRow
+                href={inboxHref({ stage, account, item: NEWSLETTER_STATS_ITEM })}
+                selected={selectedSlug === NEWSLETTER_STATS_ITEM}
               />
             )}
             {/* Nothing to filter in an empty stage. */}

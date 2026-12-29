@@ -261,3 +261,42 @@ describe('syncUnsubTokens', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('stats reads', () => {
+  it('reads counters, link clicks and campaigns with GET only', async () => {
+    const { getCampaignCounters, getCampaignLinkClicks, listCampaigns, getListMembers } = await import('./mailjet.js');
+    const calls: Array<{ url: string; method: string }> = [];
+    const fetchImpl = vi.fn(async (url: string, init: RequestInit) => {
+      calls.push({ url, method: String(init.method) });
+      if (url.includes('/statcounters')) {
+        return jsonResponse({ Data: [{ MessageSentCount: 10, MessageOpenedCount: 4, MessageClickedCount: 2, MessageHardBouncedCount: 1, MessageUnsubscribedCount: 1 }] });
+      }
+      if (url.includes('/statistics/link-click')) {
+        return jsonResponse({ Data: [
+          { URL: 'https://a.test', ClickedMessagesCount: 1, ClickedEventsCount: 3 },
+          { URL: 'https://b.test', ClickedMessagesCount: 2, ClickedEventsCount: 2 },
+        ] });
+      }
+      if (url.includes('/campaign?')) return jsonResponse({ Data: [{ ID: 5, NewsLetterID: 99, Subject: 's', SendStartAt: '2027-01-05T20:00:00Z' }] });
+      if (url.includes('/contact?')) return jsonResponse({ Data: [{ ID: 1, Email: 'A@x.test' }, { ID: 2, Email: 'b@x.test' }] });
+      if (url.includes('/listrecipient?')) {
+        return jsonResponse({ Data: [
+          { ContactID: 1, SubscribedAt: '2027-01-01T00:00:00Z', UnsubscribedAt: '1970-01-01T00:00:00Z', IsUnsubscribed: false },
+          { ContactID: 2, SubscribedAt: '', UnsubscribedAt: '2027-01-04T00:00:00Z', IsUnsubscribed: true },
+        ] });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    expect(await getCampaignCounters(cfg, 5, fetchImpl)).toMatchObject({ sent: 10, opened: 4, clicked: 2, hardBounced: 1, unsubscribed: 1, spam: 0 });
+    expect((await getCampaignLinkClicks(cfg, 5, fetchImpl)).map((l) => l.url)).toEqual(['https://b.test', 'https://a.test']);
+    expect(await listCampaigns(cfg, 42, new Date('2027-01-05T00:00:00Z'), fetchImpl)).toEqual([
+      { id: 5, newsletterId: 99, subject: 's', sentAt: '2027-01-05T20:00:00Z' },
+    ]);
+    expect(await getListMembers(cfg, 42, fetchImpl)).toEqual([
+      { email: 'a@x.test', subscribedAt: '2027-01-01T00:00:00.000Z', unsubscribedAt: null, isUnsubscribed: false },
+      { email: 'b@x.test', subscribedAt: null, unsubscribedAt: '2027-01-04T00:00:00.000Z', isUnsubscribed: true },
+    ]);
+    expect(calls.every((c) => c.method === 'GET')).toBe(true);
+  });
+});

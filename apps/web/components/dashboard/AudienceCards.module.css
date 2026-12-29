@@ -91,3 +91,18 @@
   color: var(--color-text-tertiary);
   padding: var(--space-4) 0 0;
 }
+
+/* The last issue's line under the subscriber lists opens sent issues. */
+a.row {
+  text-decoration: none;
+}
+
+a.row:hover .rowLabel {
+  text-decoration: underline;
+}
+
+a.row:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
