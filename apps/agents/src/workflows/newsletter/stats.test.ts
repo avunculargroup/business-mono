@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { dueForRead, findSentCampaign, issueStatsRow, sentAtOf, subscriberEvents } from './stats.js';
+import { dueForRead, findSentCampaign, issueStatsRow, publicLinks, sentAtOf, subscriberEvents } from './stats.js';
 
 const now = new Date('2027-01-06T00:00:00Z');
 const hoursAgo = (h: number) => new Date(now.getTime() - h * 3600_000).toISOString();
@@ -76,5 +76,18 @@ describe('subscriberEvents', () => {
       { email: 'c@x.test', subscribedAt: null, unsubscribedAt: null, isUnsubscribed: false },
     ]);
     expect(rows.map((r) => `${r.email} ${r.kind}`)).toEqual(['a@x.test joined', 'b@x.test joined', 'b@x.test left']);
+  });
+});
+
+describe('publicLinks', () => {
+  it("drops readers' unsubscribe links and strips query strings", () => {
+    expect(
+      publicLinks([
+        { url: 'https://hq.btreasury.com.au/unsubscribe?t=abc', people: 1, clicks: 1 },
+        { url: 'https://www.theblock.co/post/1?utm_source=mj', people: 2, clicks: 3 },
+        { url: 'https://www.theblock.co/post/1?utm_source=other', people: 1, clicks: 1 },
+        { url: 'not a url', people: 5, clicks: 5 },
+      ]),
+    ).toEqual([{ url: 'https://www.theblock.co/post/1', people: 3, clicks: 4 }]);
   });
 });

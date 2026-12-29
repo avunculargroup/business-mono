@@ -95,6 +95,11 @@
   font-weight: 600;
 }
 
+.table thead .num {
+  font-family: var(--font-body);
+  font-weight: 400;
+}
+
 .table td[data-quiet] {
   font-weight: 400;
   color: var(--color-text-secondary);
@@ -201,8 +206,5 @@
 
 .kind {
   font-weight: 500;
-}
-
-.kind[data-kind='left'] {
-  color: var(--color-text-secondary);
+  color: var(--color-text-primary);
 }

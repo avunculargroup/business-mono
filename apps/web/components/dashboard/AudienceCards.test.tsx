@@ -71,7 +71,7 @@ describe('SubscribersView', () => {
 
   it('shows the last issue and opens sent issues', () => {
     const lastIssue = {
-      runId: 'r1', publicationName: null, listName: 'The Treasury Block', sentAt: '2027-01-04T20:00:00Z',
+      runId: 'r1', publicationName: null, listId: 9, listName: 'The Treasury Block', sentAt: '2027-01-04T20:00:00Z',
       sent: 100, delivered: 100, opened: 41, clicked: 6, bounced: 0, blocked: 0, spam: 0, unsubscribed: 0,
       links: [], readError: null, readAt: '2027-01-05T00:00:00Z',
     };
