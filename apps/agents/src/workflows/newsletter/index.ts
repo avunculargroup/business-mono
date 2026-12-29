@@ -23,6 +23,7 @@ import {
 import { coerceToSchema } from './coerce.js';
 import { applyIssueEdit } from './editing.js';
 import { saveFeatureImageOptions } from './featureImages.js';
+import { STOCK_PHRASES, draftFixes, sentenceCaseTitle, sharedClosings, uncheckedFigures } from './quality.js';
 import { parseIssue, pastProseBrief, pastStoriesBrief, repeatedPhrases, type PastIssue } from './recentIssues.js';
 import { assembleNewsletter, countWords, overLengthStoryIds, type CompanyVars } from './assembly.js';
 import {
@@ -243,10 +244,12 @@ Your tasks:
 1. Cluster related items into coherent story angles, leading with the news and layering internal context where it strengthens the story.
 2. Score each candidate on relevance, timeliness, and completeness of available data.
 3. Flag stories that are relevant but thin on supporting data (needs_research = true) and suggest research_queries.
-4. Produce ${input.storyCount + 2} candidates and recommend the best ${input.storyCount}.${
+4. Produce ${input.storyCount + 2} candidates and recommend the best ${input.storyCount}.
+5. Give each recommended story its own subject. If two candidates centre on the same company, person or event (say, Strategy's buying and Strategy's share price), merge them into one story, so no company or event leads more than one story in the issue.
+6. The publication covers bitcoin and macro. When the pool has a macro item that bears on bitcoin holders (rates, liquidity, currencies, credit, inflation), recommend at least one macro story.${
       past.length
         ? `
-5. Don't repeat a story from the recent issues above. Only bring one back if something materially new has happened since; then angle it as the update, and say in rex_rationale what's new.`
+7. Don't repeat a story from the recent issues above. Only bring one back if something materially new has happened since; then angle it as the update, and say in rex_rationale what's new.`
         : ''
     }
 
@@ -450,11 +453,24 @@ ${pastProseBrief(past)}
 `;
 }
 
+/** The issue's other stories, so a draft doesn't cover their ground. */
+function otherStoriesNote(story: StoryCandidate, all: StoryCandidate[]): string {
+  const others = all.filter((s) => s.story_id !== story.story_id);
+  if (others.length === 0) return '';
+  return `The issue's other stories, drafted alongside this one. Don't cover their ground or repeat their facts and figures:
+${others.map((s) => `- ${s.working_title}: ${s.angle}`).join('\n')}
+
+`;
+}
+
+const STOCK_PHRASE_LIST = STOCK_PHRASES.map((p) => p.label).join('; ');
+
 async function draftStory(
   story: StoryCandidate,
   note: ResearchNote | undefined,
   input: NewsletterInput,
   past: PastIssue[] = [],
+  all: StoryCandidate[] = [],
 ): Promise<StoryDraft> {
   const prompt = `Draft one newsletter story in BTS brand voice.
 
@@ -469,9 +485,16 @@ ${note && note.research_summary ? `External research (supporting evidence only):
 
 Hard constraints: "Bitcoin" (capital B) = network/protocol; "bitcoin" (lowercase b) = the currency. No exclamation marks. No crypto-native slang. Lead with insight, not background. No links or source list in the body: the issue adds Further reading links under each story.
 
+Style:
+- draft_title in sentence case: capital on the first word and on names only.
+- At most one dash for an aside in the whole story; use full stops, commas or brackets otherwise.
+- No stock phrases or clichés (for example: ${STOCK_PHRASE_LIST}).
+- End on the story's own last point. Don't close with a line addressed to a type of reader, such as "For Australian businesses weighing…" or "For anyone holding…".
+- Every figure must come from the key points or research above. Don't work out new totals or use a "reference price"; if a figure isn't given, say it without the number.
+
 Voice: ${voiceFor(input)}
 
-${pastWordingNote(past)}${NO_TOOL_INSTRUCTION}`;
+${otherStoriesNote(story, all)}${pastWordingNote(past)}${NO_TOOL_INSTRUCTION}`;
 
   const fallback: StoryDraft = {
     story_id: story.story_id,
@@ -512,20 +535,65 @@ ${pastWordingNote(past)}${NO_TOOL_INSTRUCTION}`;
     }
   }
 
-  // Wording the draft still shares with a recent issue goes back to Charlie
-  // once, by name. The rewrite stands only if it repeats less.
-  const repeats = draft.body.trim() ? repeatedPhrases(draft.body, past) : [];
-  if (repeats.length > 0) {
+  // Wording the draft shares with a recent issue, and the habits quality.ts
+  // checks for (stock phrases, dashes, a formula closing), go back to Charlie
+  // once, by name. The rewrite stands only if it has fewer problems.
+  const problems = (body: string) => [
+    ...repeatedPhrases(body, past).map((p) => `Rephrase "${p}", which also appeared in a recent issue.`),
+    ...draftFixes(body),
+  ];
+  const found = draft.body.trim() ? problems(draft.body) : [];
+  if (found.length > 0) {
     const rewrite = await generate(`${prompt}
 
-Your earlier draft is below. These phrases also appeared in a recent issue; rephrase each one and keep the rest:
-${repeats.map((p) => `- "${p}"`).join('\n')}
+Your earlier draft is below. Fix these and keep the rest:
+${found.map((p) => `- ${p}`).join('\n')}
 
 Earlier draft:
 ${draft.body}`);
-    if (rewrite && repeatedPhrases(rewrite.body, past).length < repeats.length) draft = rewrite;
+    if (rewrite && problems(rewrite.body).length < found.length) draft = rewrite;
   }
   return { ...draft, story_id: story.story_id, word_count: countWords(draft.body) };
+}
+
+/**
+ * Stories drafted side by side can close the same way (26 Dec 2026: three
+ * ended "For Australian businesses weighing…"). Each later story whose closing
+ * starts like an earlier one's goes back to Charlie once for a new last
+ * paragraph; the rewrite stands only if its closing no longer matches.
+ */
+async function varyClosings(drafts: StoryDraft[]): Promise<StoryDraft[]> {
+  const shared = sharedClosings(drafts.map((d) => ({ story_id: d.story_id, body: d.body })));
+  if (shared.length === 0) return drafts;
+  const out = [...drafts];
+  for (const id of shared) {
+    const idx = out.findIndex((d) => d.story_id === id);
+    const draft = out[idx]!;
+    const response = await charlie.generate(
+      [
+        {
+          role: 'user',
+          content: `This newsletter story ends the same way as another story in the issue. Rewrite only its last paragraph so it ends on this story's own point, and keep everything else word for word. Don't address a type of reader ("For Australian businesses…").
+
+Story:
+${draft.body}
+
+${NO_TOOL_INSTRUCTION}`,
+        },
+      ],
+      {
+        requestContext: stepRequestContext('newsletter.draft_generation'),
+        modelSettings: { maxOutputTokens: CHARLIE_NEWSLETTER_MAX_OUTPUT_TOKENS },
+        structuredOutput: { schema: storyDraftSchema, errorStrategy: 'fallback', fallbackValue: draft },
+      },
+    );
+    const answer = coerceToSchema(storyDraftSchema, response.object ?? draft);
+    if (response.usedFallbackValue || !answer.body.trim()) continue;
+    const candidate = { ...draft, body: answer.body, word_count: countWords(answer.body) };
+    const trial = out.map((d, i) => (i === idx ? candidate : d));
+    if (!sharedClosings(trial.map((d) => ({ story_id: d.story_id, body: d.body }))).includes(id)) out[idx] = candidate;
+  }
+  return out;
 }
 
 const draftStep = createStep({
@@ -550,14 +618,16 @@ const draftStep = createStep({
 
     // Stories drafted in parallel; intro/outro generated alongside.
     const [drafts, introOutro] = await Promise.all([
-      Promise.all(approvedStories.map((s) => draftStory(s, notesById.get(s.story_id), input, past))),
+      Promise.all(approvedStories.map((s) => draftStory(s, notesById.get(s.story_id), input, past, approvedStories))).then(
+        varyClosings,
+      ),
       (async () => {
         const prompt = `Write a brief newsletter intro and outro in BTS brand voice.
 
 Audience: ${audienceFor(input)}
 This issue's stories: ${JSON.stringify(approvedStories.map((s) => s.working_title))}
 
-intro: 60–80 words that open the issue and set its editorial tone. It runs straight under the masthead, so give it no heading and don't open with "From the team" or a greeting.
+intro: 60–80 words that open the issue and set its editorial tone. It runs straight under the masthead, so give it no heading and don't open with "From the team" or a greeting. Name each story's subject at most once, and give no figures: the stories carry them. At most one dash; no stock phrases.
 outro: a brief sign-off.
 
 No exclamation marks. Voice: ${voiceFor(input)}
@@ -581,7 +651,26 @@ ${pastWordingNote(past)}${NO_TOOL_INSTRUCTION}`;
 });
 
 // ── Step 6: Editorial review (Editor, parallel) ──────────────────────────────
-async function reviewDraft(draft: StoryDraft, input: NewsletterInput, past: PastIssue[] = []): Promise<ReviewedStory> {
+/** Everything a story's figures can come from: Rex's angle and key points, and its research. */
+function storySources(story: StoryCandidate | undefined, note: ResearchNote | undefined): string {
+  return [
+    story?.angle,
+    ...(story?.key_points ?? []),
+    story?.rex_rationale,
+    note?.research_summary,
+    ...(note?.sources ?? []).flatMap((s) => [s.title, s.key_excerpt]),
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+async function reviewDraft(
+  draft: StoryDraft,
+  input: NewsletterInput,
+  past: PastIssue[] = [],
+  story?: StoryCandidate,
+  note?: ResearchNote,
+): Promise<ReviewedStory> {
   // Nothing to review. Asked anyway, the editor writes a story from the title
   // alone, with figures nobody checked (25 Dec 2026).
   if (!draft.body.trim()) {
@@ -604,6 +693,16 @@ Draft body:
 ${draft.body}
 
 Charlie's note: ${draft.charlie_note}
+
+What the story's figures can come from (Rex's key points and the research):
+${storySources(story, note) || '(nothing on file)'}
+${(() => {
+  const figures = uncheckedFigures(draft.body, storySources(story, note));
+  return figures.length
+    ? `\nThese figures don't appear in what the story's figures can come from. Count each against evidence_quality, and in any revised_draft drop it or say it without the number:\n${figures.map((f) => `- ${f}`).join('\n')}\n`
+    : '';
+})()}
+Count each of these against voice_match, and fix them in any revised_draft: stock phrases or clichés (for example ${STOCK_PHRASE_LIST}); more than one dash used for an aside; a closing line addressed to a type of reader ("For Australian businesses weighing…").
 ${(() => {
   const repeats = repeatedPhrases(draft.body, past);
   return repeats.length
@@ -648,12 +747,15 @@ Score every rubric dimension, decide passes_gate (voice_match >= 7 AND audience_
   // Use the editor's revision when the draft failed the gate and a revision
   // was supplied; otherwise keep Charlie's draft.
   const finalBody = !review.passes_gate && review.revised_draft ? review.revised_draft : draft.body;
+  const figures = uncheckedFigures(finalBody, storySources(story, note));
   return {
     story_id: draft.story_id,
-    title: draft.draft_title,
+    // One heading style across the issue: sentence case, names kept.
+    title: sentenceCaseTitle(draft.draft_title, finalBody),
     body: finalBody,
     word_count: countWords(finalBody),
     review,
+    ...(figures.length ? { unchecked_figures: figures } : {}),
   };
 }
 
@@ -677,7 +779,11 @@ const reviewStep = createStep({
     const { input, approvedStories, researchNotes, drafts, introOutro } = inputData;
     await setWorkflowProgress(runId, 'editorial_review', 'Editorial review in progress…');
     const past = await loadPastIssues(input);
-    const reviewed = await Promise.all(drafts.map((d) => reviewDraft(d, input, past)));
+    const storiesById = new Map(approvedStories.map((s) => [s.story_id, s]));
+    const notesById = new Map(researchNotes.map((n) => [n.story_id, n]));
+    const reviewed = await Promise.all(
+      drafts.map((d) => reviewDraft(d, input, past, storiesById.get(d.story_id), notesById.get(d.story_id))),
+    );
     return { input, approvedStories, researchNotes, reviewed, introOutro };
   },
 });
@@ -854,8 +960,9 @@ const gate2Step = createStep({
             note,
             input,
             past,
+            approvedStories,
           );
-          const reReviewed = await reviewDraft(revisedDraft, input, past);
+          const reReviewed = await reviewDraft(revisedDraft, input, past, story, note);
           reviewed = reviewed.map((s, i) => (i === idx ? reReviewed : s));
           await reassemble();
         }

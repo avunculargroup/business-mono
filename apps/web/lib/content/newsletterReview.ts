@@ -87,6 +87,23 @@ export function parseScorecard(message: string | null): ScorecardLine[] {
   return out;
 }
 
+/**
+ * The figures to check, by story number: the agents list the figures in each
+ * story that no source behind it gives (apps/agents/src/workflows/newsletter/
+ * messages.ts, FIGURES_TO_CHECK), one line per story under the scorecard.
+ */
+export function parseFigureChecks(message: string | null): Map<number, string[]> {
+  const out = new Map<number, string[]>();
+  if (!message) return out;
+  for (const line of message.split('\n')) {
+    const m = /^Figures to check in story (\d+): (.+)$/.exec(line.trim());
+    if (!m) continue;
+    const figures = m[2]!.split(';').map((f) => f.trim()).filter(Boolean);
+    if (figures.length) out.set(Number(m[1]), figures);
+  }
+  return out;
+}
+
 export interface IssueSection {
   heading: string;
   markdown: string;

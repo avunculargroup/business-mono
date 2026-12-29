@@ -8,6 +8,7 @@ import { MarkdownRecordDisplay } from '@/components/company/MarkdownRecordDispla
 import { submitNewsletterGateDecision } from '@/app/actions/newsletter';
 import {
   NEWSLETTER_STEPS,
+  parseFigureChecks,
   parseScorecard,
   readShortlist,
   readableGateMessage,
@@ -283,6 +284,7 @@ function GateReview({ run, onSent }: { run: NewsletterRun; onSent: (decision: st
   }
 
   const scorecard = parseScorecard(run.gate_message);
+  const figureChecks = parseFigureChecks(run.gate_message);
   const { lead, sections } = splitIssue(run.gate_draft_markdown, scorecard);
   // From 28 Dec 2026 the intro has no heading and sits in the lead.
   const introInLead = sections.some((s) => sectionPart(s) === 'intro') ? '' : leadIntro(lead);
@@ -401,6 +403,12 @@ function GateReview({ run, onSent }: { run: NewsletterRun; onSent: (decision: st
               </span>
             )}
             <MarkdownRecordDisplay content={section.markdown} />
+            {section.story && figureChecks.get(section.story.number) && (
+              <p className={styles.missing}>
+                No source behind this story gives {figureChecks.get(section.story.number)!.length === 1 ? 'this figure' : 'these figures'}:{' '}
+                {figureChecks.get(section.story.number)!.join(', ')}. Check {figureChecks.get(section.story.number)!.length === 1 ? 'it' : 'them'} before it goes out.
+              </p>
+            )}
             {section.story?.missing && (
               <p className={styles.missing}>
                 Charlie couldn&apos;t write this story. Ask for a change to have him try again.

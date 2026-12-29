@@ -27,6 +27,14 @@ describe('applyIssueEdit', () => {
     expect(out!.reviewed[0]).toBe(parts.reviewed[0]);
   });
 
+  it("keeps flagging only the figures the director's text still has", () => {
+    const flagged = { ...parts, reviewed: [{ ...parts.reviewed[0]!, unchecked_figures: ['US$45,000', '4.00–4.25%'] }, parts.reviewed[1]!] };
+    const out = applyIssueEdit(flagged, { decision: 'edit', part: 'story', storyNumber: 1, body: 'Rates rose to 4.00–4.25%.' });
+    expect(out!.reviewed[0]!.unchecked_figures).toEqual(['4.00–4.25%']);
+    const clean = applyIssueEdit(flagged, { decision: 'edit', part: 'story', storyNumber: 1, body: 'Rates rose.' });
+    expect(clean!.reviewed[0]).not.toHaveProperty('unchecked_figures');
+  });
+
   it('keeps the heading when the edit leaves it blank', () => {
     const out = applyIssueEdit(parts, { decision: 'edit', part: 'story', storyNumber: 1, title: '  ', body: 'New.' });
     expect(out!.reviewed[0]!.title).toBe('Custody gets rules');
