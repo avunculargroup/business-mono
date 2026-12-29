@@ -175,6 +175,7 @@ being sent to a guessed address.
 | `researchMailListener` | Poll (5 min) | Research folder → paid email newsletters → `news_items`. Never creates `interactions`. Bodies are cleaned on the DOM (`lib/emailClean.ts`) and the raw HTML kept in `news_item_raw`; followed links are resolved to their real URL (`lib/urlClean.ts`) and filtered on it before any fetch. Spec: [`news-source-email-extraction-spec.md`](../../docs/news-source-email-extraction-spec.md) |
 | `webDirectives` | Realtime | Directives issued from the web UI |
 | `newsletterGateWeb` | Realtime | Resumes a suspended newsletter run when `/content` writes a decision |
+| `newsletterStats` | Poll (15 min) | Saves sent issues' Mailjet figures (hourly for a week, then daily for a month) and joins and leaves on the newsletter list |
 | `strategyGateWeb` / `variantGateWeb` | Realtime | The same pattern for the campaign workflows |
 | `contentCreatorListener` | Realtime | Persists Charlie's draft output |
 | `pmListener` | Realtime | Picks up Petra's proposed actions |

@@ -37,6 +37,7 @@ import { startSocialPublishListener } from '../listeners/socialPublishListener.j
 import { startContentEmbeddingListener } from '../listeners/contentEmbeddingListener.js';
 import { startVoiceEmbeddingListener } from '../listeners/voiceEmbeddingListener.js';
 import { startNewsletterGateWebListener } from '../listeners/newsletterGateWeb.js';
+import { startNewsletterStatsListener } from '../listeners/newsletterStats.js';
 import { startVariantGateWebListener } from '../listeners/variantGateWeb.js';
 import { startStrategyGateWebListener } from '../listeners/strategyGateWeb.js';
 import { startComplianceRecheckListener } from '../listeners/complianceRecheck.js';
@@ -254,6 +255,7 @@ startVoiceEmbeddingListener();
 // can't reach this server over HTTP, so it writes to newsletter_runs and this
 // listener reacts). Mirrors the Signal gate path in newsletterGate.ts.
 startNewsletterGateWebListener();
+startNewsletterStatsListener();
 
 // Resume variant Gate 3 decisions made in the /campaigns variant editor (same
 // web→DB→agents pattern: the editor writes content_items.pending_decision).

@@ -2189,6 +2189,41 @@ CREATE TABLE newsletter_runs (
 -- Realtime-enabled so the /content page can show in-progress run status and
 -- the agents-side gate listener can react to web decisions.
 
+-- How each sent issue did and who joined or left the list (migration:
+-- 20261229090000_newsletter_stats). The agents read Mailjet and save here;
+-- HQ only reads. Team-only SELECT; service role writes.
+CREATE TABLE newsletter_issue_stats (
+  run_id               UUID PRIMARY KEY REFERENCES newsletter_runs(id) ON DELETE CASCADE,
+  mailjet_campaign_id  BIGINT,
+  list_id              BIGINT,
+  list_name            TEXT,
+  sent_at              TIMESTAMPTZ,
+  sent                 INT NOT NULL DEFAULT 0,
+  delivered            INT NOT NULL DEFAULT 0,
+  opened               INT NOT NULL DEFAULT 0,
+  clicked              INT NOT NULL DEFAULT 0,
+  bounced              INT NOT NULL DEFAULT 0,
+  blocked              INT NOT NULL DEFAULT 0,
+  spam                 INT NOT NULL DEFAULT 0,
+  unsubscribed         INT NOT NULL DEFAULT 0,
+  links                JSONB NOT NULL DEFAULT '[]',
+  read_error           TEXT,
+  read_at              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE newsletter_subscriber_events (
+  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  list_id      BIGINT NOT NULL,
+  list_name    TEXT,
+  email        TEXT NOT NULL,
+  kind         TEXT NOT NULL CHECK (kind IN ('joined', 'left')),
+  occurred_at  TIMESTAMPTZ NOT NULL,
+  recorded_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (list_id, email, kind, occurred_at)
+);
+CREATE INDEX newsletter_subscriber_events_occurred_idx ON newsletter_subscriber_events (occurred_at DESC);
+
 -- ============================================================
 -- SOCIAL CAMPAIGNS (migration: 20260622000000_add_campaigns_schema)
 -- ============================================================

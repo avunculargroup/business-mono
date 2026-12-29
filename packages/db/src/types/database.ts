@@ -5642,6 +5642,74 @@ export type Database = {
           },
         ]
       }
+      newsletter_issue_stats: {
+        Row: {
+          blocked: number
+          bounced: number
+          clicked: number
+          created_at: string
+          delivered: number
+          links: Json
+          list_id: number | null
+          list_name: string | null
+          mailjet_campaign_id: number | null
+          opened: number
+          read_at: string
+          read_error: string | null
+          run_id: string
+          sent: number
+          sent_at: string | null
+          spam: number
+          unsubscribed: number
+        }
+        Insert: {
+          blocked?: number
+          bounced?: number
+          clicked?: number
+          created_at?: string
+          delivered?: number
+          links?: Json
+          list_id?: number | null
+          list_name?: string | null
+          mailjet_campaign_id?: number | null
+          opened?: number
+          read_at?: string
+          read_error?: string | null
+          run_id: string
+          sent?: number
+          sent_at?: string | null
+          spam?: number
+          unsubscribed?: number
+        }
+        Update: {
+          blocked?: number
+          bounced?: number
+          clicked?: number
+          created_at?: string
+          delivered?: number
+          links?: Json
+          list_id?: number | null
+          list_name?: string | null
+          mailjet_campaign_id?: number | null
+          opened?: number
+          read_at?: string
+          read_error?: string | null
+          run_id?: string
+          sent?: number
+          sent_at?: string | null
+          spam?: number
+          unsubscribed?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "newsletter_issue_stats_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: true
+            referencedRelation: "newsletter_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       newsletter_runs: {
         Row: {
           approved_story_ids: string[] | null
@@ -5800,6 +5868,36 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      newsletter_subscriber_events: {
+        Row: {
+          email: string
+          id: string
+          kind: string
+          list_id: number
+          list_name: string | null
+          occurred_at: string
+          recorded_at: string
+        }
+        Insert: {
+          email: string
+          id?: string
+          kind: string
+          list_id: number
+          list_name?: string | null
+          occurred_at: string
+          recorded_at?: string
+        }
+        Update: {
+          email?: string
+          id?: string
+          kind?: string
+          list_id?: number
+          list_name?: string | null
+          occurred_at?: string
+          recorded_at?: string
+        }
+        Relationships: []
       }
       oauth_states: {
         Row: {

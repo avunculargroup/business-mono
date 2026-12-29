@@ -8,6 +8,8 @@ import { accountOwner, UNASSIGNED } from '@/lib/content/accountOwner';
 import { ALL_ACCOUNTS, inboxHref, parseStage, stageOf } from '@/lib/content/inbox';
 import { groupIntoStories } from '@/lib/content/stories';
 import { NEWSLETTER_ITEM } from '@/lib/content/newsletterReview';
+import { NewsletterStats } from '@/components/content/NewsletterStats';
+import { NEWSLETTER_STATS_ITEM } from '@/lib/newsletter/stats';
 import styles from './page.module.css';
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -67,11 +69,22 @@ export default async function ContentPage({ searchParams }: { searchParams: Sear
   // The newsletter run opens in the same pane, read in the browser where it
   // follows the run live.
   const newsletter = itemParam === NEWSLETTER_ITEM;
-  const selectedSlug = newsletter ? null : (itemParam ?? stories[0]?.cards[0].slug ?? null);
+  // How sent issues did and who joined or left, from what the agents saved.
+  const stats = itemParam === NEWSLETTER_STATS_ITEM;
+  const pinned = newsletter ? NEWSLETTER_ITEM : stats ? NEWSLETTER_STATS_ITEM : null;
+  const selectedSlug = pinned ? null : (itemParam ?? stories[0]?.cards[0].slug ?? null);
   const item = selectedSlug ? await repositories.content.getDetail(ctx, selectedSlug) : null;
+
+  const issueParam = first(params.issue);
+  const statsHref = (issue: string | null) => {
+    const href = inboxHref({ stage, account, item: NEWSLETTER_STATS_ITEM });
+    return issue ? `${href}${href.includes('?') ? '&' : '?'}issue=${encodeURIComponent(issue)}` : href;
+  };
 
   const draft = newsletter ? (
     <NewsletterReview />
+  ) : stats ? (
+    <NewsletterStats issueId={issueParam} hrefFor={statsHref} />
   ) : item ? (
     <DraftPane
       item={item}
@@ -89,7 +102,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Sear
       owners={owners}
       account={account}
       stories={stories}
-      selectedSlug={newsletter ? NEWSLETTER_ITEM : (item?.slug ?? null)}
+      selectedSlug={pinned ?? item?.slug ?? null}
       showDraft={itemParam !== null}
       now={ctx.asOf.toISOString()}
       teamMembers={teamMembers || []}
