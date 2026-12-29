@@ -377,3 +377,13 @@ export interface NewsIngestResult {
   // Short reason captured when judge_failed=true, for operator diagnostics.
   judge_failure_reason?: string;
 }
+
+// ── Brief headlines: a run with no model credit ─────────────────────────────
+// When the model provider is out of credit, Lex checks nothing. The run marks
+// what it kept and what it left out with these notes, so HQ's daily review can
+// say so and offer to run Lex again once credit is back.
+
+/** On a curated story kept for review, unchecked. */
+export const BRIEF_NO_CREDIT_NOTE = 'Not checked: the model ran out of credit';
+/** On a top-up or a story from an unvetted site, left out that day. */
+export const BRIEF_NO_CREDIT_SKIPPED = 'Left out: no model credit to check it';

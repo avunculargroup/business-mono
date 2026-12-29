@@ -27,3 +27,27 @@ export function isKeyLimitError(err: unknown): boolean {
   if (rec['statusCode'] !== 403) return false;
   return /key limit exceeded/i.test(errorText(err));
 }
+
+// What a provider says when the account has run out of money, as opposed to a
+// passing outage. OpenRouter: a 402 "This request requires more credits, or
+// fewer max_tokens" or "Insufficient credits". Anthropic: "Your credit balance
+// is too low to access the Anthropic API".
+const OUT_OF_CREDIT =
+  /requires more credits|insufficient credits|credit balance is too low|key limit exceeded/i;
+
+/**
+ * True when a model call failed because the provider account is out of credit
+ * (or the OpenRouter key is over its limit). Retrying won't help until someone
+ * tops it up. Looks through `cause`, and through `lastError` and `errors` on
+ * the AI SDK's retry wrapper, because the provider's error is often nested.
+ */
+export function isOutOfCreditError(err: unknown, depth = 0): boolean {
+  if (depth > 4) return false;
+  if (isKeyLimitError(err)) return true;
+  const rec = asRecord(err);
+  if (!rec) return typeof err === 'string' && OUT_OF_CREDIT.test(err);
+  if (rec['statusCode'] === 402) return true;
+  if (OUT_OF_CREDIT.test(errorText(err))) return true;
+  const nested = [rec['cause'], rec['lastError'], ...(Array.isArray(rec['errors']) ? rec['errors'] : [])];
+  return nested.some((e) => e !== undefined && e !== null && isOutOfCreditError(e, depth + 1));
+}

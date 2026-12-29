@@ -1,3 +1,4 @@
+import { BRIEF_NO_CREDIT_NOTE, BRIEF_NO_CREDIT_SKIPPED } from '@platform/shared';
 import type { createClient } from '@/lib/supabase/server';
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -59,6 +60,10 @@ export interface BriefEdition {
   quotes: EditionQuote[];
   /** Subscribers can see the chosen quote now. */
   quoteLive: boolean;
+  /** The run found the model out of credit, so Lex checked nothing. */
+  noCredit: boolean;
+  /** The newest "Run Lex again" for this edition, if any. */
+  rerun: { status: 'pending' | 'working' | 'done' | 'failed'; error: string | null } | null;
 }
 
 /**
@@ -76,7 +81,7 @@ export async function loadBriefEdition(supabase: Supabase, today: string): Promi
     .maybeSingle();
   if (!edition) return null;
 
-  const [{ data: reviews }, { data: headlines }, { data: quotes }, { data: live }] = await Promise.all([
+  const [{ data: reviews }, { data: headlines }, { data: quotes }, { data: live }, { data: rerun }] = await Promise.all([
     supabase
       .from('brief_headline_reviews')
       .select(
@@ -101,6 +106,13 @@ export async function loadBriefEdition(supabase: Supabase, today: string): Promi
       .select('id, headline:brief_headlines(withdrawn_at)')
       .eq('edition_id', edition.id)
       .is('withdrawn_at', null)
+      .maybeSingle(),
+    supabase
+      .from('brief_headline_rerun_requests')
+      .select('status, error')
+      .eq('edition_id', edition.id)
+      .order('created_at', { ascending: false })
+      .limit(1)
       .maybeSingle(),
   ]);
 
@@ -191,5 +203,9 @@ export async function loadBriefEdition(supabase: Supabase, today: string): Promi
     })),
     // A quote whose headline was withdrawn is hidden from subscribers too.
     quoteLive: liveRow !== null && liveRow.headline?.withdrawn_at === null,
+    noCredit: ((reviews ?? []) as unknown as ReviewRow[]).some(
+      (r) => r.compliance_notes === BRIEF_NO_CREDIT_NOTE || r.compliance_notes === BRIEF_NO_CREDIT_SKIPPED,
+    ),
+    rerun: rerun ? { status: rerun.status as NonNullable<BriefEdition['rerun']>['status'], error: rerun.error } : null,
   };
 }
