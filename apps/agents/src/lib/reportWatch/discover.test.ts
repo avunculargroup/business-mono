@@ -204,6 +204,24 @@ describe('discoverForSource', () => {
     ]);
   });
 
+  it('looks up a large page in batches and saves nothing when a lookup fails', async () => {
+    const many = Array.from({ length: 250 }, (_, i) => found(`https://galaxy.com/reports/r${i}.pdf`));
+    discoverMock.mockResolvedValue({ ok: true, candidates: many });
+    fakeSupabase.__setResponses('report_candidates', [
+      { data: [], error: null },
+      { data: null, error: { message: 'URI too long' } },
+    ]);
+
+    const outcome = await discoverForSource(source({ detection_config: {} }), NOW);
+
+    const builders = fakeSupabase.__buildersFor('report_candidates');
+    const lookups = builders.filter((b) => b.in.mock.calls.length);
+    expect(lookups[0]!.in.mock.calls[0][1]).toHaveLength(100);
+    // A failed lookup must not save rows as fresh, which would reset acquired ones to 'new'.
+    expect(builders.filter((b) => b.upsert.mock.calls.length)).toHaveLength(0);
+    expect(outcome.queued).toEqual([]);
+  });
+
   it('gives every row in a batch the same columns', async () => {
     const { urlHash } = await import('./normalize.js');
     fakeSupabase.__setResponse('report_candidates', {
