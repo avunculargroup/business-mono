@@ -6,6 +6,7 @@
 // index_page is the only one that covers publishers with no feed or sitemap at
 // all — deferring it would have lost much of the feature's point. The fourth,
 // edgar, discovers a research company's SEC filings (see adapters/edgar.ts).
+// manual reads a fixed URL list from the source's config, for backfills.
 
 import type { ReportDetectionStrategy } from '@platform/shared';
 import type { ReportDiscoveryAdapter } from './types.js';
@@ -13,8 +14,9 @@ import { rssAdapter } from './adapters/rss.js';
 import { sitemapAdapter } from './adapters/sitemap.js';
 import { indexPageAdapter } from './adapters/indexPage.js';
 import { edgarAdapter } from './adapters/edgar.js';
+import { manualAdapter } from './adapters/manual.js';
 
-const ADAPTERS: ReportDiscoveryAdapter[] = [rssAdapter, sitemapAdapter, indexPageAdapter, edgarAdapter];
+const ADAPTERS: ReportDiscoveryAdapter[] = [rssAdapter, sitemapAdapter, indexPageAdapter, edgarAdapter, manualAdapter];
 
 const BY_STRATEGY = new Map(ADAPTERS.map((adapter) => [adapter.strategy, adapter]));
 

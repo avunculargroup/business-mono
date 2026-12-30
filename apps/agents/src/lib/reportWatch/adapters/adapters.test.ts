@@ -3,6 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { rssAdapter } from './rss.js';
 import { sitemapAdapter } from './sitemap.js';
 import { indexPageAdapter } from './indexPage.js';
+import { manualAdapter } from './manual.js';
 
 const NOW = new Date('2026-08-03T00:00:00Z');
 
@@ -258,6 +259,42 @@ describe('indexPageAdapter', () => {
       siteUrl: null,
       now: NOW,
     });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.kind).toBe('config');
+  });
+});
+
+describe('manualAdapter', () => {
+  it('returns the listed URLs with their titles and dates, without fetching anything', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const result = await manualAdapter.discover({
+      config: {
+        manual: {
+          urls: [
+            { url: 'https://river.com/learn/files/river-lightning-report-2023.pdf', title: 'Lightning Report 2023', published_at: '2023-08-01' },
+            { url: '  ' },
+            { url: 'https://river.com/learn/files/river-payments-report.pdf' },
+          ],
+        },
+      },
+      siteUrl: null,
+      now: NOW,
+    });
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.candidates).toEqual([
+      { rawUrl: 'https://river.com/learn/files/river-lightning-report-2023.pdf', titleHint: 'Lightning Report 2023', publishedAtHint: '2023-08-01', landingUrl: null },
+      { rawUrl: 'https://river.com/learn/files/river-payments-report.pdf', titleHint: null, publishedAtHint: null, landingUrl: null },
+    ]);
+  });
+
+  it('reports a config error when no URLs are listed', async () => {
+    const result = await manualAdapter.discover({ config: { manual: { urls: [] } }, siteUrl: null, now: NOW });
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error.kind).toBe('config');

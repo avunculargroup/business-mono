@@ -75,13 +75,13 @@ export interface PersistReportResult {
  * filename is included only because a report with no title at all reads as a
  * bug in the feed.
  *
- * A feed item's own title goes first. It is the publisher's title for that
- * item, where a page's first heading is often the site or series name: every
+ * A feed item's own title goes first, and so does a title someone listed with
+ * a manual URL. A feed title is the publisher's title for that item, where a page's first heading is often the site or series name: every
  * Coin Metrics issue came out as "Coin Metrics State of the Network".
  */
 export function resolveTitle(input: PersistReportInput): string {
   const hint = input.titleHint?.trim();
-  if (hint && input.discoveryMethod === 'rss') return hint;
+  if (hint && (input.discoveryMethod === 'rss' || input.discoveryMethod === 'manual')) return hint;
 
   const fromExtraction = input.extraction.titleHint?.trim();
   if (fromExtraction) return fromExtraction;
