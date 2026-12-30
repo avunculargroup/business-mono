@@ -6,6 +6,14 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-30 — reports storage: team members only
+
+`20261230160000_reports_bucket_team_only.sql` narrows the `reports` bucket's four policies from any
+`authenticated` session to `is_team_member()`, as platform-files and papers already are. Minute
+subscribers are `authenticated`, so they could list, read, overwrite and delete stored reports.
+Report watch uses the service-role key and is unaffected; no app reads the bucket with a user
+session. `apps/client/lib/storagePolicies.test.ts` now fails on any storage policy that admits
+`authenticated` without naming a team member or a subscriber's account.
 ## 2026-12-30 — Covers for Minute's reports
 
 `20261230150000_client_report_covers.sql` adds `client_reports.cover_path`, `cover_kind`
