@@ -18,6 +18,9 @@ export const ReportDetectionStrategy = {
   // A research company's SEC filings. Only on a source bound to a company,
   // whose finds go to research_documents rather than the news feed.
   EDGAR:      'edgar',
+  // A fixed list of URLs in detection_config.manual, for backfilling a
+  // publisher's earlier reports that no longer appear on its pages.
+  MANUAL:     'manual',
 } as const;
 export type ReportDetectionStrategy =
   (typeof ReportDetectionStrategy)[keyof typeof ReportDetectionStrategy];
@@ -39,6 +42,10 @@ export interface RssDetectionConfig {
   feed_url: string;
   /** Take each item's link and ignore its enclosure, e.g. a Substack whose enclosed PDFs are attachments. */
   prefer_link?: boolean;
+}
+
+export interface ManualDetectionConfig {
+  urls: Array<{ url: string; title?: string; published_at?: string }>;
 }
 
 export interface SitemapDetectionConfig {
@@ -85,6 +92,7 @@ export interface ReportDetectionConfig {
   sitemap?: SitemapDetectionConfig;
   index_page?: IndexPageDetectionConfig;
   edgar?: EdgarDetectionConfig;
+  manual?: ManualDetectionConfig;
   url_filters?: ReportUrlFilters;
 }
 
