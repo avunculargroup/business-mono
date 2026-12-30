@@ -173,9 +173,10 @@ export const mastra = new Mastra({
   //      resolves to its own CJS build and works — so keep it external.
   bundler: {
     transpilePackages: ['@platform/shared', '@platform/db', '@platform/signal', '@platform/voice'],
-    // `sharp` (social post image crop + mark) ships a native libvips binary
-    // per platform; it must be resolved from node_modules, never bundled.
-    externals: ['xmlbuilder', 'turndown', 'sharp'],
+    // `sharp` (social post image crop + mark) and `@napi-rs/canvas` (page-one
+    // covers for Minute's reports) ship a native binary per platform; both
+    // must be resolved from node_modules, never bundled.
+    externals: ['xmlbuilder', 'turndown', 'sharp', '@napi-rs/canvas'],
   },
   // Route Mastra's framework-internal logs through pino too, so they emit the
   // same single-line JSON as the app logger. prettyPrint is off in production

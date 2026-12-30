@@ -1705,6 +1705,10 @@ CREATE TABLE paywalled_domains (
 --     read: published. Both editions read the same.
 --   trigger client_reports_gate (BEFORE INSERT OR UPDATE): a published row needs
 --     a quotable report with no newer version; stamps published_at.
+--   cover_path, cover_kind page|share, cover_source_url, cover_checked_at
+--     (20261230150000_client_report_covers): page one of a PDF, or a web
+--     page's share image, as `<id>.webp` in the private report-covers bucket;
+--     a subscriber reads it only while the report is published.
 --
 -- CLIENT GLOSSARY (migration: 20261227120000_client_glossary)
 -- The terms the Brief links to from the end of each section, at /glossary.

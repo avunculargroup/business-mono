@@ -14,6 +14,19 @@ subscribers are `authenticated`, so they could list, read, overwrite and delete 
 Report watch uses the service-role key and is unaffected; no app reads the bucket with a user
 session. `apps/client/lib/storagePolicies.test.ts` now fails on any storage policy that admits
 `authenticated` without naming a team member or a subscriber's account.
+## 2026-12-30 — Covers for Minute's reports
+
+`20261230150000_client_report_covers.sql` adds `client_reports.cover_path`, `cover_kind`
+(page | share, set exactly when `cover_path` is), `cover_source_url` and `cover_checked_at`, and a
+private `report-covers` bucket (WebP, 1 MB cap). At the end of a report watch run, after the
+drafts, `addReportCovers` finds a picture for up to 10 rows with none:
+- a PDF: page one of the stored copy (unpdf with `@napi-rs/canvas`, then sharp to 480px);
+- a web page: the og:image named in the stored copy, fetched from the publisher over https,
+  kept only in a link-preview shape. An image already on another report is a site-wide default
+  and is used for neither.
+A report with no usable picture is marked checked and keeps its drawn cover. Team members can do
+anything in the bucket; a subscriber can read a cover only while its report is published, through
+a signed link Minute mints with their session.
 
 ## 2026-12-30 — Reports in Minute
 

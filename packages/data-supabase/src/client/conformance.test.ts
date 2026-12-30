@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { describeClientContract, testReadContext } from '@platform/data/testing';
 import type { Principal } from '@platform/data';
 import { createFakeSupabase, type FakeSupabaseClient } from '../../test/mocks/supabase';
@@ -118,6 +118,7 @@ const CLIENT_REPORT_ROWS = [
     published_on: '2025-11-04', published_at: '2025-12-20T02:00:00+00:00',
     source_url: 'https://www.rba.gov.au/publications/smp/2025/nov/', file_format: 'pdf', page_count: 64,
     summary: 'The RBA set out its outlook.', key_points: [], status: 'published',
+    cover_path: '0b6f1d2e-4c1a-4f6e-9d3b-2a7c5e8f9a10.webp', cover_kind: 'page',
   },
   {
     slug: 'feds-note-productivity', title: 'When productivity booms, do interest rates rise?',
@@ -1066,5 +1067,41 @@ describe('client reports (supabase adapter)', () => {
 
     await expect(repos.reports.bySlug(testReadContext(), 'draft-report')).resolves.toBeNull();
     await expect(repos.reports.bySlug(testReadContext(), 'after-as-at')).resolves.toBeNull();
+  });
+
+  it('signs a link to each cover with the subscriber\'s session, and only for rows that have one', async () => {
+    const client = createFakeSupabase();
+    seed(client, true);
+    const createSignedUrls = vi.fn(async (paths: string[], seconds: number) => ({
+      data: paths.map((path) => ({ path, signedUrl: `https://signed.invalid/${path}?s=${seconds}`, error: null })),
+      error: null,
+    }));
+    const from = vi.fn(() => ({ createSignedUrls }));
+    Object.assign(client, { storage: { from } });
+    const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
+
+    const reports = await repos.reports.list(testReadContext());
+
+    expect(from).toHaveBeenCalledWith('report-covers');
+    expect(createSignedUrls).toHaveBeenCalledWith(['0b6f1d2e-4c1a-4f6e-9d3b-2a7c5e8f9a10.webp'], 3600);
+    expect(reports.map((report) => report.coverUrl)).toEqual([
+      'https://signed.invalid/0b6f1d2e-4c1a-4f6e-9d3b-2a7c5e8f9a10.webp?s=3600',
+      null,
+      null,
+    ]);
+    expect(reports.map((report) => report.coverKind)).toEqual(['page', null, null]);
+  });
+
+  it('still returns the reports when a cover cannot be signed', async () => {
+    const client = createFakeSupabase();
+    seed(client, true);
+    Object.assign(client, {
+      storage: { from: () => ({ createSignedUrls: async () => Promise.reject(new Error('down')) }) },
+    });
+    const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
+
+    const report = await repos.reports.bySlug(testReadContext(), 'rba-statement-on-monetary-policy-november-2025');
+
+    expect(report).toMatchObject({ format: 'pdf', coverUrl: null, coverKind: null });
   });
 });
