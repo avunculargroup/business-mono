@@ -451,6 +451,7 @@ export function reportEntries(anchor: Date): ClientReport[] {
         'Share prices fell as volatility rose.',
       ],
       coverUrl: null,
+      coverKind: null,
     },
     {
       slug: 'business-holdings-of-bitcoin',
@@ -465,6 +466,7 @@ export function reportEntries(anchor: Date): ClientReport[] {
       summary: 'Businesses hold a growing share of all bitcoin, River estimates, though they bought more slowly this year.',
       keyPoints: ['Businesses were the largest buyers for a second year.'],
       coverUrl: null,
+      coverKind: null,
     },
     {
       slug: 'statement-on-monetary-policy',
@@ -479,6 +481,7 @@ export function reportEntries(anchor: Date): ClientReport[] {
       summary: 'The Reserve Bank set out its outlook for inflation, growth and the cash rate.',
       keyPoints: [],
       coverUrl: null,
+      coverKind: null,
     },
   ];
 }

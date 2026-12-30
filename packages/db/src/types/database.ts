@@ -2067,7 +2067,9 @@ export type Database = {
         Row: {
           copy_flags: Json | null
           cover_checked_at: string | null
+          cover_kind: string | null
           cover_path: string | null
+          cover_source_url: string | null
           created_at: string
           file_format: string
           id: string
@@ -2095,7 +2097,9 @@ export type Database = {
         Insert: {
           copy_flags?: Json | null
           cover_checked_at?: string | null
+          cover_kind?: string | null
           cover_path?: string | null
+          cover_source_url?: string | null
           created_at?: string
           file_format: string
           id?: string
@@ -2122,7 +2126,9 @@ export type Database = {
         Update: {
           copy_flags?: Json | null
           cover_checked_at?: string | null
+          cover_kind?: string | null
           cover_path?: string | null
+          cover_source_url?: string | null
           created_at?: string
           file_format?: string
           id?: string

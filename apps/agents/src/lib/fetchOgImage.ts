@@ -37,7 +37,7 @@ export async function fetchOgImage(url: string): Promise<string | null> {
   return (await fetchPageMeta(url)).imageUrl;
 }
 
-function findOgImage(html: string, url: string): string | null {
+export function findOgImage(html: string, url: string): string | null {
   // Only scan the <head> — that's where social meta tags live, and it bounds the regex.
   const head = html.slice(0, html.search(/<\/head>/i) + 1 || html.length);
 

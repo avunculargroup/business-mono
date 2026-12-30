@@ -118,7 +118,7 @@ const CLIENT_REPORT_ROWS = [
     published_on: '2025-11-04', published_at: '2025-12-20T02:00:00+00:00',
     source_url: 'https://www.rba.gov.au/publications/smp/2025/nov/', file_format: 'pdf', page_count: 64,
     summary: 'The RBA set out its outlook.', key_points: [], status: 'published',
-    cover_path: '0b6f1d2e-4c1a-4f6e-9d3b-2a7c5e8f9a10.webp',
+    cover_path: '0b6f1d2e-4c1a-4f6e-9d3b-2a7c5e8f9a10.webp', cover_kind: 'page',
   },
   {
     slug: 'feds-note-productivity', title: 'When productivity booms, do interest rates rise?',
@@ -1089,6 +1089,7 @@ describe('client reports (supabase adapter)', () => {
       null,
       null,
     ]);
+    expect(reports.map((report) => report.coverKind)).toEqual(['page', null, null]);
   });
 
   it('still returns the reports when a cover cannot be signed', async () => {
@@ -1101,6 +1102,6 @@ describe('client reports (supabase adapter)', () => {
 
     const report = await repos.reports.bySlug(testReadContext(), 'rba-statement-on-monetary-policy-november-2025');
 
-    expect(report).toMatchObject({ format: 'pdf', coverUrl: null });
+    expect(report).toMatchObject({ format: 'pdf', coverUrl: null, coverKind: null });
   });
 });

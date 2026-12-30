@@ -5,7 +5,9 @@ import { createFakeSupabase, type FakeSupabaseClient } from '../../../test/mocks
 const fakeSupabase: FakeSupabaseClient = createFakeSupabase();
 const download = vi.fn();
 const upload = vi.fn();
-const storageFrom = vi.fn((_bucket: string) => ({ download, upload }));
+const remove = vi.fn(async () => ({ error: null }));
+const storageFrom = vi.fn((_bucket: string) => ({ download, upload, remove }));
+const fetchBytes = vi.fn();
 Object.assign(fakeSupabase, { storage: { from: storageFrom } });
 
 vi.mock('@platform/db', () => ({
@@ -14,7 +16,21 @@ vi.mock('@platform/db', () => ({
   },
 }));
 
-const { addReportCovers, coverPathFor, renderCover, COVER_WIDTH, COVER_BUCKET } = await import('./cover.js');
+vi.mock('../../lib/reportWatch/http.js', () => ({
+  fetchBytes: (...args: unknown[]) => fetchBytes(...args),
+}));
+
+const { addReportCovers, coverPathFor, renderCover, shareCover, shareImageAllowed, COVER_WIDTH, COVER_BUCKET } =
+  await import('./cover.js');
+
+/** A plain grey image of the given size, as PNG bytes. */
+async function image(width: number, height: number): Promise<Uint8Array> {
+  const png = await sharp({ create: { width, height, channels: 3, background: '#777777' } }).png().toBuffer();
+  return new Uint8Array(png);
+}
+
+const pageHtml = (src: string) =>
+  new TextEncoder().encode(`<html><head><meta property="og:image" content="${src}"></head><body>x</body></html>`);
 
 /**
  * A one-page A4 PDF with a black band across the top half, built by hand so
@@ -59,7 +75,9 @@ beforeEach(() => {
   fakeSupabase.__responses.clear();
   download.mockReset();
   upload.mockReset();
+  remove.mockClear();
   storageFrom.mockClear();
+  fetchBytes.mockReset();
   upload.mockResolvedValue({ error: null });
 });
 
@@ -142,7 +160,80 @@ describe('addReportCovers', () => {
     expect(storageFrom).not.toHaveBeenCalled();
   });
 
+  it('uses a web page\'s share image, fetched from the publisher, as a share cover', async () => {
+    seed([{ id: 'c1', report_id: 'r1' }], [
+      { id: 'r1', storage_path: 'bis/page.html', file_format: 'html', source_url: 'https://www.bis.org/publ/q.htm', canonical_url: null },
+    ]);
+    fakeSupabase.__setResponses('client_reports', [
+      { data: [{ id: 'c1', report_id: 'r1' }], error: null },
+      { data: [], error: null },
+      { data: null, error: null },
+    ]);
+    download.mockResolvedValue({ data: blob(pageHtml('/img/q2612-cover.jpg')), error: null });
+    fetchBytes.mockResolvedValue({ ok: true, artefact: { bytes: await image(1200, 630), contentType: 'image/png' } });
+
+    await expect(addReportCovers()).resolves.toBe(1);
+
+    expect(fetchBytes).toHaveBeenCalledWith('https://www.bis.org/img/q2612-cover.jpg', expect.any(Number), {
+      Accept: 'image/*',
+    });
+    expect(updates().at(-1)).toMatchObject({
+      cover_path: 'c1.webp',
+      cover_kind: 'share',
+      cover_source_url: 'https://www.bis.org/img/q2612-cover.jpg',
+    });
+  });
+
+  it('treats a share image already on another report as the site\'s default, and uses it for neither', async () => {
+    seed([], []);
+    fakeSupabase.__setResponses('client_reports', [
+      { data: [{ id: 'c2', report_id: 'r2' }], error: null },
+      { data: [{ id: 'c1', cover_path: 'c1.webp' }], error: null },
+      { data: null, error: null },
+      { data: null, error: null },
+    ]);
+    fakeSupabase.__setResponse('reports', {
+      data: [{ id: 'r2', storage_path: 'bis/two.html', file_format: 'html', source_url: 'https://www.bis.org/b.htm', canonical_url: null }],
+      error: null,
+    });
+    download.mockResolvedValue({ data: blob(pageHtml('https://www.bis.org/img/share.jpg')), error: null });
+    fetchBytes.mockResolvedValue({ ok: true, artefact: { bytes: await image(1200, 630), contentType: 'image/jpeg' } });
+
+    await expect(addReportCovers()).resolves.toBe(0);
+
+    expect(upload).not.toHaveBeenCalled();
+    expect(updates()).toEqual([
+      { cover_path: null, cover_kind: null },
+      { cover_checked_at: expect.any(String), cover_source_url: 'https://www.bis.org/img/share.jpg' },
+    ]);
+    expect(remove).toHaveBeenCalledWith(['c1.webp']);
+  });
+
   it('names a cover by its Minute row', () => {
     expect(coverPathFor('abc')).toBe('abc.webp');
+  });
+});
+
+describe('share images', () => {
+  it('are fetched only over https from a named host, and never a logo', () => {
+    expect(shareImageAllowed('https://www.bis.org/img/q.jpg')).toBe(true);
+    expect(shareImageAllowed('http://www.bis.org/img/q.jpg')).toBe(false);
+    expect(shareImageAllowed('https://10.0.0.1/img/q.jpg')).toBe(false);
+    expect(shareImageAllowed('https://localhost/q.jpg')).toBe(false);
+    expect(shareImageAllowed('https://api.railway.internal/q.jpg')).toBe(false);
+    expect(shareImageAllowed('https://user:pw@www.bis.org/q.jpg')).toBe(false);
+    expect(shareImageAllowed('https://www.bis.org:8443/q.jpg')).toBe(false);
+    expect(shareImageAllowed('https://www.bis.org/img/bis-logo.png')).toBe(false);
+    expect(shareImageAllowed('not a url')).toBe(false);
+  });
+
+  it('keep a link-preview shape and drop a square or small image', async () => {
+    const cover = await shareCover(await image(1200, 630));
+    expect(cover).not.toBeNull();
+    expect((await sharp(Buffer.from(cover!)).metadata()).width).toBe(COVER_WIDTH);
+
+    await expect(shareCover(await image(600, 600))).resolves.toBeNull();
+    await expect(shareCover(await image(300, 160))).resolves.toBeNull();
+    await expect(shareCover(new TextEncoder().encode('not an image'))).resolves.toBeNull();
   });
 });

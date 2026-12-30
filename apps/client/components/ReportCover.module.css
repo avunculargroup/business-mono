@@ -20,6 +20,18 @@
   --cover-width: 56px;
 }
 
+/* A share image runs edge to edge across the top of the drawn page, in the
+   1.91:1 shape link previews use, with the publisher and title under it. */
+.band {
+  display: block;
+  flex: none;
+  width: calc(100% + var(--cover-width) * 0.18);
+  margin: calc(var(--cover-width) * -0.09) calc(var(--cover-width) * -0.09) calc(var(--cover-width) * 0.02);
+  aspect-ratio: 1.91 / 1;
+  object-fit: cover;
+  background: var(--color-surface-subtle);
+}
+
 /* The rendered page fills the frame edge to edge, top first. */
 .page {
   padding: 0;

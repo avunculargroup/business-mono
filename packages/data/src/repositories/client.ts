@@ -686,10 +686,13 @@ export interface ClientReport {
   summary: string;
   keyPoints: string[];
   /**
-   * A short-lived link to a picture of page one, for a PDF whose page rendered.
-   * Null for a web page or a PDF without one, which get the drawn cover.
+   * A short-lived link to the report's picture, or null for the drawn cover
+   * alone. `coverKind` says which picture: `page` is page one of a PDF and
+   * fills the cover; `share` is the image a web page names for link previews
+   * and sits at the top of the drawn cover.
    */
   coverUrl: string | null;
+  coverKind: 'page' | 'share' | null;
 }
 
 export interface ClientReportRepository {

@@ -1403,6 +1403,7 @@ type ReportRow = {
   summary: string;
   key_points: string[] | null;
   cover_path: string | null;
+  cover_kind: string | null;
 };
 
 /** Published in Minute on or before `asOf`. Compared as times, not strings. */
@@ -1412,7 +1413,7 @@ function addedBy(report: ClientReport, asOf: Date): boolean {
 }
 
 const REPORT_COLUMNS =
-  'slug, title, publisher_name, report_kind, published_on, published_at, source_url, file_format, page_count, summary, key_points, cover_path';
+  'slug, title, publisher_name, report_kind, published_on, published_at, source_url, file_format, page_count, summary, key_points, cover_path, cover_kind';
 
 /** The private bucket report watch writes page-one covers to. */
 const COVER_BUCKET = 'report-covers';
@@ -1421,6 +1422,7 @@ const COVER_BUCKET = 'report-covers';
 const COVER_URL_SECONDS = 60 * 60;
 
 function toClientReport(row: ReportRow, coverUrl: string | null = null): ClientReport {
+  const coverKind = coverUrl && (row.cover_kind === 'page' || row.cover_kind === 'share') ? row.cover_kind : null;
   return {
     slug: row.slug,
     title: row.title,
@@ -1433,7 +1435,8 @@ function toClientReport(row: ReportRow, coverUrl: string | null = null): ClientR
     pageCount: row.page_count,
     summary: row.summary,
     keyPoints: row.key_points ?? [],
-    coverUrl,
+    coverUrl: coverKind ? coverUrl : null,
+    coverKind,
   };
 }
 
