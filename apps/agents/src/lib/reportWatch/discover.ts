@@ -27,6 +27,9 @@ import type { DiscoveredCandidate, FilingMeta } from './types.js';
 
 const log = createLogger('report-watch-discover');
 
+/** url_hash values per lookup, so the request URL stays within the API's limit. */
+const LOOKUP_BATCH = 100;
+
 /** The subset of a news_sources row discovery needs. */
 export interface ReportWatchSource {
   id: string;
@@ -156,17 +159,30 @@ async function persistCandidates(
 ): Promise<{ newCount: number; settled: Set<string> }> {
   if (candidates.length === 0) return { newCount: 0, settled: new Set() };
 
+  // Looked up in batches. One `in` filter over a large index page (Galaxy lists
+  // ~600 links) makes a request URL too long for the API, the lookup comes back
+  // empty, and every known row is then saved as fresh with `status: 'new'`,
+  // which put already-acquired reports back in the queue on every run.
   const hashes = candidates.map((c) => c.urlHash);
-  const { data: existing } = await reportDb
-    .from('report_candidates')
-    .select<{ url_hash: string; status?: string | null }>('url_hash, status')
-    .eq('source_id', sourceId)
-    .in('url_hash', hashes);
-  const known = new Set((existing ?? []).map((r) => r.url_hash));
+  const existing: Array<{ url_hash: string; status?: string | null }> = [];
+  for (let i = 0; i < hashes.length; i += LOOKUP_BATCH) {
+    const { data, error } = await reportDb
+      .from('report_candidates')
+      .select<{ url_hash: string; status?: string | null }>('url_hash, status')
+      .eq('source_id', sourceId)
+      .in('url_hash', hashes.slice(i, i + LOOKUP_BATCH));
+    if (error) {
+      // Without knowing which rows exist, a save could reset their status.
+      log.error({ err: error, sourceId }, 'candidate lookup failed');
+      return { newCount: 0, settled: new Set(hashes) };
+    }
+    existing.push(...(data ?? []));
+  }
+  const known = new Set(existing.map((r) => r.url_hash));
   // Rows already worked (acquired, skipped, failed, ...) that must not take a
   // slot in this run's queue.
   const settled = new Set(
-    (existing ?? [])
+    existing
       .filter((r) => r.status != null && r.status !== 'new' && r.status !== 'queued')
       .map((r) => r.url_hash),
   );
