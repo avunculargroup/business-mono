@@ -62,6 +62,7 @@ export {
   LAW_STANDINGS,
   compareHeadlines,
   compareLawItems,
+  compareReports,
 } from './repositories/client';
 export type {
   AbsentFact,
@@ -77,6 +78,8 @@ export type {
   ClientGlossaryRepository,
   ClientIndicatorRepository,
   ClientLawRepository,
+  ClientReport,
+  ClientReportRepository,
   ClientLibraryRepository,
   ClientPrepareRepository,
   ClientProvenance,

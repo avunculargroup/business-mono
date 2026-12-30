@@ -1,0 +1,85 @@
+/* A drawn A4 page, in the page's own proportions. White on the cream
+   background with a hairline and the faintest shadow, so it reads as paper. */
+.cover {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--cover-width) * 0.045);
+  width: var(--cover-width);
+  aspect-ratio: 1 / 1.414;
+  box-sizing: border-box;
+  padding: calc(var(--cover-width) * 0.09);
+  overflow: hidden;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 2px;
+  box-shadow: var(--shadow-sm);
+}
+
+.sm {
+  --cover-width: 56px;
+}
+
+.md {
+  --cover-width: 160px;
+}
+
+.lg {
+  --cover-width: 200px;
+}
+
+.publisher {
+  font-size: max(5px, calc(var(--cover-width) * 0.055));
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rule {
+  display: block;
+  height: 1px;
+  background: var(--color-text-primary);
+  opacity: 0.6;
+}
+
+.title {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: max(6px, calc(var(--cover-width) * 0.085));
+  line-height: 1.2;
+  color: var(--color-text-primary);
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--cover-width) * 0.03);
+  margin-top: auto;
+}
+
+.lines span {
+  display: block;
+  height: max(2px, calc(var(--cover-width) * 0.018));
+  border-radius: 1px;
+  background: var(--color-border);
+}
+
+.lines span:nth-child(2) {
+  width: 92%;
+}
+
+.lines span:nth-child(4) {
+  width: 86%;
+}
+
+.lines span:nth-child(5) {
+  width: 70%;
+}

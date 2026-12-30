@@ -547,6 +547,24 @@ export const MODEL_SCOPES: readonly ModelScope[] = [
     fallbackAgent: 'lex',
   },
 
+  // ── Minute reports (client_reports) ────────────────────────────────────────
+  {
+    key: 'report_draft.write',
+    type: 'workflow_step',
+    label: 'Report summary',
+    description: "Charlie writes a Minute report's one-line summary and key points from the report's own text",
+    workflow: 'report_draft',
+    fallbackAgent: 'charlie',
+  },
+  {
+    key: 'report_draft.compliance_check',
+    type: 'workflow_step',
+    label: 'Report summary compliance check',
+    description: "Lex reviews a Minute report's summary and key points for advice risk",
+    workflow: 'report_draft',
+    fallbackAgent: 'lex',
+  },
+
   // ── Report ingestion (report_watch sources) ────────────────────────────────
   // Separate scopes from the shared news steps because the inputs are a
   // different shape: a 40-page institutional PDF, not a 900-word article.
@@ -583,6 +601,7 @@ export const WORKFLOW_LABELS: Record<string, string> = {
   podcast_intel: 'Podcast Intelligence',
   library_answer: 'Ask the Library',
   library_draft: 'Minute Library drafting',
+  report_draft: 'Minute reports',
   market_report: 'Market Report',
   ecosystemScan: 'Ecosystem Signals',
   report_watch: 'Report Ingestion',

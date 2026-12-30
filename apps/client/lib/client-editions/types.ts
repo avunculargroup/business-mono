@@ -18,6 +18,7 @@ export type RouteKey =
   | 'library'
   | 'glossary'
   | 'law'
+  | 'reports'
   | 'prepare'
   | 'account';
 
@@ -30,6 +31,7 @@ export type PageKey =
   | 'library'
   | 'glossary'
   | 'law'
+  | 'reports'
   | 'reference'
   | 'prepare'
   | 'prepareTemplate'
@@ -51,6 +53,7 @@ export type EmptyStateKey =
   | 'libraryNone'
   | 'glossaryNone'
   | 'lawNone'
+  | 'reportsNone'
   | 'prepareNone';
 
 /** Short lines inside a page: notices, section notes and one-line absences. */
@@ -68,7 +71,8 @@ export type NoteKey =
   | 'glossaryLinks'
   | 'glossaryEntry'
   | 'lawEntry'
-  | 'lawSources';
+  | 'lawSources'
+  | 'reportEntry';
 
 /** The Reference hub's groups. Ecosystem went with the Directory. */
 export type ReferenceGroupKey = 'markets' | 'precedent' | 'terms';
@@ -99,7 +103,7 @@ export interface ClientEditionConfig {
   copy: {
     ledes: Readonly<Record<PageKey, string>>;
     /** The Brief's margin rail, keyed by section. */
-    briefMargin: Readonly<Record<'news' | 'report' | 'findings' | 'changes' | 'indicators', string>>;
+    briefMargin: Readonly<Record<'news' | 'reports' | 'report' | 'findings' | 'changes' | 'indicators', string>>;
     /** A past edition's margin: `report` also closes a quiet day. */
     pastEditionMargin: Readonly<Record<'report' | 'findings', string>>;
     /** Reference hub and sub-nav text, keyed by RouteKey. */

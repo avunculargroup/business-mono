@@ -17,7 +17,7 @@ beforeEach(() => {
 });
 
 describe('ReferencePage', () => {
-  it('renders the three groups and the seven sections', async () => {
+  it('renders the three groups and the eight sections', async () => {
     render(await ReferencePage());
 
     for (const group of ['Markets', 'Precedent', 'Terms']) {
@@ -27,6 +27,7 @@ describe('ReferencePage', () => {
       ['Editions', '/editions'],
       ['Indicators', '/indicators'],
       ['Signals', '/signals'],
+      ['Reports', '/reports'],
       ['Register', '/register'],
       ['Library', '/library'],
       ['Law and rulings', '/law'],

@@ -1693,6 +1693,19 @@ CREATE TABLE paywalled_domains (
 --     pending|working|done|failed, error, requested_by, timestamps, completed_at.
 --     One open request an edition. Realtime; briefHeadlinesRerunListener claims it.
 --
+-- CLIENT REPORTS (migration: 20261230120000_client_reports)
+-- Reports in Minute: the Brief's Reports section, /reports and /reports/<slug>.
+--   client_reports(id, report_id UNIQUE SET NULL, slug UNIQUE, title,
+--     publisher_name, report_kind, published_on (publisher's date, when known),
+--     source_url https (the publisher's page, never BTS's copy), file_format
+--     pdf|html, page_count, summary, key_points[], status draft|lex_review|
+--     published|archived, published_at (first publish), Lex review columns as
+--     client_glossary_entries, lex_verdict and copy_flags (the draft step's
+--     checks), timestamps). CHECK: published needs a named Lex review. Client
+--     read: published. Both editions read the same.
+--   trigger client_reports_gate (BEFORE INSERT OR UPDATE): a published row needs
+--     a quotable report with no newer version; stamps published_at.
+--
 -- CLIENT GLOSSARY (migration: 20261227120000_client_glossary)
 -- The terms the Brief links to from the end of each section, at /glossary.
 --   client_glossary_entries(id, slug UNIQUE, term, category indicators|bitcoin|

@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import type { Brief, BriefHeadlines, IndicatorReading, Signal } from '@platform/data';
+import type { Brief, BriefHeadlines, ClientBriefSection, IndicatorReading, Signal } from '@platform/data';
 import { ChangeFigure } from '@/components/ChangeFigure';
 import { EmptyDay } from '@/components/EmptyDay';
 import { BriefFeedback } from '@/components/feedback/BriefFeedback';
 import { EditionSection, FindingList, Masthead, Stated } from '@/components/edition/Edition';
 import { GlossaryChips } from '@/components/edition/GlossaryChips';
 import { InTheNews } from '@/components/edition/InTheNews';
+import { LatestReports } from '@/components/edition/LatestReports';
 import { Freshness } from '@/components/Freshness';
 import { Markdown } from '@/components/Markdown';
 import {
@@ -21,6 +22,7 @@ import { allows } from '@/lib/client-editions';
 import { requireClientEdition } from '@/lib/client-editions/resolve';
 import { glossaryTermsFor } from '@/lib/glossary';
 import { lawEntriesFor } from '@/lib/law';
+import { BRIEF_REPORTS, isNewReport } from '@/lib/reports';
 import { requireClientRepositories, readContext } from '@/lib/repositories';
 import { noteVisit } from '@/lib/usage';
 import { signalLabel } from '@/lib/signals';
@@ -63,13 +65,17 @@ export default async function BriefPage() {
   // without the history behind them.
   // The glossary and law and rulings are niceties on this page: a failed
   // read costs the chips, never the Brief.
-  const [brief, recent, series, headlines, terms, law] = await Promise.all([
+  const [brief, recent, series, headlines, terms, law, reports] = await Promise.all([
     repositories.brief.latest(ctx),
     repositories.brief.recent(ctx, 7),
     repositories.indicators.latest(ctx),
     repositories.brief.headlines(ctx),
     allows(edition, 'glossary') ? repositories.glossary.terms(ctx).catch(() => []) : [],
     allows(edition, 'law') ? repositories.law.entries(ctx, edition.key).catch(() => []) : [],
+    // Reports are a nicety here too: a failed read costs the section.
+    allows(edition, 'reports')
+      ? repositories.reports.list(ctx, { limit: BRIEF_REPORTS }).catch(() => [])
+      : [],
   ]);
 
   const previous = brief ? previousBrief(brief, recent) : null;
@@ -87,6 +93,13 @@ export default async function BriefPage() {
   // In the news comes first and is always shown: every one of its states has
   // a line to say, and a section that vanishes reads as one never there.
   const sections: Array<{ id: SectionId; chip: string }> = [{ id: 'news', chip: 'In the news' }];
+  // The latest reports, whatever day they came: a section that only shows on
+  // a day with something new would read as one that was never there.
+  const now = new Date(ctx.asOf ?? Date.now());
+  if (reports.length > 0) {
+    const fresh = reports.filter((report) => isNewReport(report, now)).length;
+    sections.push({ id: 'reports', chip: fresh > 0 ? `Reports ${fresh} new` : 'Reports' });
+  }
   if (populated) sections.push({ id: 'report', chip: 'Report' });
   if (populated && brief.findings.length > 0) {
     sections.push({ id: 'findings', chip: `Findings ${brief.findings.length}` });
@@ -124,8 +137,11 @@ export default async function BriefPage() {
   // The Brief's one question, if it has one today: a quiet line under one
   // section or a question at its end. Which, and how often, is decided on the
   // device (lib/feedback.ts). Only a published Brief asks.
-  const sectionIds = sections.map((one) => one.id);
-  const ask = (slot: SectionId | 'end') =>
+  // Reports take no feedback line: they are other publishers' work.
+  const sectionIds = sections
+    .map((one) => one.id)
+    .filter((id): id is ClientBriefSection => id !== 'reports');
+  const ask = (slot: ClientBriefSection | 'end') =>
     brief ? <BriefFeedback briefId={brief.id} sections={sectionIds} slot={slot} /> : null;
 
   const date = brief ? editionDate(brief.publishedAt) : null;
@@ -150,6 +166,12 @@ export default async function BriefPage() {
         <GlossaryChips label="news" chips={glossary.news} law={laws.news} />
         {ask('news')}
       </EditionSection>
+
+      {reports.length > 0 ? (
+        <EditionSection id="reports" number={number('reports')} label="Reports" margin={rail.reports}>
+          <LatestReports reports={reports} now={now} />
+        </EditionSection>
+      ) : null}
 
       {brief === null ? (
         <EmptyDay headline={empty.briefNone.headline} detail={empty.briefNone.detail} />
@@ -215,7 +237,7 @@ export default async function BriefPage() {
   );
 }
 
-type SectionId = 'news' | 'report' | 'findings' | 'changes' | 'indicators';
+type SectionId = 'news' | 'reports' | 'report' | 'findings' | 'changes' | 'indicators';
 
 /** What In the news shows in words: its titles, and the quote when there is one. */
 function newsTexts(headlines: Extract<BriefHeadlines, { state: 'populated' }>): string[] {

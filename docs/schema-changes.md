@@ -6,6 +6,17 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-30 — Reports in Minute
+
+`20261230120000_client_reports.sql` adds `client_reports`: one row per report a subscriber can read
+in Minute, with BTS's summary and key points and a link to the publisher's own page. Minute never
+serves BTS's stored copy, so the table has no file column. Rows are drafted at the end of a report
+watch run (Charlie writes, Lex checks) and wait as `lex_review` on `/compliance`.
+`client_reports_gate` refuses to publish a row unless its report is `quotable` and current, and
+stamps `published_at` the first time, which is what the Brief's "latest" and "New" read. Also adds
+`reports` to `client_section_visits_section_check` and counts it as a reference day in
+`v_client_usage`.
+
 ## 2026-12-30 — Run Lex again on Brief headlines
 
 `20261230090000_brief_headline_rerun_requests.sql` adds `brief_headline_rerun_requests`, a

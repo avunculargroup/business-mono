@@ -14,7 +14,7 @@ import { LibrarySections, type LibrarySectionRow } from './LibrarySections';
 import { toDraftChecks } from '@/lib/compliance/draftChecks';
 import { GlossaryEntries, type GlossaryEntryRow } from './GlossaryEntries';
 import { LawEntries, type LawEntryRow } from './LawEntries';
-import type { LibraryPreviewEntry } from './GlossaryPreview';
+import type { LibraryPreviewEntry, ReportPreviewEntry } from './GlossaryPreview';
 import styles from './compliance.module.css';
 
 /**
@@ -128,6 +128,23 @@ type LawSourceRecord = {
   sort_order: number;
 };
 
+type ReportRecord = {
+  id: string;
+  slug: string;
+  title: string;
+  publisher_name: string;
+  report_kind: string;
+  published_on: string | null;
+  source_url: string;
+  summary: string;
+  key_points: string[] | null;
+  status: string;
+  lex_reviewed_at: string | null;
+  review_due_date: string | null;
+  lex_verdict: unknown;
+  copy_flags: unknown;
+};
+
 type LibrarySectionRecord = {
   id: string;
   key: string;
@@ -166,6 +183,7 @@ export default async function CompliancePage() {
     law,
     lawSources,
     libraryBriefs,
+    reports,
   ] = await Promise.all([
     supabase
       .from('prepare_templates')
@@ -217,6 +235,12 @@ export default async function CompliancePage() {
       .from('client_library_briefs')
       .select('id, section_id, title, status, error, created_at')
       .in('status', ['pending', 'drafting', 'failed']),
+    // Reports the draft step wrote, each waiting for a founder.
+    supabase
+      .from('client_reports')
+      .select(
+        'id, slug, title, publisher_name, report_kind, published_on, source_url, summary, key_points, status, lex_reviewed_at, review_due_date, lex_verdict, copy_flags',
+      ),
   ]);
 
   const generationRows = ((generations.data ?? []) as Array<{
@@ -247,6 +271,10 @@ export default async function CompliancePage() {
   );
   const lawSourceRows = ((lawSources.data ?? []) as LawSourceRecord[]).sort(
     (a, b) => Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order,
+  );
+
+  const reportRows = ((reports.data ?? []) as ReportRecord[]).sort((a, b) =>
+    a.title.localeCompare(b.title),
   );
 
   const items: QueueItem[] = [
@@ -280,7 +308,30 @@ export default async function CompliancePage() {
       detail: `Law and rulings · ${row.citation}`,
       body: row.body,
     })),
+    // No body: the summary is read in its preview, and a report is not edited
+    // here. One that reads wrong is left unpublished.
+    ...reportRows.map((row) => ({
+      ...toReviewable(row),
+      kind: 'report' as const,
+      detail: `Report · ${row.publisher_name}`,
+      checks: toDraftChecks({ lex_verdict: row.lex_verdict, copy_flags: row.copy_flags }),
+    })),
   ];
+
+  const reportPreviews: Record<string, ReportPreviewEntry> = Object.fromEntries(
+    reportRows.map((row) => [
+      row.id,
+      {
+        title: row.title,
+        publisherName: row.publisher_name,
+        kind: row.report_kind,
+        publishedOn: row.published_on,
+        sourceUrl: row.source_url,
+        summary: row.summary,
+        keyPoints: row.key_points ?? [],
+      },
+    ]),
+  );
 
   const lawEntries: LawEntryRow[] = lawRows.map((row) => ({
     id: row.id,
@@ -394,6 +445,7 @@ export default async function CompliancePage() {
     ?? law.error?.message
     ?? lawSources.error?.message
     ?? libraryBriefs.error?.message
+    ?? reports.error?.message
     ?? profileRow.error?.message
     ?? null;
 
@@ -524,6 +576,7 @@ export default async function CompliancePage() {
           live={live}
           glossary={Object.fromEntries(glossaryEntries.map((entry) => [entry.id, entry]))}
           library={libraryPreviews}
+          reports={reportPreviews}
         />
       </div>
     </>

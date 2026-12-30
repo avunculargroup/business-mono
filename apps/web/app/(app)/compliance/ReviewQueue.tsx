@@ -12,8 +12,10 @@ import {
   GlossaryPreview,
   LibraryPreview,
   ReadEntryButton,
+  ReportPreview,
   type GlossaryPreviewEntry,
   type LibraryPreviewEntry,
+  type ReportPreviewEntry,
 } from './GlossaryPreview';
 import {
   daysUntilReview,
@@ -44,6 +46,8 @@ interface Props {
   glossary?: Record<string, GlossaryPreviewEntry>;
   /** Library entries by id, for the same reason. */
   library?: Record<string, LibraryPreviewEntry>;
+  /** Reports by id, for the same reason. */
+  reports?: Record<string, ReportPreviewEntry>;
 }
 
 /** A year out. A default, not a rule — the field is editable and required. */
@@ -53,17 +57,20 @@ function defaultDueDate(): string {
   return date.toISOString().slice(0, 10);
 }
 
-export function ReviewQueue({ awaiting, live, glossary = {}, library = {} }: Props) {
+export function ReviewQueue({ awaiting, live, glossary = {}, library = {}, reports = {} }: Props) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [readingId, setReadingId] = useState<string | null>(null);
 
   const hasPreview = (item: QueueItem) =>
     (item.kind === 'glossary' && glossary[item.id] !== undefined)
-    || (item.kind === 'library' && library[item.id] !== undefined);
+    || (item.kind === 'library' && library[item.id] !== undefined)
+    || (item.kind === 'report' && reports[item.id] !== undefined);
   const previewFor = (item: QueueItem) =>
     item.kind === 'glossary' ? (
       <GlossaryPreview entry={glossary[item.id]!} />
+    ) : item.kind === 'report' ? (
+      <ReportPreview entry={reports[item.id]!} />
     ) : (
       <LibraryPreview entry={library[item.id]!} />
     );

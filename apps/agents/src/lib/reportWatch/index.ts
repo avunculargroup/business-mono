@@ -33,6 +33,7 @@ import { RobotsCache } from './robots.js';
 import { extractReport } from './extract/index.js';
 import { persistReport } from './persistReport.js';
 import { reportToNewsItem } from './toNewsItem.js';
+import { draftClientReports } from '../../workflows/reportDraft/index.js';
 import { retryFeedHandoff } from './feedRetry.js';
 import {
   markAcquired,
@@ -361,6 +362,10 @@ export async function runReportWatchScan(
     // Reports stored on an earlier run that never reached the feed.
     result.news_items_created += await retryFeedHandoff(routineId, now);
 
+    // Minute rows for quotable reports, each waiting for a founder on
+    // /compliance. Never throws: a drafting failure costs the drafts only.
+    const minuteDrafts = await draftClientReports();
+
     log.info(
       {
         sources: result.sources_scanned,
@@ -371,6 +376,7 @@ export async function runReportWatchScan(
         blocked: result.reports_blocked,
         segments: result.segments_embedded,
         registered: result.documents_registered,
+        minuteDrafts,
       },
       'report watch scan complete',
     );

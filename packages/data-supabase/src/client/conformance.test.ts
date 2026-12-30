@@ -100,6 +100,46 @@ const LAW_SOURCE_ROWS = [
 ];
 
 /**
+ * Three published reports, a draft, and one published after the test's
+ * as-at date. Stored out of order so the adapter's sort is what the contract
+ * case sees; the draft and the later one are what the filters have to drop.
+ */
+const CLIENT_REPORT_ROWS = [
+  {
+    slug: 'bis-quarterly-review-december-2025', title: 'BIS Quarterly Review, December 2025',
+    publisher_name: 'Bank for International Settlements', report_kind: 'Quarterly review',
+    published_on: '2025-12-08', published_at: '2025-12-09T01:00:00+00:00',
+    source_url: 'https://www.bis.org/publ/qtrpdf/r_qt2512.htm', file_format: 'html', page_count: null,
+    summary: 'Real yields rose in major economies.', key_points: ['Real yields rose.'], status: 'published',
+  },
+  {
+    slug: 'rba-statement-on-monetary-policy-november-2025', title: 'Statement on Monetary Policy, November 2025',
+    publisher_name: 'Reserve Bank of Australia', report_kind: 'Statement',
+    published_on: '2025-11-04', published_at: '2025-12-20T02:00:00+00:00',
+    source_url: 'https://www.rba.gov.au/publications/smp/2025/nov/', file_format: 'pdf', page_count: 64,
+    summary: 'The RBA set out its outlook.', key_points: [], status: 'published',
+  },
+  {
+    slug: 'feds-note-productivity', title: 'When productivity booms, do interest rates rise?',
+    publisher_name: 'Federal Reserve Board', report_kind: 'FEDS Note',
+    published_on: null, published_at: '2025-12-15T00:00:00+00:00',
+    source_url: 'https://www.federalreserve.gov/econres/notes/feds-notes/example.html', file_format: 'html',
+    page_count: null, summary: 'What past productivity booms did to rates.', key_points: [], status: 'published',
+  },
+  {
+    slug: 'draft-report', title: 'A draft', publisher_name: 'Publisher', report_kind: 'Report',
+    published_on: null, published_at: null, source_url: 'https://example.invalid/draft', file_format: 'html',
+    page_count: null, summary: 'Draft.', key_points: [], status: 'lex_review',
+  },
+  {
+    slug: 'after-as-at', title: 'Published after the as-at date', publisher_name: 'Publisher',
+    report_kind: 'Report', published_on: null, published_at: '2026-02-01T00:00:00+00:00',
+    source_url: 'https://example.invalid/later', file_format: 'html', page_count: null,
+    summary: 'Later.', key_points: [], status: 'published',
+  },
+];
+
+/**
  * The newest day of `v_btc_trend`, where 90-day realised volatility is derived.
  *
  * This fixture used to carry an onchain indicator keyed `realised_vol_90d` with
@@ -385,6 +425,7 @@ function seed(
   client.__setDataset('client_glossary_links', GLOSSARY_LINK_ROWS);
   client.__setDataset('client_law_entries', LAW_ROWS);
   client.__setDataset('client_law_sources', LAW_SOURCE_ROWS);
+  client.__setDataset('client_reports', CLIENT_REPORT_ROWS);
   client.__setResponse('prepare_templates', {
     data: TEMPLATE_ROWS.filter(
       (row) => row.client_type === 'both' || row.client_type === clientType,
@@ -999,5 +1040,31 @@ describe('client law and rulings (supabase adapter)', () => {
     const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
 
     await expect(repos.law.entry(testReadContext(), 'draft-entry')).resolves.toBeNull();
+  });
+});
+
+describe('client reports (supabase adapter)', () => {
+  it('lists published reports up to the as-at date, newest first', async () => {
+    const client = createFakeSupabase();
+    seed(client, true);
+    const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
+
+    const reports = await repos.reports.list(testReadContext());
+
+    expect(reports.map((report) => report.slug)).toEqual([
+      'rba-statement-on-monetary-policy-november-2025',
+      'feds-note-productivity',
+      'bis-quarterly-review-december-2025',
+    ]);
+    expect(reports[0]).toMatchObject({ format: 'pdf', pageCount: 64, kind: 'Statement' });
+  });
+
+  it('serves no draft and nothing published after the as-at date', async () => {
+    const client = createFakeSupabase();
+    seed(client, true);
+    const repos = createClientRepositories(client as unknown as ClientSupabaseClient, principal);
+
+    await expect(repos.reports.bySlug(testReadContext(), 'draft-report')).resolves.toBeNull();
+    await expect(repos.reports.bySlug(testReadContext(), 'after-as-at')).resolves.toBeNull();
   });
 });

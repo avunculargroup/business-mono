@@ -76,6 +76,7 @@ Register corporate-only. See [the client edition config spec](../../docs/feature
 | `/indicators` | Macro and on-chain series, as reference data |
 | `/register` · `/register/[slug]` | Precedent research. Implementation facts only, each row citable into a pack. Corporate edition only |
 | `/library` | Reference layer, sectioned by `client_type` |
+| `/reports` · `/reports/[slug]` | Reports and papers from central banks, regulators and research firms: the latest set apart, the rest as covers by month, filterable by publisher; one report with BTS's summary and key points and a link to the publisher's page. The Brief shows the latest five after In the news, each marked New for two days. Both editions |
 | `/glossary` · `/glossary/[slug]` | The terms the Brief uses, A to Z; one entry with its approved explainer links. Each Brief section ends with chips to the terms it uses (`lib/glossary.ts`). Both editions |
 | `/law` · `/law/[slug]` | Legislation, ATO rulings and court decisions, each with its standing and official sources; `?kind=` narrows the list. Brief chips link entries by alias (`lib/law.ts`), and an entry can be cited in a pack. Both editions, each seeing `both` or its own entries |
 | `/prepare` · `/prepare/[slug]` | Board papers, trustee minutes, auditor evidence packs |
