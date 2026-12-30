@@ -71,6 +71,13 @@ export interface IngestNewsItemInput {
   rubricScopeKey?: string;
   /** Set when the HTML or Jina cap cut the body (news_items.body_truncated). */
   bodyTruncated?: boolean;
+  /**
+   * The publisher's own document (report watch), not a newsletter or article
+   * about it. A close semantic match does not drop it: a newsletter that cites a
+   * report must not stop the report itself reaching the feed. The match is kept
+   * in rex_metadata.similar_item instead.
+   */
+  primarySource?: boolean;
 }
 
 export type IngestStatus = 'inserted' | 'duplicate' | 'failed';
@@ -81,6 +88,8 @@ export interface IngestNewsItemResult {
   relevanceScore?: number | null;
   scoringFailed?: boolean;
   reason?: string;
+  /** The existing item a semantic duplicate matched. */
+  matchedId?: string;
 }
 
 const EXTRACTION_FLAG_NOTES: Record<string, string> = {
@@ -138,6 +147,7 @@ export async function ingestNewsItem(input: IngestNewsItemInput): Promise<Ingest
 
   // 4. semantic dedup + novelty neighbours in one vector search.
   let similar: SimilarItem[] = [];
+  let similarItem: { id: string | null; title: string; similarity: number } | null = null;
   if (embedding) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: near } = await (supabase.rpc as any)('vector_search_news', {
@@ -147,9 +157,12 @@ export async function ingestNewsItem(input: IngestNewsItemInput): Promise<Ingest
       filter_category: null,
       filter_days: SIMILAR_LOOKBACK_DAYS,
     });
-    const rows = (near ?? []) as Array<{ title: string; summary: string | null; similarity: number; published_at: string | null }>;
+    const rows = (near ?? []) as Array<{ id?: string; title: string; summary: string | null; similarity: number; published_at: string | null }>;
     if (rows.length > 0 && rows[0].similarity >= SEMANTIC_DEDUP_THRESHOLD) {
-      return { status: 'duplicate', reason: 'semantic' };
+      if (!input.primarySource) {
+        return { status: 'duplicate', reason: 'semantic', matchedId: rows[0].id };
+      }
+      similarItem = { id: rows[0].id ?? null, title: rows[0].title, similarity: rows[0].similarity };
     }
     similar = rows.map((r) => ({
       title: r.title,
@@ -172,7 +185,10 @@ export async function ingestNewsItem(input: IngestNewsItemInput): Promise<Ingest
   const flags = input.extractionFlags ?? [];
   const flagNote = flags.length > 0 ? `Extraction: ${flags.map((f) => EXTRACTION_FLAG_NOTES[f] ?? f).join(' ')}` : null;
   const curatorNotes = [scored?.suggestedCuratorNotes, flagNote].filter(Boolean).join('\n\n') || null;
-  const flagMeta = flags.length > 0 ? { extraction_flags: flags, needs_human_review: true } : {};
+  const flagMeta = {
+    ...(flags.length > 0 ? { extraction_flags: flags, needs_human_review: true } : {}),
+    ...(similarItem ? { similar_item: similarItem } : {}),
+  };
 
   // 6. persist. news_items gained source_id/ingestion_ref/rubric columns in
   // 20260617000000; the generated types lag until post-migration regen, so the

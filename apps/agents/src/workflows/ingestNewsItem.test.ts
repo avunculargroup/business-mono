@@ -128,6 +128,37 @@ describe('ingestNewsItem', () => {
     expect(insertedRows).toHaveLength(0);
   });
 
+  it("keeps a publisher's own report that matches a newsletter item, noting the match", async () => {
+    responseQueue = [
+      { data: [], error: null },               // ingestion_ref miss
+      { data: [], error: null },               // url miss
+      { data: { id: 'news-2' }, error: null }, // insert .select().single()
+    ];
+    rpcMock.mockResolvedValue({
+      data: [{ id: 'tftc-1', title: 'The case for a 10% bitcoin allocation', summary: 's', similarity: 0.93, published_at: null }],
+      error: null,
+    });
+    scoreMock.mockResolvedValue(SCORED);
+    const res = await ingestNewsItem({ ...baseInput(), primarySource: true });
+    expect(res.status).toBe('inserted');
+    expect(insertedRows).toHaveLength(1);
+    expect((insertedRows[0]!.rex_metadata as Record<string, unknown>).similar_item).toEqual({
+      id: 'tftc-1',
+      title: 'The case for a 10% bitcoin allocation',
+      similarity: 0.93,
+    });
+  });
+
+  it('names the matched item when it drops a semantic duplicate', async () => {
+    responseQueue = [
+      { data: [], error: null },
+      { data: [], error: null },
+    ];
+    rpcMock.mockResolvedValue({ data: [{ id: 'n-9', title: 'Same', summary: 's', similarity: 0.9, published_at: null }], error: null });
+    const res = await ingestNewsItem(baseInput());
+    expect(res).toEqual({ status: 'duplicate', reason: 'semantic', matchedId: 'n-9' });
+  });
+
   it('inserts a scored item and persists the rubric output', async () => {
     responseQueue = [
       { data: [], error: null },                 // ingestion_ref miss
