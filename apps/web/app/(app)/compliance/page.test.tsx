@@ -90,6 +90,7 @@ vi.mock('./ReviewQueue', () => ({
     live,
     glossary = {},
     library = {},
+    children,
   }: {
     awaiting: Array<{ slug: string; kind: string; checks?: { lex: { passes: boolean } | null } | null }>;
     live: Array<{ slug: string }>;
@@ -98,7 +99,10 @@ vi.mock('./ReviewQueue', () => ({
       { summary: string; related: Array<{ slug: string; term: string | null; status: string | null }> }
     >;
     library?: Record<string, { sectionTitle: string; references: string[] }>;
+    // The Setup tab's sections, rendered so their stubs can be asserted on.
+    children?: React.ReactNode;
   }) => (
+    <>
     <div
       data-testid="queue"
       data-awaiting={awaiting.map((i) => `${i.kind}:${i.slug}`).join(',')}
@@ -116,6 +120,8 @@ vi.mock('./ReviewQueue', () => ({
         )
         .join(',')}
     />
+    {children}
+    </>
   ),
 }));
 
