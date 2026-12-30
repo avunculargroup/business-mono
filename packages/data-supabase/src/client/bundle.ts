@@ -10,6 +10,7 @@ import {
   createClientLibraryRepository,
   createClientPrepareRepository,
   createClientRegisterRepository,
+  createClientReportRepository,
   createClientSessionRepository,
   createClientSignalRepository,
 } from './repositories';
@@ -42,6 +43,7 @@ export function createClientRepositories(
     library: createClientLibraryRepository(adapter),
     glossary: createClientGlossaryRepository(adapter),
     law: createClientLawRepository(adapter),
+    reports: createClientReportRepository(adapter),
     prepare: createClientPrepareRepository(adapter),
     compliance: createClientComplianceRepository(adapter),
     account: createClientAccountRepository(adapter),

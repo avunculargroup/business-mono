@@ -10,7 +10,18 @@ import { SHARED_COPY } from './shared';
 export const SMSF: ClientEditionConfig = {
   key: 'smsf',
   name: 'SMSF',
-  routes: ['brief', 'editions', 'indicators', 'signals', 'library', 'glossary', 'law', 'prepare', 'account'],
+  routes: [
+    'brief',
+    'editions',
+    'indicators',
+    'signals',
+    'library',
+    'glossary',
+    'law',
+    'reports',
+    'prepare',
+    'account',
+  ],
   // A trustee cares first about whether a provider is still on the register,
   // whether its reserves are still being attested and whether it is closing a
   // service. Ordering only: the whole feed is shown.

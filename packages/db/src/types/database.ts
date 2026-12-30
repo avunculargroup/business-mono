@@ -2063,6 +2063,100 @@ export type Database = {
         }
         Relationships: []
       }
+      client_reports: {
+        Row: {
+          copy_flags: Json | null
+          created_at: string
+          file_format: string
+          id: string
+          key_points: string[]
+          last_reviewed_at: string | null
+          lex_notes: string | null
+          lex_reviewed_at: string | null
+          lex_reviewed_by: string | null
+          lex_verdict: Json | null
+          page_count: number | null
+          published_at: string | null
+          published_on: string | null
+          publisher_name: string
+          report_id: string | null
+          report_kind: string
+          review_due_date: string | null
+          slug: string
+          source_url: string
+          status: string
+          summary: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          copy_flags?: Json | null
+          created_at?: string
+          file_format: string
+          id?: string
+          key_points?: string[]
+          last_reviewed_at?: string | null
+          lex_notes?: string | null
+          lex_reviewed_at?: string | null
+          lex_reviewed_by?: string | null
+          lex_verdict?: Json | null
+          page_count?: number | null
+          published_at?: string | null
+          published_on?: string | null
+          publisher_name: string
+          report_id?: string | null
+          report_kind?: string
+          review_due_date?: string | null
+          slug: string
+          source_url: string
+          status?: string
+          summary: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          copy_flags?: Json | null
+          created_at?: string
+          file_format?: string
+          id?: string
+          key_points?: string[]
+          last_reviewed_at?: string | null
+          lex_notes?: string | null
+          lex_reviewed_at?: string | null
+          lex_reviewed_by?: string | null
+          lex_verdict?: Json | null
+          page_count?: number | null
+          published_at?: string | null
+          published_on?: string | null
+          publisher_name?: string
+          report_id?: string | null
+          report_kind?: string
+          review_due_date?: string | null
+          slug?: string
+          source_url?: string
+          status?: string
+          summary?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_reports_lex_reviewed_by_fkey"
+            columns: ["lex_reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_reports_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: true
+            referencedRelation: "reports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       client_section_visits: {
         Row: {
           account_id: string

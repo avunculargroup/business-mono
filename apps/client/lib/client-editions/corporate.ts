@@ -14,6 +14,7 @@ export const CORPORATE: ClientEditionConfig = {
     'library',
     'glossary',
     'law',
+    'reports',
     'prepare',
     'account',
   ],

@@ -659,6 +659,56 @@ export function compareLawItems(
 }
 
 // ============================================================
+// Reports
+// ============================================================
+
+/**
+ * One report another publisher released, as Minute shows it.
+ *
+ * The summary and key points are BTS's words, reviewed by Lex: what the report
+ * says, never what a reader should do. `sourceUrl` is the publisher's own page.
+ * Minute never serves BTS's stored copy of a report, so no field here points
+ * at one.
+ */
+export interface ClientReport {
+  slug: string;
+  title: string;
+  publisherName: string;
+  /** What the publisher calls it: 'Quarterly review', 'FEDS Note'. */
+  kind: string;
+  /** The publisher's date (`YYYY-MM-DD`), when it gave one. */
+  publishedOn: string | null;
+  /** When the report was published in Minute. "Latest" and "New" read this. */
+  addedAt: string;
+  sourceUrl: string;
+  format: 'pdf' | 'html';
+  pageCount: number | null;
+  summary: string;
+  keyPoints: string[];
+}
+
+export interface ClientReportRepository {
+  /**
+   * Published reports added on or before `ctx.asOf`, newest added first, then
+   * by title so equal times sort the same way every render. `limit` caps the
+   * count: the Brief shows only the latest few.
+   */
+  list(ctx: ReadContext, opts?: { limit?: number }): Promise<ClientReport[]>;
+  /** One published report, or null. */
+  bySlug(ctx: ReadContext, slug: string): Promise<ClientReport | null>;
+}
+
+/** The order `list` promises, as a comparator both adapters use. */
+export function compareReports(
+  a: Pick<ClientReport, 'addedAt' | 'title'>,
+  b: Pick<ClientReport, 'addedAt' | 'title'>,
+): number {
+  const byTime = b.addedAt.localeCompare(a.addedAt);
+  if (byTime !== 0) return byTime;
+  return a.title.localeCompare(b.title);
+}
+
+// ============================================================
 // Prepare
 // ============================================================
 
@@ -833,6 +883,7 @@ export const CLIENT_SECTIONS = [
   'library',
   'glossary',
   'law',
+  'reports',
   'prepare',
   'account',
 ] as const;
@@ -950,6 +1001,7 @@ export interface ClientDataContext {
   library: ClientLibraryRepository;
   glossary: ClientGlossaryRepository;
   law: ClientLawRepository;
+  reports: ClientReportRepository;
   prepare: ClientPrepareRepository;
   compliance: ClientComplianceRepository;
   account: ClientAccountRepository;
@@ -972,6 +1024,7 @@ export const CLIENT_READ_DOMAINS = [
   'library',
   'glossary',
   'law',
+  'reports',
   'prepare',
   'compliance',
   'account',

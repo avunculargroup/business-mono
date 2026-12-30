@@ -5,6 +5,7 @@ import {
   LAW_KINDS,
   LAW_STANDINGS,
   compareLawItems,
+  compareReports,
   compareHeadlines,
 } from '@platform/data';
 import type {
@@ -17,6 +18,8 @@ import type {
   ClientGlossaryRepository,
   ClientIndicatorRepository,
   ClientLawRepository,
+  ClientReport,
+  ClientReportRepository,
   ClientLibraryRepository,
   ClientPrepareRepository,
   ClientRegisterEntry,
@@ -1379,6 +1382,97 @@ export function createClientLawRepository(adapter: ClientAdapterContext): Client
         lastReviewedAt: row.last_reviewed_at ?? '',
         standingCheckDue: row.standing_check_due,
       };
+    },
+  };
+}
+
+// ============================================================
+// Reports
+// ============================================================
+
+type ReportRow = {
+  slug: string;
+  title: string;
+  publisher_name: string;
+  report_kind: string;
+  published_on: string | null;
+  published_at: string | null;
+  source_url: string;
+  file_format: string;
+  page_count: number | null;
+  summary: string;
+  key_points: string[] | null;
+};
+
+/** Published in Minute on or before `asOf`. Compared as times, not strings. */
+function addedBy(report: ClientReport, asOf: Date): boolean {
+  const added = Date.parse(report.addedAt);
+  return !Number.isNaN(added) && added <= asOf.getTime();
+}
+
+const REPORT_COLUMNS =
+  'slug, title, publisher_name, report_kind, published_on, published_at, source_url, file_format, page_count, summary, key_points';
+
+function toClientReport(row: ReportRow): ClientReport {
+  return {
+    slug: row.slug,
+    title: row.title,
+    publisherName: row.publisher_name,
+    kind: row.report_kind,
+    publishedOn: row.published_on,
+    addedAt: row.published_at ?? '',
+    sourceUrl: row.source_url,
+    format: row.file_format === 'pdf' ? 'pdf' : 'html',
+    pageCount: row.page_count,
+    summary: row.summary,
+    keyPoints: row.key_points ?? [],
+  };
+}
+
+/**
+ * Published reports, newest first.
+ *
+ * RLS serves a subscriber published rows only; the `status` filter repeats it
+ * so a team session reading through this adapter gets the subscriber's view.
+ * The as-at bound and the order are applied in the query and again in code,
+ * where `compareReports` is the one definition of the order.
+ */
+export function createClientReportRepository(adapter: ClientAdapterContext): ClientReportRepository {
+  return {
+    async list(ctx: ReadContext, opts: { limit?: number } = {}): Promise<ClientReport[]> {
+      await requireDisclosure(adapter);
+
+      const asOf = ctx.asOf.toISOString();
+      let query = adapter.client
+        .from('client_reports')
+        .select(REPORT_COLUMNS)
+        .eq('status', 'published')
+        .lte('published_at', asOf)
+        .order('published_at', { ascending: false });
+      if (opts.limit !== undefined) query = query.limit(opts.limit);
+
+      const { data } = await query;
+
+      const reports = ((data ?? []) as ReportRow[])
+        .map(toClientReport)
+        .filter((report) => addedBy(report, ctx.asOf))
+        .sort(compareReports);
+      return opts.limit === undefined ? reports : reports.slice(0, opts.limit);
+    },
+
+    async bySlug(ctx: ReadContext, slug: string): Promise<ClientReport | null> {
+      await requireDisclosure(adapter);
+
+      const { data: row } = await adapter.client
+        .from('client_reports')
+        .select(REPORT_COLUMNS)
+        .eq('status', 'published')
+        .eq('slug', slug)
+        .maybeSingle();
+
+      if (!row) return null;
+      const report = toClientReport(row as ReportRow);
+      return addedBy(report, ctx.asOf) ? report : null;
     },
   };
 }

@@ -3,6 +3,7 @@ import type {
   BriefHeadline,
   BriefQuote,
   ClientRegisterEntry,
+  ClientReport,
   ClientSubscription,
   ComplianceDocument,
   CompanyIdentity,
@@ -422,6 +423,59 @@ export function registerEntries(anchor: Date): ClientRegisterEntry[] {
           basis: 'reported',
         },
       ],
+    },
+  ];
+}
+
+/**
+ * Reports, newest published first in the order the adapter sorts them. The
+ * newest is less than a day old, so the Brief has one to mark as new; the
+ * oldest is a PDF with a page count, so the page has both formats to show.
+ */
+export function reportEntries(anchor: Date): ClientReport[] {
+  return [
+    {
+      slug: 'quarterly-review-of-markets',
+      title: 'Quarterly review of markets',
+      publisherName: 'Bank for International Settlements',
+      kind: 'Quarterly review',
+      publishedOn: onDate(anchor, -1),
+      addedAt: at(anchor, -0.5),
+      sourceUrl: 'https://example.invalid/quarterly-review',
+      format: 'html',
+      pageCount: null,
+      summary: 'Real yields rose in major economies over the quarter, and borrowing costs rose with them.',
+      keyPoints: [
+        'Inflation picked up again in major advanced economies.',
+        'Markets priced in tighter monetary policy.',
+        'Share prices fell as volatility rose.',
+      ],
+    },
+    {
+      slug: 'business-holdings-of-bitcoin',
+      title: 'Business holdings of bitcoin',
+      publisherName: 'River',
+      kind: 'Research',
+      publishedOn: null,
+      addedAt: at(anchor, -6),
+      sourceUrl: 'https://example.invalid/business-holdings',
+      format: 'html',
+      pageCount: null,
+      summary: 'Businesses hold a growing share of all bitcoin, River estimates, though they bought more slowly this year.',
+      keyPoints: ['Businesses were the largest buyers for a second year.'],
+    },
+    {
+      slug: 'statement-on-monetary-policy',
+      title: 'Statement on Monetary Policy',
+      publisherName: 'Reserve Bank of Australia',
+      kind: 'Statement',
+      publishedOn: onDate(anchor, -30),
+      addedAt: at(anchor, -29),
+      sourceUrl: 'https://example.invalid/statement-on-monetary-policy',
+      format: 'pdf',
+      pageCount: 64,
+      summary: 'The Reserve Bank set out its outlook for inflation, growth and the cash rate.',
+      keyPoints: [],
     },
   ];
 }

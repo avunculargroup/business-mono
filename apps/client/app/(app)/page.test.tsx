@@ -209,11 +209,12 @@ describe('BriefPage as an edition', () => {
     withBriefs(latest, [prior]);
     render(await BriefPage());
 
-    // No findings, so What changed is the third section, not the fourth.
+    // No findings, so What changed is the fourth section, not the fifth.
     expect(screen.getByRole('heading', { name: '01 · In the news' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: '02 · Report' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: '03 · What changed' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: '04 · Indicators' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '02 · Reports' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '03 · Report' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '04 · What changed' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '05 · Indicators' })).toBeInTheDocument();
   });
 
   it('reads What changed since the previous brief, chosen by date not position', async () => {
@@ -507,5 +508,45 @@ describe('BriefPage, In the news', () => {
 
     expect(screen.getByText('Later macro story')).toBeInTheDocument();
     expect(screen.getByText(/2 days ago, expected daily/)).toBeInTheDocument();
+  });
+});
+
+/**
+ * Reports: the latest few, whatever day they came, the newest set apart and
+ * each one new for two days. Other publishers' work, so it takes no feedback
+ * line, and a failed read costs the section and nothing else.
+ */
+describe('BriefPage, Reports', () => {
+  it('shows the latest reports after In the news, the newest first and marked new', async () => {
+    render(await BriefPage());
+
+    const section = screen.getByRole('region', { name: '02 · Reports' });
+    expect(within(section).getByText('Latest report')).toBeInTheDocument();
+    expect(within(section).getByRole('link', { name: 'Quarterly review of markets' })).toHaveAttribute(
+      'href',
+      '/reports/quarterly-review-of-markets',
+    );
+    // The fixture's newest is half a day old; the others are older than two days.
+    expect(within(section).getAllByText('New')).toHaveLength(1);
+    expect(within(section).getByRole('link', { name: /All reports/ })).toHaveAttribute('href', '/reports');
+    expect(screen.getByText(CLIENT_EDITIONS.corporate.copy.briefMargin.reports)).toBeInTheDocument();
+  });
+
+  it('asks for at most five reports', async () => {
+    const list = vi.fn(async () => []);
+    repositories = withEmptyReads(fakeClientRepositories(), { reports: { list } });
+    render(await BriefPage());
+
+    expect(list).toHaveBeenCalledWith(expect.anything(), { limit: 5 });
+  });
+
+  it('shows no Reports section when there are none, or the read fails', async () => {
+    repositories = withEmptyReads(fakeClientRepositories(), {
+      reports: { list: async () => Promise.reject(new Error('down')) },
+    });
+    render(await BriefPage());
+
+    expect(screen.queryByRole('region', { name: /Reports$/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '01 · In the news' })).toBeInTheDocument();
   });
 });

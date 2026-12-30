@@ -4,6 +4,7 @@ import {
   HEADLINES_STALE_AFTER_DAYS,
   compareHeadlines,
   compareLawItems,
+  compareReports,
   type AbsentFact,
   type Brief,
   type ClientAccountRepository,
@@ -13,6 +14,7 @@ import {
   type ClientGlossaryRepository,
   type ClientIndicatorRepository,
   type ClientLawRepository,
+  type ClientReportRepository,
   type ClientLibraryRepository,
   type ClientPrepareRepository,
   type ClientRegisterRepository,
@@ -40,6 +42,7 @@ import {
   indicatorSeries,
   glossaryEntries,
   lawEntries,
+  reportEntries,
   librarySections,
   registerEntries,
   signalRows,
@@ -311,6 +314,19 @@ export function createClientFixtureContext(
     },
   };
 
+  /** Newest first by `compareReports`, as the live adapter sorts. */
+  const reports: ClientReportRepository = {
+    async list(ctx, opts = {}) {
+      gate();
+      const sorted = reportEntries(anchorFor(options, ctx)).sort(compareReports);
+      return opts.limit === undefined ? sorted : sorted.slice(0, opts.limit);
+    },
+    async bySlug(ctx, slug) {
+      gate();
+      return reportEntries(anchorFor(options, ctx)).find((report) => report.slug === slug) ?? null;
+    },
+  };
+
   /**
    * The row's `clientType` wins over the body's, mirroring the live adapter.
    *
@@ -455,6 +471,7 @@ export function createClientFixtureContext(
     library,
     glossary,
     law,
+    reports,
     prepare,
     compliance,
     account,

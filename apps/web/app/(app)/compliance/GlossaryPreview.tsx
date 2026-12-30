@@ -183,3 +183,53 @@ export function ReadEntryButton({ reading, onToggle }: { reading: boolean; onTog
     </button>
   );
 }
+
+export interface ReportPreviewEntry {
+  title: string;
+  publisherName: string;
+  kind: string;
+  publishedOn: string | null;
+  sourceUrl: string;
+  summary: string;
+  keyPoints: string[];
+}
+
+/**
+ * A report's summary and key points the way Minute shows them, with the link
+ * to the publisher's page, so the review is of what a subscriber will read
+ * and the summary can be checked against the report itself.
+ */
+export function ReportPreview({ entry }: { entry: ReportPreviewEntry }) {
+  return (
+    <article className={styles.glossaryPreview} aria-label={`${entry.title}, as it reads in Minute`}>
+      <p className={styles.previewCrumb}>
+        Reports / {entry.publisherName} · {entry.kind}
+        {entry.publishedOn ? ` · ${entry.publishedOn}` : ''}
+      </p>
+      <h4 className={styles.previewTerm}>{entry.title}</h4>
+      <p className={styles.previewSummary}>{entry.summary}</p>
+
+      <section className={styles.previewPart}>
+        <h5 className={styles.previewPartTitle}>Key points</h5>
+        {entry.keyPoints.length === 0 ? (
+          <p className={styles.previewText}>None. The page shows the summary alone.</p>
+        ) : (
+          <ul className={styles.previewList}>
+            {entry.keyPoints.map((point) => (
+              <li key={point}>{point}</li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className={styles.previewPart}>
+        <h5 className={styles.previewPartTitle}>The report</h5>
+        <p className={styles.previewText}>
+          <a href={entry.sourceUrl} target="_blank" rel="noreferrer noopener">
+            Open it on the publisher&apos;s site <ArrowUpRight size={12} strokeWidth={1.5} aria-hidden="true" />
+          </a>
+        </p>
+      </section>
+    </article>
+  );
+}

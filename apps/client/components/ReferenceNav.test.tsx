@@ -29,6 +29,7 @@ describe('ReferenceNav', () => {
       'Editions',
       'Indicators',
       'Signals',
+      'Reports',
       'Register',
       'Library',
       'Law and rulings',

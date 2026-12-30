@@ -24,6 +24,7 @@ import {
   LAW_STANDINGS,
   compareLawItems,
   compareHeadlines,
+  compareReports,
   type ClientDataContext,
   type ClientReadDomain,
   type ClientType,
@@ -493,6 +494,33 @@ export function describeClientContract(adapter: ClientAdapterUnderTest): void {
     );
 
     // --------------------------------------------------------
+    // Reports — not one of the bundle's eight assertions. The order, the
+    // limit, the round trip and the publisher link are properties of the
+    // contract, so both adapters answer them.
+    // --------------------------------------------------------
+    it('lists reports newest added first, each readable and linked to its publisher', async () => {
+      const ctx = await adapter.createContext('corporate');
+      const read = testReadContext();
+
+      const reports = await ctx.reports.list(read);
+      expect(reports.length).toBeGreaterThan(1);
+      expect(reports).toEqual([...reports].sort(compareReports));
+
+      for (const report of reports) {
+        expect(report.sourceUrl, report.slug).toMatch(/^https:\/\//);
+        expect(['pdf', 'html']).toContain(report.format);
+        expect(Date.parse(report.addedAt)).toBeLessThanOrEqual(read.asOf.getTime());
+        const one = await ctx.reports.bySlug(read, report.slug);
+        expect(one?.slug, report.slug).toBe(report.slug);
+      }
+
+      const latest = await ctx.reports.list(read, { limit: 1 });
+      expect(latest.map((report) => report.slug)).toEqual([reports[0]!.slug]);
+
+      await expect(ctx.reports.bySlug(read, 'no-such-report')).resolves.toBeNull();
+    });
+
+    // --------------------------------------------------------
     // 8 — a stale disclosure rejects every read
     // --------------------------------------------------------
     it('rejects every read when the disclosure is not current', async () => {
@@ -518,6 +546,8 @@ export function describeClientContract(adapter: ClientAdapterUnderTest): void {
         ['glossary.entry', () => ctx.glossary.entry(read, 'any')],
         ['law.entries', () => ctx.law.entries(read, 'corporate')],
         ['law.entry', () => ctx.law.entry(read, 'any')],
+        ['reports.list', () => ctx.reports.list(read)],
+        ['reports.bySlug', () => ctx.reports.bySlug(read, 'any')],
         ['prepare.templates', () => ctx.prepare.templates(read, 'corporate')],
         ['prepare.template', () => ctx.prepare.template(read, 'any')],
         ['prepare.resolveFacts', () => ctx.prepare.resolveFacts(read, [])],

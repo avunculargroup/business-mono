@@ -30,6 +30,9 @@ export const SHARED_COPY: ClientEditionConfig['copy'] = {
     law:
       'The legislation, ATO rulings and court decisions on bitcoin held by a company or a fund, '
       + 'each linked to its source and dated with where it stands.',
+    reports:
+      'The latest research and papers from central banks, regulators and research firms, each '
+      + 'with our summary and a link to the publisher.',
     reference:
       'Past Briefs, the figures and changes behind them, and reference material, in one place.',
     // Overridden by each edition.
@@ -49,6 +52,9 @@ export const SHARED_COPY: ClientEditionConfig['copy'] = {
     news:
       'Headlines other publishers reported in the past day, each linked to the original. '
       + 'Bitcoin Treasury Solutions picks them and does not endorse them.',
+    reports:
+      'The latest reports from central banks, regulators and research firms, each linked to the '
+      + 'publisher. New marks one added in the last two days. The summaries are ours.',
     report: 'A summary of the findings below, which carry the figures and their sources.',
     findings:
       'Listed when a change passes a set threshold, with the figures and sources behind it. '
@@ -70,6 +76,7 @@ export const SHARED_COPY: ClientEditionConfig['copy'] = {
     library: 'Reference notes, each dated and reviewed.',
     glossary: 'Plain explanations of the terms the Brief uses.',
     law: 'Legislation, rulings and court decisions, each with where it stands.',
+    reports: 'Research and papers from central banks, regulators and research firms.',
   },
   referenceCaptions: {
     markets: 'Figures and changes, with dates',
@@ -123,6 +130,10 @@ export const SHARED_COPY: ClientEditionConfig['copy'] = {
       headline: 'No entries yet',
       detail: 'Legislation, rulings and cases appear here as each one is reviewed and published.',
     },
+    reportsNone: {
+      headline: 'No reports yet',
+      detail: 'Reports appear here as each summary is reviewed and published.',
+    },
     prepareNone: {
       headline: 'No templates yet',
       detail: 'Templates appear here as each one is reviewed and published.',
@@ -161,6 +172,9 @@ export const SHARED_COPY: ClientEditionConfig['copy'] = {
       + 'it. It says nothing about any holding or decision.',
     lawSources:
       'Summaries are by Bitcoin Treasury Solutions. The source linked here is the authority.',
+    reportEntry:
+      'The summary and key points are ours, so read the report itself before you rely on them. '
+      + 'Bitcoin Treasury Solutions does not endorse it.',
   },
   howWeMakeMoney: [
     {
