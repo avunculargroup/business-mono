@@ -17,6 +17,8 @@ function report(over: Partial<ClientReport> = {}): ClientReport {
     pageCount: null,
     summary: 'S.',
     keyPoints: [],
+    coverUrl: null,
+    coverKind: null,
     ...over,
   };
 }
