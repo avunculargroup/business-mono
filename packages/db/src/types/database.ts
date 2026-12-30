@@ -2155,6 +2155,13 @@ export type Database = {
             referencedRelation: "reports"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "client_reports_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: true
+            referencedRelation: "v_recent_reports"
+            referencedColumns: ["id"]
+          },
         ]
       }
       client_section_visits: {
