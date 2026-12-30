@@ -6,6 +6,16 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-30 — Page-one covers for PDF reports
+
+`20261230150000_client_report_covers.sql` adds `client_reports.cover_path` and
+`cover_checked_at`, and a private `report-covers` bucket (WebP, 1 MB cap). At the end of a report
+watch run, after the drafts, `addReportCovers` renders page one of each PDF row's stored copy
+(unpdf with `@napi-rs/canvas`, then sharp to a 480px WebP) and records it. A PDF that will not
+render is marked checked and keeps its drawn cover. Team members can do anything in the bucket;
+a subscriber can read a cover only while its report is published, through a signed link Minute
+mints with their session.
+
 ## 2026-12-30 — Reports in Minute
 
 `20261230120000_client_reports.sql` adds `client_reports`: one row per report a subscriber can read

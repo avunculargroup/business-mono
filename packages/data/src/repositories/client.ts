@@ -685,6 +685,11 @@ export interface ClientReport {
   pageCount: number | null;
   summary: string;
   keyPoints: string[];
+  /**
+   * A short-lived link to a picture of page one, for a PDF whose page rendered.
+   * Null for a web page or a PDF without one, which get the drawn cover.
+   */
+  coverUrl: string | null;
 }
 
 export interface ClientReportRepository {

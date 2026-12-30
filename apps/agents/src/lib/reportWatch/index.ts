@@ -34,6 +34,7 @@ import { extractReport } from './extract/index.js';
 import { persistReport } from './persistReport.js';
 import { reportToNewsItem } from './toNewsItem.js';
 import { draftClientReports } from '../../workflows/reportDraft/index.js';
+import { addReportCovers } from '../../workflows/reportDraft/cover.js';
 import { retryFeedHandoff } from './feedRetry.js';
 import {
   markAcquired,
@@ -365,6 +366,8 @@ export async function runReportWatchScan(
     // Minute rows for quotable reports, each waiting for a founder on
     // /compliance. Never throws: a drafting failure costs the drafts only.
     const minuteDrafts = await draftClientReports();
+    // After the drafts, so a PDF drafted this run gets its cover this run.
+    const minuteCovers = await addReportCovers();
 
     log.info(
       {
@@ -377,6 +380,7 @@ export async function runReportWatchScan(
         segments: result.segments_embedded,
         registered: result.documents_registered,
         minuteDrafts,
+        minuteCovers,
       },
       'report watch scan complete',
     );

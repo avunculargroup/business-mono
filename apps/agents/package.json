@@ -30,6 +30,7 @@
     "@mastra/memory": "^1.42.0",
     "@mastra/observability": "^1.24.4",
     "@mastra/pg": "^1.39.0",
+    "@napi-rs/canvas": "^1.2.1",
     "@platform/agent-traces": "workspace:*",
     "@platform/db": "workspace:*",
     "@platform/shared": "workspace:*",

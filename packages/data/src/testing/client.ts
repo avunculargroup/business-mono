@@ -509,6 +509,11 @@ export function describeClientContract(adapter: ClientAdapterUnderTest): void {
       for (const report of reports) {
         expect(report.sourceUrl, report.slug).toMatch(/^https:\/\//);
         expect(['pdf', 'html']).toContain(report.format);
+        // A picture of page one is only ever a PDF's, and only over https.
+        if (report.coverUrl !== null) {
+          expect(report.format, report.slug).toBe('pdf');
+          expect(report.coverUrl, report.slug).toMatch(/^https:\/\//);
+        }
         expect(Date.parse(report.addedAt)).toBeLessThanOrEqual(read.asOf.getTime());
         const one = await ctx.reports.bySlug(read, report.slug);
         expect(one?.slug, report.slug).toBe(report.slug);

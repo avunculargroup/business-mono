@@ -1402,6 +1402,7 @@ type ReportRow = {
   page_count: number | null;
   summary: string;
   key_points: string[] | null;
+  cover_path: string | null;
 };
 
 /** Published in Minute on or before `asOf`. Compared as times, not strings. */
@@ -1411,9 +1412,15 @@ function addedBy(report: ClientReport, asOf: Date): boolean {
 }
 
 const REPORT_COLUMNS =
-  'slug, title, publisher_name, report_kind, published_on, published_at, source_url, file_format, page_count, summary, key_points';
+  'slug, title, publisher_name, report_kind, published_on, published_at, source_url, file_format, page_count, summary, key_points, cover_path';
 
-function toClientReport(row: ReportRow): ClientReport {
+/** The private bucket report watch writes page-one covers to. */
+const COVER_BUCKET = 'report-covers';
+
+/** Long enough for a page and its images to load, short enough not to be worth sharing. */
+const COVER_URL_SECONDS = 60 * 60;
+
+function toClientReport(row: ReportRow, coverUrl: string | null = null): ClientReport {
   return {
     slug: row.slug,
     title: row.title,
@@ -1426,7 +1433,32 @@ function toClientReport(row: ReportRow): ClientReport {
     pageCount: row.page_count,
     summary: row.summary,
     keyPoints: row.key_points ?? [],
+    coverUrl,
   };
+}
+
+/**
+ * Signed links for the rows' covers, minted with the subscriber's own session,
+ * so storage's policy (a published report's cover only) decides. A failed
+ * signing costs the picture, never the report: the page draws a cover instead.
+ */
+async function coverUrls(adapter: ClientAdapterContext, rows: ReportRow[]): Promise<Map<string, string>> {
+  const paths = rows.map((row) => row.cover_path).filter((path): path is string => Boolean(path));
+  const urls = new Map<string, string>();
+  if (paths.length === 0) return urls;
+  try {
+    const { data } = await adapter.client.storage.from(COVER_BUCKET).createSignedUrls(paths, COVER_URL_SECONDS);
+    for (const one of data ?? []) {
+      if (one.path && one.signedUrl && !one.error) urls.set(one.path, one.signedUrl);
+    }
+  } catch {
+    // No pictures this render.
+  }
+  return urls;
+}
+
+function withCovers(rows: ReportRow[], urls: Map<string, string>): ClientReport[] {
+  return rows.map((row) => toClientReport(row, row.cover_path ? (urls.get(row.cover_path) ?? null) : null));
 }
 
 /**
@@ -1453,11 +1485,11 @@ export function createClientReportRepository(adapter: ClientAdapterContext): Cli
 
       const { data } = await query;
 
-      const reports = ((data ?? []) as ReportRow[])
-        .map(toClientReport)
-        .filter((report) => addedBy(report, ctx.asOf))
-        .sort(compareReports);
-      return opts.limit === undefined ? reports : reports.slice(0, opts.limit);
+      const added = ((data ?? []) as ReportRow[])
+        .filter((row) => addedBy(toClientReport(row), ctx.asOf))
+        .sort((a, b) => compareReports(toClientReport(a), toClientReport(b)));
+      const rows = opts.limit === undefined ? added : added.slice(0, opts.limit);
+      return withCovers(rows, await coverUrls(adapter, rows));
     },
 
     async bySlug(ctx: ReadContext, slug: string): Promise<ClientReport | null> {
@@ -1471,8 +1503,9 @@ export function createClientReportRepository(adapter: ClientAdapterContext): Cli
         .maybeSingle();
 
       if (!row) return null;
-      const report = toClientReport(row as ReportRow);
-      return addedBy(report, ctx.asOf) ? report : null;
+      const report = row as ReportRow;
+      if (!addedBy(toClientReport(report), ctx.asOf)) return null;
+      return withCovers([report], await coverUrls(adapter, [report]))[0] ?? null;
     },
   };
 }

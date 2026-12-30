@@ -61,6 +61,11 @@ vi.mock('../../workflows/reportDraft/index.js', () => ({
   draftClientReports: () => draftReportsMock(),
 }));
 
+const addCoversMock = vi.fn(async () => 0);
+vi.mock('../../workflows/reportDraft/cover.js', () => ({
+  addReportCovers: () => addCoversMock(),
+}));
+
 const { runReportWatchScan } = await import('./index.js');
 
 const NOW = new Date('2026-08-03T00:00:00Z');
