@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ReviewQueue, type QueueItem } from './ReviewQueue';
 import type { GlossaryPreviewEntry, LibraryPreviewEntry } from './GlossaryPreview';
@@ -13,6 +13,7 @@ vi.mock('@/app/actions/complianceEditing', () => ({
 }));
 vi.mock('@/app/actions/clientLibrary', () => ({ updateLibraryEntryBody: vi.fn() }));
 vi.mock('@/app/actions/clientGlossary', () => ({ updateGlossaryEntryBody: vi.fn() }));
+vi.mock('@/app/actions/clientLaw', () => ({ updateLawEntryBody: vi.fn() }));
 vi.mock('./BodyEditor', () => ({ BodyEditor: () => <div /> }));
 
 const glossaryItem: QueueItem = {
@@ -69,44 +70,134 @@ const lawItem: QueueItem = {
   body: 'Law body.',
 };
 
+/** Puts the page at a tablet or desktop width, where the reader sits beside the list. */
+function wideScreen() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(min-width: 768px)',
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, '', '/');
+});
+
 describe('ReviewQueue', () => {
-  it('opens the whole glossary entry from its card', async () => {
+  it('opens on the Review tab, with counts on Review and Live', () => {
+    render(<ReviewQueue awaiting={[glossaryItem, libraryItem]} live={[lawItem]} />);
+
+    expect(screen.getByRole('tab', { name: /Review\s*2/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /Live\s*1/ })).toHaveAttribute('aria-selected', 'false');
+  });
+
+  it('keeps the setup sections in their own tab', async () => {
+    render(
+      <ReviewQueue awaiting={[glossaryItem]} live={[]}>
+        <p>Company profile form</p>
+      </ReviewQueue>,
+    );
+
+    expect(screen.getByText('Company profile form')).not.toBeVisible();
+    await userEvent.click(screen.getByRole('tab', { name: 'Setup' }));
+    expect(screen.getByText('Company profile form')).toBeVisible();
+    expect(window.location.hash).toBe('#setup');
+  });
+
+  it('on a phone, opens the whole glossary entry when its row is tapped', async () => {
     render(<ReviewQueue awaiting={[glossaryItem]} live={[]} glossary={{ g1: preview }} />);
 
     expect(screen.queryByText('Price over its 200-day average.')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Read entry' }));
+    await userEvent.click(screen.getByRole('button', { name: /Mayer Multiple/ }));
     expect(screen.getByText('Price over its 200-day average.')).toBeInTheDocument();
     expect(screen.getByText('A reading of 1.0 means the price is level.')).toBeInTheDocument();
   });
 
-  it('shows the entry while its review is being recorded', async () => {
+  it('goes back to the list from the reader', async () => {
     render(<ReviewQueue awaiting={[glossaryItem]} live={[]} glossary={{ g1: preview }} />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Record review' }));
+    await userEvent.click(screen.getByRole('button', { name: /Mayer Multiple/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'All entries' }));
+    expect(screen.queryByText('Price over its 200-day average.')).not.toBeInTheDocument();
+  });
+
+  it('beside the list, shows the first entry without a tap', () => {
+    wideScreen();
+    render(<ReviewQueue awaiting={[glossaryItem, libraryItem]} live={[]} glossary={{ g1: preview }} />);
+
+    expect(screen.getByText('Price over its 200-day average.')).toBeInTheDocument();
+    expect(screen.getByText('1 of 2')).toBeInTheDocument();
+  });
+
+  it('shows the entry while its review is being recorded', async () => {
+    wideScreen();
+    render(<ReviewQueue awaiting={[glossaryItem]} live={[]} glossary={{ g1: preview }} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Review and publish' }));
     expect(screen.getByText('Price over its 200-day average.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Record review and publish' })).toBeInTheDocument();
   });
 
-  it('opens a library entry from its card, with its section and references', async () => {
+  it('opens a library entry with its section and references', async () => {
     render(<ReviewQueue awaiting={[libraryItem]} live={[]} library={{ l1: libraryPreview }} />);
 
     expect(screen.queryByText('Custody body.')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Read entry' }));
+    await userEvent.click(screen.getByRole('button', { name: /What is custody/ }));
     expect(screen.getByText('Custody body.')).toBeInTheDocument();
     expect(screen.getByText('Library / Custody')).toBeInTheDocument();
     expect(screen.getByText('ATO: SMSF crypto requirements')).toBeInTheDocument();
   });
 
-  it('shows a library entry while its review is being recorded', async () => {
-    render(<ReviewQueue awaiting={[libraryItem]} live={[]} library={{ l1: libraryPreview }} />);
+  it('shows the source where there is no preview for the row', async () => {
+    render(<ReviewQueue awaiting={[lawItem]} live={[]} />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Record review' }));
-    expect(screen.getByText('Custody body.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /ASIC v Web3 Ventures/ }));
+    expect(screen.getByText('Law body.')).toBeInTheDocument();
   });
 
-  it('offers no entry reader where there is no preview for the row', () => {
-    render(<ReviewQueue awaiting={[libraryItem, lawItem]} live={[]} glossary={{ g1: preview }} />);
+  it('filters the list by kind, with a count on each', async () => {
+    render(<ReviewQueue awaiting={[glossaryItem, libraryItem, lawItem]} live={[]} />);
 
-    expect(screen.queryByRole('button', { name: 'Read entry' })).not.toBeInTheDocument();
+    const filters = screen.getByRole('group', { name: 'Show' });
+    expect(within(filters).getByRole('button', { name: /All\s*3/ })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(within(filters).getByRole('button', { name: /Library\s*1/ }));
+    expect(screen.getByRole('button', { name: /What is custody/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Mayer Multiple/ })).not.toBeInTheDocument();
+  });
+
+  it('steps to the next entry from the reader', async () => {
+    wideScreen();
+    render(
+      <ReviewQueue
+        awaiting={[glossaryItem, libraryItem]}
+        live={[]}
+        glossary={{ g1: preview }}
+        library={{ l1: libraryPreview }}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Next entry' }));
+    expect(screen.getByText('Custody body.')).toBeInTheDocument();
+    expect(screen.getByText('2 of 2')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next entry' })).toBeDisabled();
+  });
+
+  it('moves to the entry that takes its place once one is published', () => {
+    wideScreen();
+    const { rerender } = render(
+      <ReviewQueue
+        awaiting={[glossaryItem, libraryItem]}
+        live={[]}
+        glossary={{ g1: preview }}
+        library={{ l1: libraryPreview }}
+      />,
+    );
+    expect(screen.getByText('1 of 2')).toBeInTheDocument();
+
+    rerender(<ReviewQueue awaiting={[libraryItem]} live={[]} library={{ l1: libraryPreview }} />);
+    expect(screen.getByText('Custody body.')).toBeInTheDocument();
+    expect(screen.getByText('1 of 1')).toBeInTheDocument();
   });
 });

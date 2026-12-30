@@ -517,59 +517,10 @@ export default async function CompliancePage() {
         {readError && (
           <p className={styles.readError} role="status">
             Could not read the review tables ({readError}). The client-app migrations have not been
-            applied yet, so this is expected until they are — but it means the queue below is not
+            applied yet, so this is expected until they are — but it means the Review tab is not
             evidence that there is nothing to review.
           </p>
         )}
-
-        <section className={styles.section}>
-          <h2 className={styles.sectionTitle}>Company profile</h2>
-          <p className={styles.sectionLede}>
-            The Service Statement resolves these at render. One blank field it uses and the gate
-            serves &ldquo;not available&rdquo; rather than the document, so this is a
-            prerequisite for anyone logging in rather than a settings page.
-          </p>
-          <CompanyProfileForm initial={profile} usedBy={usedByStatement} />
-        </section>
-
-        <section className={styles.section}>
-          <h2 className={styles.sectionTitle}>Compliance documents</h2>
-          <p className={styles.sectionLede}>
-            Bodies come from migrations and are not edited here. Publishing supersedes the live
-            version of the same type in one transaction, so there is never a moment with none.
-          </p>
-          <DocumentList documents={documentRows} />
-        </section>
-
-        <section className={styles.section}>
-          <h2 className={styles.sectionTitle}>Library</h2>
-          <p className={styles.sectionLede}>
-            The reference layer a subscriber reads when a term needs explaining. `/library` shows
-            sections that have at least one entry, so an empty section is invisible rather than
-            empty. Entries publish through the review queue below.
-          </p>
-          <LibrarySections sections={sectionRows} />
-        </section>
-
-        <section className={styles.section}>
-          <h2 className={styles.sectionTitle}>Glossary</h2>
-          <p className={styles.sectionLede}>
-            Terms the Brief links to from the end of each section. Entries publish through the
-            review queue below. Each explainer link needs approving here before a subscriber sees
-            it, and an article only from a publisher you have approved.
-          </p>
-          <GlossaryEntries entries={glossaryEntries} />
-        </section>
-
-        <section className={styles.section}>
-          <h2 className={styles.sectionTitle}>Law and rulings</h2>
-          <p className={styles.sectionLede}>
-            Legislation, ATO rulings and court decisions, added by hand. Each needs a primary source
-            on an official site before it can publish, and publishes through the review queue
-            below. Check the standing every 90 days, or sooner when an appeal is running.
-          </p>
-          <LawEntries entries={lawEntries} today={new Date().toISOString().slice(0, 10)} />
-        </section>
 
         <ReviewQueue
           awaiting={awaiting}
@@ -577,7 +528,56 @@ export default async function CompliancePage() {
           glossary={Object.fromEntries(glossaryEntries.map((entry) => [entry.id, entry]))}
           library={libraryPreviews}
           reports={reportPreviews}
-        />
+        >
+          <section className={styles.section}>
+            <h2 className={styles.sectionTitle}>Company profile</h2>
+            <p className={styles.sectionLede}>
+              The Service Statement resolves these at render. One blank field it uses and the gate
+              serves &ldquo;not available&rdquo; rather than the document, so this is a
+              prerequisite for anyone logging in rather than a settings page.
+            </p>
+            <CompanyProfileForm initial={profile} usedBy={usedByStatement} />
+          </section>
+
+          <section className={styles.section}>
+            <h2 className={styles.sectionTitle}>Compliance documents</h2>
+            <p className={styles.sectionLede}>
+              Bodies come from migrations and are not edited here. Publishing supersedes the live
+              version of the same type in one transaction, so there is never a moment with none.
+            </p>
+            <DocumentList documents={documentRows} />
+          </section>
+
+          <section className={styles.section}>
+            <h2 className={styles.sectionTitle}>Library</h2>
+            <p className={styles.sectionLede}>
+              The reference layer a subscriber reads when a term needs explaining. `/library` shows
+              sections that have at least one entry, so an empty section is invisible rather than
+              empty. Entries publish through the Review tab.
+            </p>
+            <LibrarySections sections={sectionRows} />
+          </section>
+
+          <section className={styles.section}>
+            <h2 className={styles.sectionTitle}>Glossary</h2>
+            <p className={styles.sectionLede}>
+              Terms the Brief links to from the end of each section. Entries publish through the
+              Review tab. Each explainer link needs approving here before a subscriber sees
+              it, and an article only from a publisher you have approved.
+            </p>
+            <GlossaryEntries entries={glossaryEntries} />
+          </section>
+
+          <section className={styles.section}>
+            <h2 className={styles.sectionTitle}>Law and rulings</h2>
+            <p className={styles.sectionLede}>
+              Legislation, ATO rulings and court decisions, added by hand. Each needs a primary source
+              on an official site before it can publish, and publishes through the Review tab.
+              Check the standing every 90 days, or sooner when an appeal is running.
+            </p>
+            <LawEntries entries={lawEntries} today={new Date().toISOString().slice(0, 10)} />
+          </section>
+        </ReviewQueue>
       </div>
     </>
   );

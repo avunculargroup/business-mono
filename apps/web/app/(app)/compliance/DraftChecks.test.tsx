@@ -53,6 +53,9 @@ describe('a drafted library entry in the queue', () => {
   it("shows Lex's verdict, the copy check and the sources beside the draft", () => {
     render(<ReviewQueue awaiting={[drafted()]} live={[]} />);
 
+    // The list says it was flagged; the reader says what was found.
+    expect(screen.getByRole('button', { name: /The sole purpose test.*Flagged/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /The sole purpose test/ }));
     expect(screen.getByText('Drafted by Charlie. Lex flagged this draft.')).toBeInTheDocument();
     expect(screen.getByText(/Reads as a recommendation/)).toBeInTheDocument();
     expect(screen.getByText('Trustees decide what the fund holds.')).toBeInTheDocument();
@@ -64,6 +67,7 @@ describe('a drafted library entry in the queue', () => {
 
   it('shows nothing extra for an entry typed in by hand', () => {
     render(<ReviewQueue awaiting={[drafted({ checks: null })]} live={[]} />);
+    fireEvent.click(screen.getByRole('button', { name: /The sole purpose test/ }));
 
     expect(screen.queryByText(/Drafted by Charlie/)).not.toBeInTheDocument();
   });
