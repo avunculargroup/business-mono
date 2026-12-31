@@ -218,7 +218,10 @@ webhook would drive when that day arrives.
 ## A12 — Regulatory currency
 
 The Digital Assets Framework Act received assent on 8 April 2026 and commences on 8 April
-2027, and the transition arrangements run for eighteen months from commencement. Provider licensing status is in flux
+2027. A six-month transition period follows commencement, so it ends eighteen months after
+assent: the eighteen months that ASIC's roadmap and most commentary quote are counted from
+assent, not from commencement. ASIC gives commencement as 9 April 2027 where the Act's own
+date column says 8 April 2027. Provider licensing status is in flux
 for the whole of that period, which is what makes the directory valuable and also what makes
 it perishable.
 
