@@ -1687,6 +1687,15 @@ CREATE TABLE paywalled_domains (
 --   v_publisher_queue (security_invoker): unattributed hosts with 2+ strong or
 --     5+ items in 30 days, with sample ids and Brief drop counts.
 --
+-- CLIENT GATE STATE (migration: 20261229213000_client_gate_state)
+-- Minute's access gate in one read, used by its middleware and page bundle.
+--   client_gate_state() → (account_id, status, client_type, disclosure_current),
+--     SECURITY INVOKER, so RLS applies as for direct reads of client_users,
+--     client_accounts, client_disclosures and compliance_documents. One row for
+--     the calling session's client_users row, none for anyone else (a team
+--     member, a disabled seat). disclosure_current: an acknowledgement exists
+--     for the active Service Statement's version; false when none is active.
+--
 -- BRIEF HEADLINES: RUN LEX AGAIN (migration: 20261230090000_brief_headline_rerun_requests)
 -- A run with no model credit keeps only the editor's picks, unchecked, and waits.
 --   brief_headline_rerun_requests(team only): id, edition_id CASCADE, status

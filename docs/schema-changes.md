@@ -50,6 +50,17 @@ unchecked, leaves the rest out, and waits. Once credit is back, "Run Lex again" 
 edition. The flag that a run had no credit lives on the team-only reviews (their notes), not on
 `brief_headline_editions`, which subscribers can read.
 
+## 2026-12-29 — One query for Minute's access gate
+
+`20261229213000_client_gate_state.sql` adds `client_gate_state()`, which returns the calling
+session's seat (account id, status), its account's edition and whether it has acknowledged the
+active Service Statement, in one row. The overnight Minute code review found the middleware making
+three table reads for this on every navigation and the page repeating them. The function is
+SECURITY INVOKER, so it reads under the same RLS policies the separate queries did and grants
+nothing new: a team member or a disabled seat gets no row, and no active Service Statement means
+`disclosure_current` is false, which fails closed as before. The app starts calling it in a
+follow-up change, merged after this migration has applied.
+
 ## 2026-12-29 — Minute feedback from taps
 
 `20261229150000_client_feedback.sql` adds `client_feedback`: one row per feedback tap in Minute.
