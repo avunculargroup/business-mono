@@ -18,7 +18,7 @@
  */
 
 import sharp from 'sharp';
-import { renderPageAsImage } from 'unpdf';
+import { getDocumentProxy, renderPageAsImage } from 'unpdf';
 import { supabase } from '@platform/db';
 import { createLogger } from '../../lib/logger.js';
 import { findOgImage } from '../../lib/fetchOgImage.js';
@@ -46,8 +46,20 @@ export const COVER_WIDTH = 480;
 /** The bucket's own limit. A cover bigger than this is a page that is mostly photograph. */
 const MAX_COVER_BYTES = 1024 * 1024;
 
-/** Larger PDFs are left with a drawn cover: pdf.js holds the whole file in memory. */
-const MAX_PDF_BYTES = 30 * 1024 * 1024;
+/**
+ * Larger PDFs keep the drawn cover. pdf.js holds the whole file in memory,
+ * and a 23 MB report (River Business Report 2025) took the agents server from
+ * ~350 MB to ~730 MB and restarted it on 30 Dec. The server shares 1 GB with
+ * every listener, so a cover is never worth that.
+ */
+export const MAX_PDF_BYTES = 10 * 1024 * 1024;
+
+/**
+ * pdf.js skips any image on the page larger than this many pixels (about
+ * 16 MB decoded), so one full-bleed photograph cannot balloon the render. A
+ * skipped image leaves a gap on the cover, which reads better than a restart.
+ */
+export const MAX_IMAGE_PIXELS = 4_000_000;
 
 /** A share image larger than this is not fetched. */
 const MAX_SHARE_BYTES = 5 * 1024 * 1024;
@@ -70,11 +82,19 @@ const GENERIC_IMAGE = /logo|default|placeholder|fallback|favicon|sprite|brand/i;
  */
 export async function renderCover(pdf: Uint8Array): Promise<Uint8Array | null> {
   try {
+    if (pdf.byteLength > MAX_PDF_BYTES) return null;
     // A copy: pdf.js detaches the buffer it is handed.
-    const png = await renderPageAsImage(new Uint8Array(pdf), 1, {
-      canvasImport: () => import('@napi-rs/canvas'),
-      width: COVER_WIDTH * 2,
-    });
+    const doc = await getDocumentProxy(new Uint8Array(pdf), { maxImageSize: MAX_IMAGE_PIXELS });
+    let png: ArrayBuffer;
+    try {
+      png = await renderPageAsImage(doc, 1, {
+        canvasImport: () => import('@napi-rs/canvas'),
+        width: COVER_WIDTH * 2,
+      });
+    } finally {
+      // Passed a document, unpdf leaves it open; free its memory before the next one.
+      await doc.loadingTask.destroy();
+    }
     const webp = await sharp(Buffer.from(png))
       .flatten({ background: '#ffffff' })
       .resize({ width: COVER_WIDTH, withoutEnlargement: true })
@@ -219,6 +239,7 @@ async function findCover(report: StoredReport): Promise<Found | null> {
     return null;
   }
   if (report.file_format === 'pdf') {
+    // Checked before reading the body, so a large file is never held twice.
     if (data.size > MAX_PDF_BYTES) return null;
     const page = await renderCover(new Uint8Array(await data.arrayBuffer()));
     return page ? { bytes: page, kind: 'page', sourceUrl: null } : null;

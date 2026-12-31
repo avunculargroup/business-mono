@@ -20,7 +20,16 @@ vi.mock('../../lib/reportWatch/http.js', () => ({
   fetchBytes: (...args: unknown[]) => fetchBytes(...args),
 }));
 
-const { addReportCovers, coverPathFor, renderCover, shareCover, shareImageAllowed, COVER_WIDTH, COVER_BUCKET } =
+const {
+  addReportCovers,
+  coverPathFor,
+  renderCover,
+  shareCover,
+  shareImageAllowed,
+  COVER_WIDTH,
+  COVER_BUCKET,
+  MAX_PDF_BYTES,
+} =
   await import('./cover.js');
 
 /** A plain grey image of the given size, as PNG bytes. */
@@ -56,6 +65,35 @@ function onePagePdf(): Uint8Array {
   for (const offset of offsets) body += `${String(offset).padStart(10, '0')} 00000 n \n`;
   body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return new TextEncoder().encode(body);
+}
+
+/**
+ * A one-page PDF whose page draws a grey image of the given pixel size, as an
+ * uncompressed 8-bit greyscale XObject. 3000 x 3000 is 9 million pixels, over
+ * twice the renderer's cap, so pdf.js must skip it, and 9 MB stays under the file cap.
+ */
+function pagedWithImage(width: number, height: number): Uint8Array {
+  const pixels = '\x80'.repeat(width * height);
+  const content = `q 595 0 0 842 0 0 cm /Im0 Do Q`;
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>',
+    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+    `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceGray /BitsPerComponent 8 /Length ${pixels.length} >>\nstream\n${pixels}\nendstream`,
+  ];
+  let body = '%PDF-1.4\n';
+  const offsets: number[] = [];
+  objects.forEach((object, index) => {
+    offsets.push(body.length);
+    body += `${index + 1} 0 obj\n${object}\nendobj\n`;
+  });
+  const xref = body.length;
+  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets) body += `${String(offset).padStart(10, '0')} 00000 n \n`;
+  body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  // latin1, one byte per character, so the 0x80 pixels and the offsets stay exact.
+  return Uint8Array.from(body, (ch) => ch.charCodeAt(0));
 }
 
 const blob = (bytes: Uint8Array) => ({
@@ -96,6 +134,20 @@ describe('renderCover', () => {
     const at = (y: number) => data[y * info.width + Math.floor(info.width / 2)]!;
     expect(at(10)).toBeLessThan(40);
     expect(at(info.height - 10)).toBeGreaterThan(215);
+  }, 20_000);
+
+  it('leaves a PDF over the size cap to the drawn cover, without opening it', async () => {
+    const big = new Uint8Array(MAX_PDF_BYTES + 1);
+    big.set(onePagePdf());
+
+    await expect(renderCover(big)).resolves.toBeNull();
+  });
+
+  it('still renders a page whose image is too large to decode, leaving the image out', async () => {
+    const cover = await renderCover(pagedWithImage(3000, 3000));
+
+    expect(cover).not.toBeNull();
+    expect((await sharp(Buffer.from(cover!)).metadata()).width).toBe(COVER_WIDTH);
   }, 20_000);
 
   it('returns null for a file that is not a PDF', async () => {
