@@ -1698,3 +1698,20 @@ so, and notes that ASIC gives commencement as 9 April 2027 where the Act's date 
 8 April. The 1.1 template drafts from 16 Dec already say six months; the
 three active 1.0 templates still say April 2026 and eighteen months until the 1.1 drafts are
 activated from `/compliance`.
+
+### 2026-12-29 — The gate in one read
+
+The overnight code review counted the reads behind every Minute navigation: the middleware asked
+for the session, the seat (with its edition), the active Service Statement and the
+acknowledgement, and the page asked for the session, the seat, the statement and the
+acknowledgement again before its own reads.
+
+- **Database.** `client_gate_state()` (migration `20261229213000`) returns seat, status, edition
+  and `disclosure_current` in one row. Invoker rights, so the same RLS as the reads it replaces.
+- **Middleware.** One call to it in place of three table reads.
+- **Page.** `lib/repositories.ts` reads it in place of the `client_users` query and passes
+  `disclosure_current` into `createClientRepositories`, which seeds the bundle's disclosure memo,
+  so the gate on every repository read costs no query. Without the option the adapter still asks
+  for itself, as the conformance suite does.
+- **Order.** The migration shipped in its own change first, because the middleware fails closed:
+  calling a function that does not exist yet would have sent every subscriber to the sign-in page.
