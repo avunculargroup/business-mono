@@ -277,6 +277,12 @@ export default async function CompliancePage() {
     a.title.localeCompare(b.title),
   );
 
+  // The live version of each template slug, so a draft of the next version can
+  // say which one publishing it replaces.
+  const liveVersionBySlug = new Map(
+    templateRows.filter((row) => row.status === 'active').map((row) => [row.slug, row.version]),
+  );
+
   const items: QueueItem[] = [
     ...templateRows.map((row) => ({
       ...toReviewable(row),
@@ -288,6 +294,10 @@ export default async function CompliancePage() {
       // counting every version would send someone chasing packs built from
       // wording that was never in question.
       reach: blastRadius(generationRows, row.id, row.version),
+      replacesVersion:
+        row.status !== 'active' && liveVersionBySlug.get(row.slug) !== row.version
+          ? liveVersionBySlug.get(row.slug)
+          : undefined,
     })),
     ...libraryRows.map((row) => ({
       ...toReviewable(row),

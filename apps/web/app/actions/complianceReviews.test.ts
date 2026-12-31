@@ -43,17 +43,18 @@ beforeEach(() => {
 });
 
 describe('recordLexReview', () => {
-  it('publishes a template, naming the reviewer and when', async () => {
+  it('publishes a template through the function that retires the live version', async () => {
     const result = await recordLexReview(input());
 
     expect(result).toEqual({ success: true });
-
-    const patch = patchFor('prepare_templates');
-    expect(patch.status).toBe('active');
-    expect(patch.lex_reviewed_by).toBe('director-1');
-    expect(patch.lex_notes).toBe('Read in full. No changes needed.');
-    expect(patch.review_due_date).toBe('2027-09-12');
-    expect(typeof patch.lex_reviewed_at).toBe('string');
+    expect(supabase.rpc).toHaveBeenCalledWith('publish_template_version', {
+      p_id: 't1',
+      p_notes: 'Read in full. No changes needed.',
+      p_review_due: '2027-09-12',
+    });
+    // Not a direct update, which the one-active-per-slug index refuses while
+    // an earlier version is live.
+    expect(supabase.__buildersFor('prepare_templates')).toHaveLength(0);
   });
 
   it('publishes a library entry as published, not active', async () => {
@@ -81,17 +82,20 @@ describe('recordLexReview', () => {
     expect(patch.lex_reviewed_by).toBe('director-1');
   });
 
-  it('does not send last_reviewed_at on a template, which has no such column', async () => {
-    await recordLexReview(input());
+  it('updates the row it was given and no other', async () => {
+    await recordLexReview(input({ kind: 'library', id: 'the-one' }));
 
-    expect(patchFor('prepare_templates')).not.toHaveProperty('last_reviewed_at');
+    const builder = supabase.__buildersFor('client_library_entries')[0];
+    expect(builder!.eq).toHaveBeenCalledWith('id', 'the-one');
   });
 
-  it('updates the row it was given and no other', async () => {
-    await recordLexReview(input({ id: 'the-one' }));
+  it('does not revalidate when publishing a template failed', async () => {
+    supabase.rpc.mockResolvedValueOnce({ data: null, error: { message: 'permission denied' } });
 
-    const builder = supabase.__buildersFor('prepare_templates')[0];
-    expect(builder!.eq).toHaveBeenCalledWith('id', 'the-one');
+    const result = await recordLexReview(input());
+
+    expect(result.error).toBeTruthy();
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it('refuses a review with no note', async () => {
@@ -102,14 +106,14 @@ describe('recordLexReview', () => {
     expect(result).toEqual({
       error: 'Add a note saying what you reviewed before publishing.',
     });
-    expect(supabase.__buildersFor('prepare_templates')).toHaveLength(0);
+    expect(supabase.rpc).not.toHaveBeenCalled();
   });
 
   it('refuses a malformed review date', async () => {
     const result = await recordLexReview(input({ reviewDueDate: 'next year' }));
 
     expect(result).toEqual({ error: 'Set the date this should next be reviewed.' });
-    expect(supabase.__buildersFor('prepare_templates')).toHaveLength(0);
+    expect(supabase.rpc).not.toHaveBeenCalled();
   });
 
   it('refuses when nobody is signed in', async () => {
@@ -120,18 +124,25 @@ describe('recordLexReview', () => {
     expect(result).toEqual({ error: 'You need to be signed in to do that.' });
   });
 
-  it('explains a second active version rather than surfacing the index name', async () => {
-    // idx_prepare_templates_one_active. The raw message names an index and the
-    // fix is "supersede the live one first", which the raw message does not say.
-    supabase.__setResponse('prepare_templates', {
+  it('explains a race with another review of the same template', async () => {
+    // Two reviews of one slug landing at once: the second meets the
+    // one-active-per-slug index, and the raw message names the index.
+    supabase.rpc.mockResolvedValueOnce({ data: null, error: { message: 'duplicate key value', code: '23505' } });
+
+    const result = await recordLexReview(input());
+
+    expect(result.error).toMatch(/went live at the same moment/);
+  });
+
+  it('says so when the version was already published', async () => {
+    supabase.rpc.mockResolvedValueOnce({
       data: null,
-      error: { message: 'duplicate key value', code: '23505' } as never,
+      error: { message: 'Template t1 is active, not waiting for review', code: '23514' },
     });
 
     const result = await recordLexReview(input());
 
-    expect(result.error).toMatch(/already live/);
-    expect(result.error).toMatch(/Supersede/);
+    expect(result.error).toMatch(/no longer waiting for review/);
   });
 
   it('revalidates the queue so the row leaves it', async () => {
@@ -141,12 +152,12 @@ describe('recordLexReview', () => {
   });
 
   it('does not revalidate when the write failed', async () => {
-    supabase.__setResponse('prepare_templates', {
+    supabase.__setResponse('client_library_entries', {
       data: null,
       error: { message: 'permission denied' },
     });
 
-    const result = await recordLexReview(input());
+    const result = await recordLexReview(input({ kind: 'library', id: 'l1' }));
 
     expect(result.error).toBeTruthy();
     expect(revalidatePath).not.toHaveBeenCalled();

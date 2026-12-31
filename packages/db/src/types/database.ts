@@ -12283,6 +12283,10 @@ export type Database = {
           status: string
         }[]
       }
+      publish_template_version: {
+        Args: { p_id: string; p_notes: string; p_review_due: string }
+        Returns: undefined
+      }
       publisher_for_host: { Args: { p_host: string }; Returns: string }
       redeem_client_invite: { Args: { invite_token: string }; Returns: string }
       refresh_paper_access: {

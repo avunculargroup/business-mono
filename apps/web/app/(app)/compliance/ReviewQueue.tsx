@@ -38,6 +38,8 @@ export interface QueueItem extends ReviewableRow {
   reach?: { accounts: number; packs: number; lastGeneratedAt: string | null };
   /** For a library entry Charlie drafted: Lex's verdict, copy flags, sources. */
   checks?: DraftChecks | null;
+  /** A template draft whose slug has a live version: that version, which publishing replaces. */
+  replacesVersion?: string;
 }
 
 interface Props {
@@ -421,6 +423,7 @@ function Reader({
         </h3>
         <p className={styles.cardDetail}>
           {item.detail} · {item.status.replace(/_/g, ' ')}
+          {item.replacesVersion ? ` · replaces v${item.replacesVersion}` : ''}
         </p>
         <p className={styles.cardDetail}>
           <code className={styles.slug}>{item.slug}</code>
@@ -740,6 +743,13 @@ function ReviewForm({ item, onCancel }: { item: QueueItem; onCancel: () => void 
 
   return (
     <form className={styles.form} onSubmit={submit}>
+      {item.replacesVersion && (
+        <p className={styles.hint}>
+          Publishing replaces version {item.replacesVersion}, which is live now. Packs already built from it
+          keep their wording.
+        </p>
+      )}
+
       <label className={styles.label} htmlFor={`notes-${item.id}`}>
         What did you review, and what did you conclude?
       </label>
