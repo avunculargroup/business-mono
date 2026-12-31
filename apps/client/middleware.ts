@@ -55,45 +55,22 @@ export async function middleware(request: NextRequest) {
   let edition: ClientType | null = null;
 
   if (user) {
-    // The account's client_type rides on the same query, through account_id,
-    // so the edition costs no second round trip.
-    const { data: clientUser } = await supabase
-      .from('client_users')
-      .select('id, status, client_accounts(client_type)')
-      .eq('id', user.id)
-      .maybeSingle();
+    // Seat, edition and acknowledgement in one round trip. client_gate_state()
+    // reads as this session under the same RLS policies the separate queries
+    // did, so a disabled seat sees no row and fails every gate.
+    //
+    // The acknowledgement is recorded against the active Service Statement's
+    // version, so a new version re-triggers the gate for everyone. None active
+    // means nobody passes. That is correct while one has not been written —
+    // see docs/features/client-app/build-progress.md on A4 — and it fails
+    // closed rather than open. So does an error: no row, no pass.
+    const { data: rows } = await supabase.rpc('client_gate_state');
+    const gate = rows?.[0];
 
-    isSubscriber = clientUser?.status === 'active';
-    const clientType = clientUser?.client_accounts?.client_type;
+    isSubscriber = gate?.status === 'active';
+    const clientType = gate?.client_type;
     edition = clientType === 'corporate' || clientType === 'smsf' ? clientType : null;
-
-    if (isSubscriber) {
-      // The active Service Statement is the document the gate is about, and a
-      // new version re-triggers it for everyone: the acknowledgement is
-      // recorded against a version, so bumping the version means nobody has
-      // acknowledged the current one yet.
-      //
-      // None active means nobody passes. That is correct while one has not been
-      // written — see docs/features/client-app/build-progress.md on A4 — and it
-      // fails closed rather than open.
-      const { data: statement } = await supabase
-        .from('compliance_documents')
-        .select('version')
-        .eq('doc_type', 'service_statement')
-        .eq('status', 'active')
-        .maybeSingle();
-
-      if (statement?.version) {
-        const { data: ack } = await supabase
-          .from('client_disclosures')
-          .select('id')
-          .eq('client_user_id', user.id)
-          .eq('document_version', statement.version)
-          .maybeSingle();
-
-        disclosureCurrent = ack !== null;
-      }
-    }
+    disclosureCurrent = isSubscriber && gate?.disclosure_current === true;
   }
 
   const decision = decideGate({
