@@ -30,8 +30,10 @@ import { createClientWriteRepository } from './writes';
 export function createClientRepositories(
   client: ClientSupabaseClient,
   principal: Extract<Principal, { kind: 'client' }>,
+  /** Already read this request? Pass it, and the disclosure gate costs no query. */
+  options: { disclosureCurrent?: boolean } = {},
 ): ClientDataContext {
-  const adapter = createClientAdapterContext(client, principal);
+  const adapter = createClientAdapterContext(client, principal, options.disclosureCurrent);
 
   return {
     session: createClientSessionRepository(adapter),

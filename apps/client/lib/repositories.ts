@@ -27,23 +27,29 @@ export const getClientRepositories = cache(async (): Promise<ClientDataContext |
   // The account is resolved here, once, and bound into the bundle. Every
   // repository closes over it and no method takes an account id, so a page has
   // no way to ask about someone else's account even by accident.
-  const { data: clientUser } = await supabase
-    .from('client_users')
-    .select('account_id, status')
-    .eq('id', user.id)
-    .maybeSingle();
+  //
+  // client_gate_state() returns the seat and the Service Statement
+  // acknowledgement in one read, under the caller's RLS. The acknowledgement
+  // seeds the bundle's disclosure memo, so the gate on every repository read
+  // costs no further query this request.
+  const { data: rows } = await supabase.rpc('client_gate_state');
+  const gate = rows?.[0];
 
   // A team member signing in here has no client_users row and gets nothing —
   // the disjointness triggers guarantee they never will. A disabled user is
-  // the same: status is checked here and again in current_client_account_id(),
-  // so revoking a seat takes effect on the next request.
-  if (!clientUser || clientUser.status !== 'active') return null;
+  // the same: client_users_self goes through current_client_account_id(),
+  // which checks status, so revoking a seat takes effect on the next request.
+  if (!gate || gate.status !== 'active') return null;
 
-  return createClientRepositories(supabase, {
-    kind: 'client',
-    userId: user.id,
-    accountId: clientUser.account_id,
-  });
+  return createClientRepositories(
+    supabase,
+    {
+      kind: 'client',
+      userId: user.id,
+      accountId: gate.account_id,
+    },
+    { disclosureCurrent: gate.disclosure_current },
+  );
 });
 
 /**
