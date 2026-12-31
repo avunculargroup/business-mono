@@ -7,7 +7,12 @@ import type { LawEntryRow } from './LawEntries';
 
 // This test is about reading an entry before reviewing it, so the actions the
 // buttons call are stubbed rather than driven.
-vi.mock('@/app/actions/complianceReviews', () => ({ recordLexReview: vi.fn() }));
+const { refresh, recordLexReview } = vi.hoisted(() => ({
+  refresh: vi.fn(),
+  recordLexReview: vi.fn(async () => ({ success: true })),
+}));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
+vi.mock('@/app/actions/complianceReviews', () => ({ recordLexReview }));
 vi.mock('@/app/actions/complianceEditing', () => ({
   createTemplateVersion: vi.fn(),
   updateTemplateBody: vi.fn(),
@@ -271,5 +276,39 @@ describe('ReviewQueue', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Review and publish' }));
     expect(screen.getByText(/Publishing replaces version 1.0, which is live now/)).toBeInTheDocument();
+  });
+  it('takes a published entry off the list at once and opens the next one', async () => {
+    wideScreen();
+    render(
+      <ReviewQueue
+        awaiting={[glossaryItem, libraryItem]}
+        live={[]}
+        glossary={{ g1: preview }}
+        library={{ l1: libraryPreview }}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Review and publish' }));
+    await userEvent.type(screen.getByLabelText('What did you review, and what did you conclude?'), 'Read in full.');
+    await userEvent.click(screen.getByRole('button', { name: 'Record review and publish' }));
+
+    // Even before fresh data arrives, which on a phone did not always happen.
+    expect(await screen.findByText(/Published Mayer Multiple/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Mayer Multiple/ })).not.toBeInTheDocument();
+    expect(screen.getByText('Custody body.')).toBeInTheDocument();
+    expect(screen.getByText('1 of 1')).toBeInTheDocument();
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it('keeps the entry open and says why when publishing fails', async () => {
+    wideScreen();
+    recordLexReview.mockResolvedValueOnce({ error: 'Add a note saying what you reviewed before publishing.' } as never);
+    render(<ReviewQueue awaiting={[glossaryItem]} live={[]} glossary={{ g1: preview }} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Review and publish' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Record review and publish' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Add a note');
+    expect(screen.getByRole('button', { name: /Mayer Multiple/ })).toBeInTheDocument();
   });
 });
