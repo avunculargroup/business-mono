@@ -1,13 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
-import { ShieldCheck, CalendarClock, PencilLine, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ShieldCheck, CalendarClock, PencilLine, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { recordLexReview } from '@/app/actions/complianceReviews';
 import { createTemplateVersion, updateTemplateBody } from '@/app/actions/complianceEditing';
 import { updateLibraryEntryBody } from '@/app/actions/clientLibrary';
 import { updateGlossaryEntryBody } from '@/app/actions/clientGlossary';
 import { updateLawEntryBody } from '@/app/actions/clientLaw';
 import { BodyEditor } from './BodyEditor';
+import { StandingForm, standingLabel, type LawEntryRow } from './LawEntries';
 import {
   GlossaryPreview,
   LibraryPreview,
@@ -48,11 +49,14 @@ interface Props {
   library?: Record<string, LibraryPreviewEntry>;
   /** Reports by id, for the same reason. */
   reports?: Record<string, ReportPreviewEntry>;
+  /** Law and rulings entries by id, for their standing, which has to be checked before publishing. */
+  law?: Record<string, LawEntryRow>;
   /** The Setup tab: the profile, documents and the sections that feed the queue. */
   children?: React.ReactNode;
 }
 
 type Tab = 'review' | 'live' | 'setup';
+type Mode = 'read' | 'review' | 'edit' | 'standing';
 const TABS: readonly Tab[] = ['review', 'live', 'setup'];
 
 /** The filter names, plural where the kind is a count of things. */
@@ -96,7 +100,7 @@ function useWide(): boolean {
  * most, so it is the first tab, and the setup is one tap away rather than in
  * the way.
  */
-export function ReviewQueue({ awaiting, live, glossary = {}, library = {}, reports = {}, children }: Props) {
+export function ReviewQueue({ awaiting, live, glossary = {}, library = {}, reports = {}, law = {}, children }: Props) {
   const [tab, setTab] = useState<Tab>('review');
 
   // The tab is kept in the address, so a reload or the back button returns to it.
@@ -157,7 +161,13 @@ export function ReviewQueue({ awaiting, live, glossary = {}, library = {}, repor
         aria-labelledby="compliance-tab-review"
         hidden={tab !== 'review'}
       >
-        <ReviewInbox items={awaiting} hasPreview={hasPreview} previewFor={previewFor} active={tab === 'review'} />
+        <ReviewInbox
+          items={awaiting}
+          hasPreview={hasPreview}
+          previewFor={previewFor}
+          active={tab === 'review'}
+          law={law}
+        />
       </div>
 
       <div role="tabpanel" id="compliance-panel-live" aria-labelledby="compliance-tab-live" hidden={tab !== 'live'}>
@@ -190,11 +200,17 @@ function isFlagged(checks: DraftChecks | null | undefined): boolean {
  * bottom and published without hunting for the button. Publishing moves on to
  * the next entry.
  */
-function ReviewInbox({ items, hasPreview, previewFor, active }: ListProps & { active: boolean }) {
+function ReviewInbox({
+  items,
+  hasPreview,
+  previewFor,
+  active,
+  law,
+}: ListProps & { active: boolean; law: Record<string, LawEntryRow> }) {
   const wide = useWide();
   const [filter, setFilter] = useState<ReviewableKind | 'all'>('all');
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const [mode, setMode] = useState<'read' | 'review' | 'edit'>('read');
+  const [mode, setMode] = useState<Mode>('read');
   // The position of the open entry, kept so that when publishing takes it out
   // of the list the reader moves to whatever now sits in its place.
   const lastIndex = useRef(0);
@@ -317,6 +333,7 @@ function ReviewInbox({ items, hasPreview, previewFor, active }: ListProps & { ac
           onPrevious={index > 0 ? () => select(keyOf(shown[index - 1]!)) : undefined}
           onNext={index < shown.length - 1 ? () => select(keyOf(shown[index + 1]!)) : undefined}
           preview={hasPreview(current) ? previewFor(current) : null}
+          lawEntry={current.kind === 'law' ? law[current.id] : undefined}
         />
       )}
     </div>
@@ -335,19 +352,25 @@ function Reader({
   onPrevious,
   onNext,
   preview,
+  lawEntry,
 }: {
   item: QueueItem;
   position: number;
   total: number;
   open: boolean;
   wide: boolean;
-  mode: 'read' | 'review' | 'edit';
-  setMode: (mode: 'read' | 'review' | 'edit') => void;
+  mode: Mode;
+  setMode: (mode: Mode) => void;
   onClose: () => void;
   onPrevious?: () => void;
   onNext?: () => void;
   preview: React.ReactNode;
+  lawEntry?: LawEntryRow;
 }) {
+  // The database publishes a law entry only once its standing has been checked
+  // against the source. Without this the reviewer met a bare "value isn't
+  // allowed" after writing the review, with no way to tell what was missing.
+  const needsStanding = lawEntry !== undefined && lawEntry.standingCheckedAt === null;
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   // On a phone the reader covers the page, so focus goes into it.
@@ -403,6 +426,15 @@ function Reader({
           <code className={styles.slug}>{item.slug}</code>
         </p>
 
+        {lawEntry && (
+          <p className={needsStanding ? styles.blocked : styles.cardDetail}>
+            Standing: {standingLabel(lawEntry.kind, lawEntry.standing)}
+            {lawEntry.standingCheckedAt
+              ? `, checked ${lawEntry.standingCheckedAt.slice(0, 10)}.`
+              : '. Not checked yet. Minute publishes it only once you have checked its standing against the source.'}
+          </p>
+        )}
+
         {item.checks && (
           <details className={styles.checksDisclosure} open={isFlagged(item.checks)}>
             <summary className={styles.checksSummary}>What Lex and the copy check found</summary>
@@ -447,7 +479,9 @@ function Reader({
       </div>
 
       <div className={styles.readerFooter}>
-        {mode === 'review' ? (
+        {mode === 'standing' && lawEntry ? (
+          <StandingForm entry={lawEntry} onDone={() => setMode('read')} />
+        ) : mode === 'review' ? (
           <ReviewForm item={item} onCancel={() => setMode('read')} />
         ) : (
           <div className={styles.readerActions}>
@@ -465,10 +499,25 @@ function Reader({
                 {mode === 'edit' ? 'Close editor' : 'Edit'}
               </button>
             )}
-            <button type="button" className={`${styles.primaryButton} ${styles.grow}`} onClick={() => setMode('review')}>
-              <ShieldCheck size={16} strokeWidth={1.5} />
-              Review and publish
-            </button>
+            {needsStanding ? (
+              <button
+                type="button"
+                className={`${styles.primaryButton} ${styles.grow}`}
+                onClick={() => setMode('standing')}
+              >
+                <RefreshCw size={16} strokeWidth={1.5} />
+                Check standing
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={`${styles.primaryButton} ${styles.grow}`}
+                onClick={() => setMode('review')}
+              >
+                <ShieldCheck size={16} strokeWidth={1.5} />
+                Review and publish
+              </button>
+            )}
           </div>
         )}
       </div>

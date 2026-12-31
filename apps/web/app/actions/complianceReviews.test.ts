@@ -151,4 +151,38 @@ describe('recordLexReview', () => {
     expect(result.error).toBeTruthy();
     expect(revalidatePath).not.toHaveBeenCalled();
   });
+  it('stops a law entry whose standing has not been checked, and says what to do', async () => {
+    supabase.__setResponses('client_law_entries', [{ data: { standing_checked_at: null }, error: null }]);
+
+    const result = await recordLexReview(input({ kind: 'law', id: 'w1' }));
+
+    expect(result.error).toMatch(/Check standing/);
+    // Only the read: nothing was written.
+    expect(supabase.__buildersFor('client_law_entries')).toHaveLength(1);
+  });
+
+  it('publishes a law entry once its standing has been checked', async () => {
+    supabase.__setResponses('client_law_entries', [
+      { data: { standing_checked_at: '2026-12-31T00:00:00Z' }, error: null },
+      { data: null, error: null },
+    ]);
+
+    const result = await recordLexReview(input({ kind: 'law', id: 'w1' }));
+
+    expect(result).toEqual({ success: true });
+    const update = supabase.__buildersFor('client_law_entries')[1]!.update.mock.calls[0]![0] as Record<string, unknown>;
+    expect(update.status).toBe('published');
+    expect(update.last_reviewed_at).toEqual(expect.any(String));
+  });
+
+  it('names a missing primary source instead of a generic error', async () => {
+    supabase.__setResponses('client_law_entries', [
+      { data: { standing_checked_at: '2026-12-31T00:00:00Z' }, error: null },
+      { data: null, error: { message: 'client_law_entries: x needs a primary source before it is published' } },
+    ]);
+
+    const result = await recordLexReview(input({ kind: 'law', id: 'w1' }));
+
+    expect(result.error).toBe('Add a primary source to this entry before publishing it.');
+  });
 });

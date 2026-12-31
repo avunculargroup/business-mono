@@ -60,7 +60,7 @@ const STANDINGS: Record<Kind, Array<[string, string]>> = {
   ],
 };
 
-function standingLabel(kind: Kind, standing: string): string {
+export function standingLabel(kind: Kind, standing: string): string {
   return STANDINGS[kind].find(([value]) => value === standing)?.[1] ?? standing.replace(/_/g, ' ');
 }
 
@@ -270,7 +270,7 @@ function SourceForm({ entryId, onDone }: { entryId: string; onDone: () => void }
   );
 }
 
-function StandingForm({ entry, onDone }: { entry: LawEntryRow; onDone: () => void }) {
+export function StandingForm({ entry, onDone }: { entry: LawEntryRow; onDone: () => void }) {
   const [standing, setStanding] = useState(entry.standing);
   const [standingNote, setStandingNote] = useState(entry.standingNote ?? '');
   const [historyNote, setHistoryNote] = useState('');
