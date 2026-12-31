@@ -1702,6 +1702,12 @@ CREATE TABLE paywalled_domains (
 --     pending|working|done|failed, error, requested_by, timestamps, completed_at.
 --     One open request an edition. Realtime; briefHeadlinesRerunListener claims it.
 --
+-- PUBLISH A TEMPLATE VERSION (migration: 20261231013000_publish_template_version)
+--   publish_template_version(p_id, p_notes, p_review_due) → void, SECURITY
+--     INVOKER: records the Lex review on a draft template version, supersedes
+--     the active version with the same slug, then activates this one, in one
+--     transaction (idx_prepare_templates_one_active allows one active per slug).
+--
 -- CLIENT REPORTS (migration: 20261230120000_client_reports)
 -- Reports in Minute: the Brief's Reports section, /reports and /reports/<slug>.
 --   client_reports(id, report_id UNIQUE SET NULL, slug UNIQUE, title,

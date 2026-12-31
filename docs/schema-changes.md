@@ -6,6 +6,16 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2026-12-31 — Publishing a new template version
+
+`20261231013000_publish_template_version.sql` adds `publish_template_version(p_id, p_notes,
+p_review_due)`. It records the Lex review on a template version, supersedes the active version with
+the same slug and activates this one, as two statements in one transaction, the way
+`activate_compliance_document` does for documents. Before it, `idx_prepare_templates_one_active`
+refused a review of version 1.1 while 1.0 was live, and HQ had no way to retire 1.0, so a corrected
+template could not go live. SECURITY INVOKER: `prepare_templates_team` already limits writes to team
+members. HQ's `recordLexReview` calls it for templates; other kinds are unchanged.
+
 ## 2026-12-30 — reports storage: team members only
 
 `20261230160000_reports_bucket_team_only.sql` narrows the `reports` bucket's four policies from any

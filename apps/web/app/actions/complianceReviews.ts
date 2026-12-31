@@ -72,6 +72,23 @@ export async function recordLexReview(input: RecordReviewInput) {
     }
   }
 
+  // A template goes live by replacing whichever version of it is live now, so
+  // it is published by a function that supersedes that version and activates
+  // this one in one transaction. One active version per slug is a unique
+  // index, so a plain update of version 1.1 failed while 1.0 was live, and HQ
+  // had no other way to retire 1.0.
+  if (input.kind === 'template') {
+    const { error } = await auth.supabase.rpc('publish_template_version', {
+      p_id: input.id,
+      p_notes: notes,
+      p_review_due: input.reviewDueDate,
+    });
+    if (error) return { error: describePublishError(error) };
+
+    revalidatePath('/compliance');
+    return { success: true };
+  }
+
   const reviewedAt = new Date().toISOString();
 
   const shared = {
@@ -82,12 +99,8 @@ export async function recordLexReview(input: RecordReviewInput) {
   };
 
   // `last_reviewed_at` is on the library, glossary, law and reports tables, where the
-  // constraint requires it alongside the Lex columns. Templates have no such
-  // column.
-  const patch =
-    input.kind === 'template'
-      ? { ...shared, status: LIVE_STATUS.template }
-      : { ...shared, status: LIVE_STATUS[input.kind], last_reviewed_at: reviewedAt };
+  // constraint requires it alongside the Lex columns.
+  const patch = { ...shared, status: LIVE_STATUS[input.kind], last_reviewed_at: reviewedAt };
 
   const { error } = await auth.supabase
     .from(TABLE[input.kind])
@@ -95,16 +108,6 @@ export async function recordLexReview(input: RecordReviewInput) {
     .eq('id', input.id);
 
   if (error) {
-    // `idx_prepare_templates_one_active` allows one active version per slug, so
-    // publishing a second version fails here rather than silently splitting the
-    // subscriber base. Say which it is, because the generic message is
-    // unreadable and the fix — supersede the live version first — is specific.
-    if (error.code === '23505') {
-      return {
-        error:
-          'Another version of this is already live. Supersede that version before publishing this one.',
-      };
-    }
     // client_law_entries_publish_gate raises this when there is no primary source.
     if (input.kind === 'law' && /needs a primary source/.test(error.message ?? '')) {
       return { error: 'Add a primary source to this entry before publishing it.' };
@@ -114,4 +117,19 @@ export async function recordLexReview(input: RecordReviewInput) {
 
   revalidatePath('/compliance');
   return { success: true };
+}
+
+/**
+ * The template function's failures, in words. A unique violation can still
+ * happen if two reviews of the same slug land at once; whichever was second
+ * finds the other already live.
+ */
+function describePublishError(error: { code?: string; message?: string }): string {
+  if (error.code === '23505') {
+    return 'Another version of this went live at the same moment. Reload the page to see which.';
+  }
+  if (error.code === '23514' && /not waiting for review/.test(error.message ?? '')) {
+    return 'This version is no longer waiting for review. Reload the page to see where it stands.';
+  }
+  return humanizeError(error);
 }

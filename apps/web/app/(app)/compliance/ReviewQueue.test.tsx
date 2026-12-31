@@ -252,4 +252,24 @@ describe('ReviewQueue', () => {
     expect(screen.getByText(/Standing: Current, checked 2026-12-31/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Review and publish' })).toBeInTheDocument();
   });
+  it('says which live version publishing a template replaces', async () => {
+    wideScreen();
+    const templateItem: QueueItem = {
+      id: 't2',
+      slug: 'board-paper-treasury',
+      title: 'Board paper',
+      status: 'draft',
+      lexReviewedAt: null,
+      reviewDueDate: null,
+      kind: 'template',
+      detail: 'board paper · corporate · v1.1',
+      body: 'Template body.',
+      version: '1.1',
+      replacesVersion: '1.0',
+    };
+    render(<ReviewQueue awaiting={[templateItem]} live={[]} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Review and publish' }));
+    expect(screen.getByText(/Publishing replaces version 1.0, which is live now/)).toBeInTheDocument();
+  });
 });
