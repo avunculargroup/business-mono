@@ -12169,9 +12169,9 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: {
           account_id: string
-          status: string
-          client_type: string | null
+          client_type: string
           disclosure_current: boolean
+          status: string
         }[]
       }
       client_invite_details: {
