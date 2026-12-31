@@ -13,6 +13,7 @@ vi.mock('@/app/actions/clientLibrary', () => ({
   requestLibraryDraft,
   retryLibraryBrief,
 }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@/app/actions/complianceReviews', () => ({ recordLexReview: vi.fn() }));
 vi.mock('@/app/actions/complianceEditing', () => ({ createTemplateVersion: vi.fn(), updateTemplateBody: vi.fn() }));
 vi.mock('@/app/actions/clientGlossary', () => ({ updateGlossaryEntryBody: vi.fn() }));

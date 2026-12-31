@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import { ShieldCheck, CalendarClock, PencilLine, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { recordLexReview } from '@/app/actions/complianceReviews';
 import { createTemplateVersion, updateTemplateBody } from '@/app/actions/complianceEditing';
@@ -203,7 +204,7 @@ function isFlagged(checks: DraftChecks | null | undefined): boolean {
  * the next entry.
  */
 function ReviewInbox({
-  items,
+  items: allItems,
   hasPreview,
   previewFor,
   active,
@@ -217,6 +218,15 @@ function ReviewInbox({
   // of the list the reader moves to whatever now sits in its place.
   const lastIndex = useRef(0);
   const listRef = useRef<HTMLUListElement>(null);
+  const router = useRouter();
+  // Entries published from this page. They leave the list the moment the
+  // publish succeeds, rather than when fresh data arrives. On 31 Dec a
+  // template published from a phone stayed open with its publish button after
+  // the database had made it live, because the page's data did not refresh,
+  // which invites a second publish. router.refresh() asks for fresh data too.
+  const [published, setPublished] = useState<ReadonlySet<string>>(() => new Set());
+  const [notice, setNotice] = useState<string | null>(null);
+  const items = allItems.filter((item) => !published.has(keyOf(item)));
 
   const kinds = (Object.keys(KIND_LABEL) as ReviewableKind[])
     .map((kind) => ({ kind, count: items.filter((item) => item.kind === kind).length }))
@@ -241,6 +251,13 @@ function ReviewInbox({
     setMode('read');
   }, []);
 
+  function onPublished(item: QueueItem) {
+    setPublished((done) => new Set(done).add(keyOf(item)));
+    setMode('read');
+    setNotice(`Published ${item.title}. It's live in Minute now.`);
+    router.refresh();
+  }
+
   const close = useCallback(() => {
     const key = current ? keyOf(current) : null;
     select(null);
@@ -261,15 +278,25 @@ function ReviewInbox({
     return () => document.removeEventListener('keydown', onKey);
   }, [wide, open, active, close]);
 
+  const noticeLine = notice && (
+    <p className={styles.saved} role="status">
+      {notice}
+    </p>
+  );
+
   if (items.length === 0) {
     return (
-      <p className={styles.empty}>Nothing is waiting. New templates and library entries land here as drafts.</p>
+      <>
+        {noticeLine}
+        <p className={styles.empty}>Nothing is waiting. New templates and library entries land here as drafts.</p>
+      </>
     );
   }
 
   return (
     <div className={styles.inbox}>
       <div className={styles.inboxList}>
+        {!open && noticeLine}
         {kinds.length > 1 && (
           <div className={styles.filters} role="group" aria-label="Show">
             <button
@@ -336,6 +363,8 @@ function ReviewInbox({
           onNext={index < shown.length - 1 ? () => select(keyOf(shown[index + 1]!)) : undefined}
           preview={hasPreview(current) ? previewFor(current) : null}
           lawEntry={current.kind === 'law' ? law[current.id] : undefined}
+          onPublished={onPublished}
+          notice={noticeLine}
         />
       )}
     </div>
@@ -355,6 +384,8 @@ function Reader({
   onNext,
   preview,
   lawEntry,
+  onPublished,
+  notice,
 }: {
   item: QueueItem;
   position: number;
@@ -368,6 +399,9 @@ function Reader({
   onNext?: () => void;
   preview: React.ReactNode;
   lawEntry?: LawEntryRow;
+  onPublished: (item: QueueItem) => void;
+  /** What was just published, said in the reader that has moved on from it. */
+  notice?: React.ReactNode;
 }) {
   // The database publishes a law entry only once its standing has been checked
   // against the source. Without this the reviewer met a bare "value isn't
@@ -418,6 +452,7 @@ function Reader({
       </div>
 
       <div className={styles.readerBody}>
+        {notice}
         <h3 className={styles.readerTitle} ref={headingRef} tabIndex={-1}>
           {item.title}
         </h3>
@@ -485,7 +520,7 @@ function Reader({
         {mode === 'standing' && lawEntry ? (
           <StandingForm entry={lawEntry} onDone={() => setMode('read')} />
         ) : mode === 'review' ? (
-          <ReviewForm item={item} onCancel={() => setMode('read')} />
+          <ReviewForm item={item} onCancel={() => setMode('read')} onPublished={() => onPublished(item)} />
         ) : (
           <div className={styles.readerActions}>
             {/* Every kind with a body. An earlier pass excluded library entries
@@ -718,7 +753,15 @@ function dueLabel(days: number | null, urgency: ReturnType<typeof reviewUrgency>
   return `Due in ${days} days`;
 }
 
-function ReviewForm({ item, onCancel }: { item: QueueItem; onCancel: () => void }) {
+function ReviewForm({
+  item,
+  onCancel,
+  onPublished,
+}: {
+  item: QueueItem;
+  onCancel: () => void;
+  onPublished: () => void;
+}) {
   const [notes, setNotes] = useState('');
   const [dueDate, setDueDate] = useState(defaultDueDate);
   const [error, setError] = useState<string | null>(null);
@@ -737,7 +780,7 @@ function ReviewForm({ item, onCancel }: { item: QueueItem; onCancel: () => void 
       });
 
       if (result.error) setError(result.error);
-      else onCancel();
+      else onPublished();
     });
   }
 
