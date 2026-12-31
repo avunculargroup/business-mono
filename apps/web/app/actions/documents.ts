@@ -1,6 +1,6 @@
 'use server';
 
-import type { Json } from '@platform/db';
+import type { Database, Json } from '@platform/db';
 import { createClient } from '@/lib/supabase/server';
 import { getAuthedClient } from '@/lib/action';
 import { revalidatePath } from 'next/cache';
@@ -22,11 +22,15 @@ const documentSchema = z.object({
   tags:        z.string().optional(),
 });
 
+type CreateDocumentResult =
+  | { error: string; success?: undefined; document?: undefined }
+  | { success: true; document: Database['public']['Tables']['documents']['Row']; error?: undefined };
+
 const versionSchema = z.object({
   content: z.string().min(1, 'Content is required'),
 });
 
-export async function createDocument(formData: FormData) {
+export async function createDocument(formData: FormData): Promise<CreateDocumentResult> {
   const parsed = parseForm(documentSchema, formData);
   if (!parsed.ok) return { error: parsed.error };
 
@@ -34,33 +38,7 @@ export async function createDocument(formData: FormData) {
   if (!auth.ok) return { error: auth.error };
   const { supabase, user } = auth;
 
-  const tags = parseTags(parsed.data.tags);
-
-  const { data: document, error: docErr } = await docs(supabase)
-    .insert({
-      type:        parsed.data.type,
-      title:       parsed.data.title,
-      description: parsed.data.description || null,
-      tags,
-      created_by:  user.id,
-    })
-    .select()
-    .single();
-
-  if (docErr) return { error: humanizeError(docErr) };
-
-  const { error: verErr } = await vers(supabase).insert({
-    document_id:    document.id,
-    version_number: 1,
-    status:         'draft',
-    content:        { markdown: '' },
-    created_by:     user.id,
-  });
-
-  if (verErr) return { error: humanizeError(verErr) };
-
-  revalidatePath('/docs');
-  return { success: true, document };
+  return insertDocumentWithDraft(supabase, user.id, parsed.data, '');
 }
 
 export async function updateDocument(id: string, formData: FormData) {
@@ -197,7 +175,7 @@ export async function getDocument(id: string) {
   };
 }
 
-export async function importDocxDocument(formData: FormData) {
+export async function importDocxDocument(formData: FormData): Promise<CreateDocumentResult> {
   const file = formData.get('file') as File | null;
   if (!file || file.size === 0) return { error: 'No file selected' };
   if (!file.name.toLowerCase().endsWith('.docx')) return { error: 'File must be a .docx' };
@@ -223,15 +201,24 @@ export async function importDocxDocument(formData: FormData) {
   if (!auth.ok) return { error: auth.error };
   const { supabase, user } = auth;
 
-  const tags = parseTags(parsed.data.tags);
+  return insertDocumentWithDraft(supabase, user.id, parsed.data, markdown);
+}
 
+// Creates a document and its first draft version. Shared by createDocument
+// (blank draft) and importDocxDocument (draft from the converted file).
+async function insertDocumentWithDraft(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  data: z.infer<typeof documentSchema>,
+  markdown: string,
+): Promise<CreateDocumentResult> {
   const { data: document, error: docErr } = await docs(supabase)
     .insert({
-      type:        parsed.data.type,
-      title:       parsed.data.title,
-      description: parsed.data.description || null,
-      tags,
-      created_by:  user.id,
+      type:        data.type,
+      title:       data.title,
+      description: data.description || null,
+      tags:        parseTags(data.tags),
+      created_by:  userId,
     })
     .select()
     .single();
@@ -243,7 +230,7 @@ export async function importDocxDocument(formData: FormData) {
     version_number: 1,
     status:         'draft',
     content:        { markdown },
-    created_by:     user.id,
+    created_by:     userId,
   });
 
   if (verErr) return { error: humanizeError(verErr) };
