@@ -528,6 +528,7 @@ export default async function CompliancePage() {
           glossary={Object.fromEntries(glossaryEntries.map((entry) => [entry.id, entry]))}
           library={libraryPreviews}
           reports={reportPreviews}
+          law={Object.fromEntries(lawEntries.map((entry) => [entry.id, entry]))}
         >
           <section className={styles.section}>
             <h2 className={styles.sectionTitle}>Company profile</h2>

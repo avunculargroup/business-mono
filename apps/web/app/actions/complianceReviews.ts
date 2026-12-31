@@ -55,6 +55,23 @@ export async function recordLexReview(input: RecordReviewInput) {
     return { error: 'Set the date this should next be reviewed.' };
   }
 
+  // A law entry also needs its standing checked against the source, which the
+  // CHECK constraint enforces. Said here, because the constraint's own failure
+  // reads only as "a value isn't allowed".
+  if (input.kind === 'law') {
+    const { data: row, error: readError } = await auth.supabase
+      .from(TABLE.law)
+      .select('standing_checked_at')
+      .eq('id', input.id)
+      .maybeSingle();
+    if (readError) return { error: humanizeError(readError) };
+    if (row && !(row as { standing_checked_at: string | null }).standing_checked_at) {
+      return {
+        error: 'Check this entry’s standing against its source first, with Check standing, then publish it.',
+      };
+    }
+  }
+
   const reviewedAt = new Date().toISOString();
 
   const shared = {
@@ -87,6 +104,10 @@ export async function recordLexReview(input: RecordReviewInput) {
         error:
           'Another version of this is already live. Supersede that version before publishing this one.',
       };
+    }
+    // client_law_entries_publish_gate raises this when there is no primary source.
+    if (input.kind === 'law' && /needs a primary source/.test(error.message ?? '')) {
+      return { error: 'Add a primary source to this entry before publishing it.' };
     }
     return { error: humanizeError(error) };
   }

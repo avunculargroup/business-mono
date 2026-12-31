@@ -16,7 +16,13 @@ vi.mock('@/app/actions/clientLibrary', () => ({
 vi.mock('@/app/actions/complianceReviews', () => ({ recordLexReview: vi.fn() }));
 vi.mock('@/app/actions/complianceEditing', () => ({ createTemplateVersion: vi.fn(), updateTemplateBody: vi.fn() }));
 vi.mock('@/app/actions/clientGlossary', () => ({ updateGlossaryEntryBody: vi.fn() }));
-vi.mock('@/app/actions/clientLaw', () => ({ updateLawEntryBody: vi.fn() }));
+vi.mock('@/app/actions/clientLaw', () => ({
+  updateLawEntryBody: vi.fn(),
+  recordStandingCheck: vi.fn(),
+  addLawSource: vi.fn(),
+  createLawEntry: vi.fn(),
+  removeLawSource: vi.fn(),
+}));
 
 import { ReviewQueue, type QueueItem } from './ReviewQueue';
 import { LibrarySections } from './LibrarySections';

@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ReviewQueue, type QueueItem } from './ReviewQueue';
 import type { GlossaryPreviewEntry, LibraryPreviewEntry } from './GlossaryPreview';
+import type { LawEntryRow } from './LawEntries';
 
 // This test is about reading an entry before reviewing it, so the actions the
 // buttons call are stubbed rather than driven.
@@ -13,7 +14,13 @@ vi.mock('@/app/actions/complianceEditing', () => ({
 }));
 vi.mock('@/app/actions/clientLibrary', () => ({ updateLibraryEntryBody: vi.fn() }));
 vi.mock('@/app/actions/clientGlossary', () => ({ updateGlossaryEntryBody: vi.fn() }));
-vi.mock('@/app/actions/clientLaw', () => ({ updateLawEntryBody: vi.fn() }));
+vi.mock('@/app/actions/clientLaw', () => ({
+  updateLawEntryBody: vi.fn(),
+  recordStandingCheck: vi.fn(),
+  addLawSource: vi.fn(),
+  createLawEntry: vi.fn(),
+  removeLawSource: vi.fn(),
+}));
 vi.mock('./BodyEditor', () => ({ BodyEditor: () => <div /> }));
 
 const glossaryItem: QueueItem = {
@@ -199,5 +206,50 @@ describe('ReviewQueue', () => {
     rerender(<ReviewQueue awaiting={[libraryItem]} live={[]} library={{ l1: libraryPreview }} />);
     expect(screen.getByText('Custody body.')).toBeInTheDocument();
     expect(screen.getByText('1 of 1')).toBeInTheDocument();
+  });
+  it('asks for a standing check before a law entry can be published', async () => {
+    const lawEntry: LawEntryRow = {
+      id: 'w1',
+      slug: 'asic-v-web3-ventures',
+      kind: 'case',
+      title: 'ASIC v Web3 Ventures',
+      citation: '[2026] HCA 21',
+      standing: 'current',
+      standingNote: null,
+      standingCheckedAt: null,
+      standingCheckDue: null,
+      clientType: 'both',
+      status: 'draft',
+      sources: [],
+    };
+    render(<ReviewQueue awaiting={[lawItem]} live={[]} law={{ w1: lawEntry }} />);
+
+    await userEvent.click(screen.getByRole('button', { name: /ASIC v Web3 Ventures/ }));
+    expect(screen.getByText(/Not checked yet/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Review and publish' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Check standing' }));
+    expect(screen.getByRole('button', { name: 'Record check' })).toBeInTheDocument();
+  });
+
+  it('offers publishing once the standing has been checked', async () => {
+    const lawEntry: LawEntryRow = {
+      id: 'w1',
+      slug: 'asic-v-web3-ventures',
+      kind: 'case',
+      title: 'ASIC v Web3 Ventures',
+      citation: '[2026] HCA 21',
+      standing: 'current',
+      standingNote: null,
+      standingCheckedAt: '2026-12-31T00:00:00Z',
+      standingCheckDue: '2027-03-31',
+      clientType: 'both',
+      status: 'draft',
+      sources: [],
+    };
+    render(<ReviewQueue awaiting={[lawItem]} live={[]} law={{ w1: lawEntry }} />);
+
+    await userEvent.click(screen.getByRole('button', { name: /ASIC v Web3 Ventures/ }));
+    expect(screen.getByText(/Standing: Current, checked 2026-12-31/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Review and publish' })).toBeInTheDocument();
   });
 });
