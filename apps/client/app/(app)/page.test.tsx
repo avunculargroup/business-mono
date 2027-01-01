@@ -205,16 +205,21 @@ describe('BriefPage as an edition', () => {
     }
   });
 
-  it('numbers sections as rendered, so a missing one leaves no gap', async () => {
+  it('heads its sections by name alone, and leaves out a section it has nothing for', async () => {
     withBriefs(latest, [prior]);
     render(await BriefPage());
 
-    // No findings, so What changed is the fourth section, not the fifth.
-    expect(screen.getByRole('heading', { name: '01 · In the news' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: '02 · Reports' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: '03 · Report' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: '04 · What changed' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: '05 · Indicators' })).toBeInTheDocument();
+    // No findings, so there is no Findings section. No heading carries a
+    // number: the gold block stands where the numbers were.
+    expect(screen.queryByRole('heading', { name: 'Findings' })).not.toBeInTheDocument();
+    for (const heading of screen.getAllByRole('heading', { level: 2 })) {
+      expect(heading.textContent).not.toMatch(/^\d/);
+    }
+    expect(screen.getByRole('heading', { name: 'In the news' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Reports' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Report' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'What changed' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Indicators' })).toBeInTheDocument();
   });
 
   it('reads What changed since the previous brief, chosen by date not position', async () => {
@@ -394,11 +399,11 @@ describe('BriefPage, In the news', () => {
     quote: null,
   };
 
-  it('comes first, with its margin, as the first numbered section', async () => {
+  it('comes first, with its margin, as the first section', async () => {
     withHeadlines(populated);
     render(await BriefPage());
 
-    expect(screen.getByRole('heading', { name: '01 · In the news' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'In the news' })).toBeInTheDocument();
     expect(screen.getByText(rail.briefMargin.news)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'In the news' })).toHaveAttribute('href', '#news');
   });
@@ -454,7 +459,7 @@ describe('BriefPage, In the news', () => {
     render(await BriefPage());
 
     expect(screen.getByText(rail.notes.headlinesNotYet)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: '01 · In the news' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'In the news' })).toBeInTheDocument();
   });
 
   it('sits above a quiet report day without contradicting it', async () => {
@@ -520,7 +525,7 @@ describe('BriefPage, Reports', () => {
   it('shows the latest reports after In the news, the newest first and marked new', async () => {
     render(await BriefPage());
 
-    const section = screen.getByRole('region', { name: '02 · Reports' });
+    const section = screen.getByRole('region', { name: 'Reports' });
     expect(within(section).getByText('Latest report')).toBeInTheDocument();
     expect(within(section).getByRole('link', { name: 'Quarterly review of markets' })).toHaveAttribute(
       'href',
@@ -547,6 +552,6 @@ describe('BriefPage, Reports', () => {
     render(await BriefPage());
 
     expect(screen.queryByRole('region', { name: /Reports$/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: '01 · In the news' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'In the news' })).toBeInTheDocument();
   });
 });

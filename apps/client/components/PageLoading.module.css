@@ -67,15 +67,6 @@
   border-bottom: 1px solid var(--color-text-primary);
 }
 
-.masthead::before {
-  content: '';
-  display: block;
-  width: 28px;
-  height: 2px;
-  margin-bottom: var(--space-3);
-  background: var(--color-accent-base);
-}
-
 .eyebrow {
   width: 120px;
   height: 12px;
@@ -93,7 +84,7 @@
 
 .label {
   width: 140px;
-  height: 12px;
+  height: 20px;
   margin-bottom: var(--space-5);
 }
 

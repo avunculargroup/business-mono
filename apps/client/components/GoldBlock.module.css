@@ -1,0 +1,76 @@
+/* The solid gold block. Three golds from the tokens: light on top, the base
+   and its darker mixes round the sides, so the faces read as lit from above
+   as the block turns. */
+
+.block {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.cube {
+  position: relative;
+  width: var(--edge);
+  height: var(--edge);
+  transform-style: preserve-3d;
+  transform: rotateX(-35.26deg) rotateY(45deg);
+  animation: turn 16s linear infinite;
+}
+
+.face {
+  position: absolute;
+  inset: 0;
+  border: 1px solid color-mix(in srgb, var(--color-accent-dark) 50%, transparent);
+}
+
+.front {
+  background: var(--color-accent-base);
+  transform: translateZ(calc(var(--edge) / 2));
+}
+
+.right {
+  background: var(--color-accent-dark);
+  transform: rotateY(90deg) translateZ(calc(var(--edge) / 2));
+}
+
+.back {
+  background: color-mix(in srgb, var(--color-accent-base) 60%, var(--color-accent-dark));
+  transform: rotateY(180deg) translateZ(calc(var(--edge) / 2));
+}
+
+.left {
+  background: color-mix(in srgb, var(--color-accent-base) 70%, var(--color-accent-light));
+  transform: rotateY(-90deg) translateZ(calc(var(--edge) / 2));
+}
+
+.top {
+  background: var(--color-accent-light);
+  transform: rotateX(90deg) translateZ(calc(var(--edge) / 2));
+}
+
+.bottom {
+  background: var(--color-accent-dark);
+  transform: rotateX(-90deg) translateZ(calc(var(--edge) / 2));
+}
+
+@keyframes turn {
+  from {
+    transform: rotateX(-35.26deg) rotateY(45deg);
+  }
+  to {
+    transform: rotateX(-35.26deg) rotateY(405deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cube {
+    animation: none;
+  }
+}
+
+@media print {
+  .cube {
+    animation: none;
+  }
+}

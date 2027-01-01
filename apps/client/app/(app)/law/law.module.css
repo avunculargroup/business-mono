@@ -136,15 +136,6 @@
   color: var(--color-text-secondary);
 }
 
-.entryTitle::before {
-  content: '';
-  display: block;
-  width: 28px;
-  height: 2px;
-  margin-bottom: var(--space-3);
-  background: var(--color-accent-base);
-}
-
 .entryTitle {
   font-size: var(--text-xl);
   margin-bottom: var(--space-2);

@@ -81,7 +81,7 @@ export default async function EditionPage({
 
       {populated ? (
         <>
-          <EditionSection id="report" number="01" label="Report" margin={margin.report}>
+          <EditionSection id="report" label="Report" margin={margin.report}>
             <Markdown>{brief.narration}</Markdown>
             {brief.findings.length === 0 ? (
               <Stated>{edition.copy.notes.reportWithoutFindings}</Stated>
@@ -92,7 +92,6 @@ export default async function EditionPage({
           {brief.findings.length > 0 ? (
             <EditionSection
               id="findings"
-              number="02"
               label="Findings"
               margin={margin.findings}
             >

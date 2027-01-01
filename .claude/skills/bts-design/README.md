@@ -89,7 +89,7 @@ A three-layer system:
 
 1. **Neutrals** — a warm, paper-toned greyscale (`#FAFAF8` → `#1A1915`). Never pure white, never pure black.
 2. **Accent (gold, singular)** — `#C9A84C` base, `#F0E4C0` light, `#9A7A2E` dark. Reads as BTS gold, *not* Bitcoin orange.
-   In Minute (`apps/client`) gold has two forms and they never swap. **A dot means freshness** and appears only in the `Freshness` component. **A line (2–3px) is the brand accent**: the current tab and nav link, the Brief's masthead rule, its section-label ticks. Never gold text (it fails contrast on the page background), never gold on a figure or a delta.
+   In Minute (`apps/client`) gold has three forms and they never swap. **The solid gold block** (`GoldBlock`) sits beside each section head of the Brief: a small 3D block, as in the chain, turning slowly, still under Reduce Motion and in print. It is the one place gold fills a shape. **An underline means freshness** and appears only in the `Freshness` component, under the age while it is fresh. **A line (3px) marks the current place**: the current tab and nav link. Never gold text (it fails contrast on the page background), never gold on a figure or a delta. Minute uses no gold dot, no short gold dash above a title and no numbered section labels: those read as stock, and the block replaced them (January 2027).
 3. **Semantic** — success `#3D7A5E`, warning `#B8860B`, destructive `#B04040`. Used for state only.
 
 All tokens in `colors_and_type.css`. **Never hard-code hex values in component code** — always go through `--color-*` CSS custom properties.
@@ -102,7 +102,7 @@ All tokens in `colors_and_type.css`. **Never hard-code hex values in component c
 | Body / UI / H3–H4 | **DM Sans** 400–600 | 11 / 13 / 14 / 15 / 16 px |
 | Data / numerics | **JetBrains Mono** 400 | 12–14 px |
 
-In Minute (`apps/client`), JetBrains Mono is for figures only: values, changes, evidence and register facts. Labels, tags, dates, freshness lines and source rails are DM Sans; uppercase captions are 600 weight with 0.08em tracking, the same as the masthead eyebrow.
+In Minute (`apps/client`), JetBrains Mono is for figures only: values, changes, evidence and register facts. Labels, tags, dates, freshness lines and source rails are DM Sans. On the Brief, section heads are Playfair Display italic at 22px, sentence case, with the gold block beside them, and captions (the date, finding types, news categories, evidence labels, table heads, the glossary label) are sentence case, 600 weight, with no uppercase and no tracking. Other Minute pages still use uppercase captions for now.
 
 Display-size text (48px+) is explicitly off-brand — Playfair appears at H1–H2, never hero scale. Body stays in the sans for density at small sizes. Never mix two serifs or two sans-serifs.
 

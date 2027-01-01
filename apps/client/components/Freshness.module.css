@@ -1,35 +1,27 @@
-/* Gold as a dot is freshness and nothing else, on any page. Gold also appears
-   in the shell as a line (the current place, the masthead rule, section ticks),
-   never as a dot, never as text and never on a figure, so the dot keeps its
-   one meaning. The moment gold means "good" as well, it means neither. */
+/* Gold as an underline is freshness and nothing else, on any page. Gold also
+   appears as a line marking the current place, and as the block beside a
+   section head, but never as text and never on a figure, so the underline
+   keeps its one meaning. The moment gold means "good" as well, it means
+   neither. */
 .freshness {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
   font-family: var(--font-body);
   font-size: var(--text-xs);
   color: var(--color-text-secondary);
   white-space: nowrap;
 }
 
-.dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--color-border);
-  flex-shrink: 0;
+.fresh .age {
+  color: var(--color-text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--color-accent-base);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
 }
 
-.fresh .dot {
-  background: var(--color-accent-base);
-}
-
-/* Stale uses a warning tone rather than a louder gold: gold is one thing, and
+/* Stale uses a warning tone and drops the underline: gold is one thing, and
    a stale figure in a board paper is a different thing. */
 .stale {
   color: var(--color-warning);
-}
-
-.stale .dot {
-  background: var(--color-warning);
 }
