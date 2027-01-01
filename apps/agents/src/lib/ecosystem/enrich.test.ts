@@ -39,7 +39,7 @@ describe('runEnrichment', () => {
       { data: [unenriched], error: null },
       { data: null, error: null },
     ]);
-    narrateMock.mockResolvedValue('Coldcard released firmware 6.3.4.');
+    narrateMock.mockResolvedValue({ kind: 'written', summary: 'Coldcard released firmware 6.3.4.' });
     classifyMock.mockResolvedValue({ complianceClass: 'neutral', complianceNotes: 'Product fact.' });
 
     const summary = await runEnrichment(NOW);
@@ -64,7 +64,7 @@ describe('runEnrichment', () => {
       { data: [unenriched], error: null },
       { data: null, error: null },
     ]);
-    narrateMock.mockResolvedValue(null);
+    narrateMock.mockResolvedValue({ kind: 'failed' });
     classifyMock.mockResolvedValue(null);
 
     const summary = await runEnrichment(NOW);
@@ -77,6 +77,26 @@ describe('runEnrichment', () => {
     // compliance_class is what the promotion gate refuses.
     expect(update).not.toHaveProperty('summary');
     expect(update).not.toHaveProperty('compliance_class');
+    // A failed call may be an outage, so the change stays in the sweep.
+    expect(update).not.toHaveProperty('narration_withheld_at');
+  });
+
+  it('stamps a withheld narration so later sweeps skip it', async () => {
+    fakeSupabase.__setResponses('ecosystem_changes', [
+      { data: [unenriched], error: null },
+      { data: null, error: null },
+    ]);
+    narrateMock.mockResolvedValue({ kind: 'withheld' });
+    classifyMock.mockResolvedValue({ complianceClass: 'neutral', complianceNotes: 'Product fact.' });
+
+    const summary = await runEnrichment(NOW);
+
+    expect(summary).toEqual({ enriched: 1, narrated: 0, classified: 1 });
+    const [load, write] = fakeSupabase.__buildersFor('ecosystem_changes');
+    expect(load.is).toHaveBeenCalledWith('narration_withheld_at', null);
+    const update = write.update.mock.calls[0][0];
+    expect(update.narration_withheld_at).toBe(NOW.toISOString());
+    expect(update).not.toHaveProperty('summary');
   });
 
   it('leaves the change for a later sweep when the write fails', async () => {
@@ -84,7 +104,7 @@ describe('runEnrichment', () => {
       { data: [unenriched], error: null },
       { data: null, error: { message: 'update failed' } },
     ]);
-    narrateMock.mockResolvedValue('Coldcard released firmware 6.3.4.');
+    narrateMock.mockResolvedValue({ kind: 'written', summary: 'Coldcard released firmware 6.3.4.' });
     classifyMock.mockResolvedValue({ complianceClass: 'neutral', complianceNotes: 'Fact.' });
 
     expect(await runEnrichment(NOW)).toEqual({ enriched: 0, narrated: 0, classified: 0 });
@@ -108,7 +128,7 @@ describe('runEnrichment', () => {
       { data: [{ ...unenriched, ecosystem_watches: { centrality: 2 } }], error: null },
       { data: null, error: null },
     ]);
-    narrateMock.mockResolvedValue(null);
+    narrateMock.mockResolvedValue({ kind: 'failed' });
     classifyMock.mockResolvedValue(null);
 
     await runEnrichment(NOW);

@@ -91,7 +91,12 @@ export async function runReleaseNotesBackfill(): Promise<number> {
 
     const { error: updateError } = await supabase
       .from('ecosystem_changes')
-      .update({ payload: { ...payload, notes } as unknown as NonNullable<Json>, summary: null })
+      .update({
+        payload: { ...payload, notes } as unknown as NonNullable<Json>,
+        summary: null,
+        // A fuller payload earns the narrator another try.
+        narration_withheld_at: null,
+      })
       .eq('id', change.id);
     if (updateError) {
       log.error({ err: updateError, changeId: change.id }, 'failed to write release highlights');

@@ -9,6 +9,12 @@
 //
 // Materiality is always written (pure code, cannot fail). Summary and
 // compliance class are written only when they succeed; either can stay NULL.
+//
+// A change whose sentence was withheld by the lint is stamped
+// `narration_withheld_at` and left out of later sweeps: retrying it cost two
+// narration calls and a classification every hour for the same answer
+// (nunchuk-desktop 2.9.4, 24 times on 31 Dec 2026). A change whose model call
+// failed outright is still retried, since that can be an outage.
 
 import { supabase } from '@platform/db';
 import { createLogger } from '../logger.js';
@@ -46,6 +52,7 @@ export async function runEnrichment(now: Date = new Date()): Promise<EnrichmentS
     .from('ecosystem_changes')
     .select('id, change_type, title, payload, occurred_at, entity_name, ecosystem_watches(centrality)')
     .is('summary', null)
+    .is('narration_withheld_at', null)
     .order('detected_at', { ascending: false })
     .limit(BATCH_LIMIT);
 
@@ -79,7 +86,8 @@ export async function runEnrichment(now: Date = new Date()): Promise<EnrichmentS
     ]);
 
     const update: Record<string, unknown> = { materiality, severity };
-    if (narration) update.summary = narration;
+    if (narration.kind === 'written') update.summary = narration.summary;
+    if (narration.kind === 'withheld') update.narration_withheld_at = now.toISOString();
     if (classification) {
       update.compliance_class = classification.complianceClass;
       update.compliance_notes = classification.complianceNotes;
@@ -96,7 +104,7 @@ export async function runEnrichment(now: Date = new Date()): Promise<EnrichmentS
     }
 
     summary.enriched += 1;
-    if (narration) summary.narrated += 1;
+    if (narration.kind === 'written') summary.narrated += 1;
     if (classification) summary.classified += 1;
   }
 

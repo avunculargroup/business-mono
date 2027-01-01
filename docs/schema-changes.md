@@ -6,6 +6,15 @@ Add an entry here whenever you create a new migration file. Format: date, what c
 
 ---
 
+## 2027-01-01 — Remembering a withheld narration
+
+`20270101090000_ecosystem_narration_withheld.sql` adds `ecosystem_changes.narration_withheld_at`
+and narrows `idx_changes_unenriched` to changes without it. Enrichment sweeps every change with no
+summary, so a change whose sentence the narration lint withheld was narrated and classified again
+every hour for the same answer (nunchuk-desktop 2.9.4, 24 times on 31 Dec 2026). Enrichment now
+stamps a withheld change and the sweep skips it; a failed model call is not stamped and is still
+retried. The release-notes backfill clears the stamp when it gives a change a fuller payload.
+
 ## 2026-12-31 — Publishing a new template version
 
 `20261231013000_publish_template_version.sql` adds `publish_template_version(p_id, p_notes,
