@@ -3253,6 +3253,7 @@ CREATE TABLE ecosystem_changes (
                      )),
   title              TEXT        NOT NULL,   -- payload-derived, never LLM-written
   summary            TEXT,                   -- narrator output; NULL until enrichment
+  narration_withheld_at TIMESTAMPTZ,         -- lint withheld the summary; the sweep skips it (20270101090000)
   payload            JSONB       NOT NULL DEFAULT '{}'::jsonb,  -- the narration contract's only source
   dedup_key          TEXT        NOT NULL,
   materiality        INT         CHECK (materiality IS NULL OR (materiality >= 0 AND materiality <= 100)),
@@ -3279,7 +3280,8 @@ CREATE TABLE ecosystem_changes (
 -- UNIQUE (watch_id, dedup_key) as uq_changes_dedup — the idempotency guard.
 -- Indexes: idx_changes_product, idx_changes_advisor, idx_changes_status,
 -- idx_changes_type, idx_changes_detected (detected_at DESC),
--- idx_changes_client WHERE client_relevant, idx_changes_unenriched WHERE summary IS NULL.
+-- idx_changes_client WHERE client_relevant, idx_changes_unenriched WHERE summary IS NULL
+-- AND narration_withheld_at IS NULL.
 
 -- Triggers: ecosystem_watches_updated_at, ecosystem_changes_updated_at (update_updated_at).
 -- RLS: "<table>_all" FOR ALL to authenticated + service_role on both tables.

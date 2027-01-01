@@ -101,4 +101,25 @@ describe('lintNarration', () => {
       ),
     ).toEqual([]);
   });
+
+  it('reads past a product name the payload carries', () => {
+    const payload = {
+      new_version: '2.9.4',
+      notes: { highlights: ['Added Trezor Safe 7 support.'] },
+    };
+    expect(
+      lintNarration('Nunchuk released version 2.9.4; its notes list support for the Trezor Safe 7.', payload),
+    ).toEqual([]);
+  });
+
+  it('still rejects the word outside the product name, or when the payload lacks the name', () => {
+    const withName = { notes: { highlights: ['Added Trezor Safe 7 support.'] } };
+    expect(
+      lintNarration('The Trezor Safe 7 is now safe to use with Nunchuk.', withName).map((v) => v.rule),
+    ).toContain('forbidden_word');
+    expect(
+      lintNarration('Nunchuk now supports the Trezor Safe 7.', { new_version: '2.9.4' }).map((v) => v.rule),
+    ).toContain('forbidden_word');
+  });
 });
+

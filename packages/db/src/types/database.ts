@@ -4101,6 +4101,7 @@ export type Database = {
           external_url: string | null
           id: string
           materiality: number | null
+          narration_withheld_at: string | null
           occurred_at: string | null
           payload: NonNullable<Json>
           pinned: boolean
@@ -4133,6 +4134,7 @@ export type Database = {
           external_url?: string | null
           id?: string
           materiality?: number | null
+          narration_withheld_at?: string | null
           occurred_at?: string | null
           payload?: NonNullable<Json>
           pinned?: boolean
@@ -4164,6 +4166,7 @@ export type Database = {
           external_url?: string | null
           id?: string
           materiality?: number | null
+          narration_withheld_at?: string | null
           occurred_at?: string | null
           payload?: NonNullable<Json>
           pinned?: boolean

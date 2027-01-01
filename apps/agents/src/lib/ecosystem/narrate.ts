@@ -92,6 +92,23 @@ const FORBIDDEN_WORDS = [
   'upgrade now', 'act now', 'avoid', 'good news', 'bad news', 'worth noting',
 ];
 
+// Product names that contain one of the words above. A release note that says
+// "Added Trezor Safe 7 support" names a device, not a verdict on it, so the name
+// is read past before the words are checked, and only when the payload itself
+// carries the name. Without this, nunchuk-desktop 2.9.4 was redrafted and
+// withheld every hour from 31 Dec 2026 for saying "Trezor Safe 7".
+const PRODUCT_NAMES = ['Trezor Safe'];
+
+/** Every string anywhere in the payload, for the product-name check. */
+function payloadStrings(payload: unknown, into: string[] = []): string[] {
+  if (typeof payload === 'string') into.push(payload);
+  else if (Array.isArray(payload)) for (const entry of payload) payloadStrings(entry, into);
+  else if (payload && typeof payload === 'object') {
+    for (const value of Object.values(payload)) payloadStrings(value, into);
+  }
+  return into;
+}
+
 export interface LintViolation {
   rule: 'forbidden_word' | 'unsupported_number' | 'exclamation' | 'too_long' | 'empty';
   detail: string;
@@ -149,7 +166,15 @@ export function lintNarration(summary: string, payload: Record<string, unknown>)
     violations.push({ rule: 'too_long', detail: `${trimmed.length} characters; one sentence expected.` });
   }
 
-  const lower = trimmed.toLowerCase();
+  // Read past a product name the payload carries, in the same case, so "Trezor
+  // Safe 7" passes and "safe to use" does not.
+  const strings = payloadStrings(payload);
+  let checked = trimmed;
+  for (const name of PRODUCT_NAMES) {
+    if (strings.some((s) => s.includes(name))) checked = checked.split(name).join(' ');
+  }
+
+  const lower = checked.toLowerCase();
   for (const word of FORBIDDEN_WORDS) {
     const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const pattern = new RegExp(`\\b${escaped}(ly)?\\b`, 'i');
@@ -173,16 +198,27 @@ export function lintNarration(summary: string, payload: Record<string, unknown>)
 }
 
 /**
- * Narrate one change. Returns null when the model failed or its output could
- * not be made to pass the lint — the caller leaves `summary` NULL, and the feed
- * shows the deterministic title and payload instead. An un-narrated change is a
- * perfectly good change; a non-compliant sentence is not.
+ * What narrating one change came to.
+ *   - written: a sentence that passed the lint.
+ *   - withheld: the model answered twice and both sentences broke the lint.
+ *     Asking again next hour costs the same two calls and gets the same answer,
+ *     so the caller records it and the sweep stops picking the change up.
+ *   - failed: the model errored or answered nothing. That can be a passing
+ *     outage, so the change is left for the next sweep.
+ * Either way `summary` stays NULL and the feed shows the deterministic title and
+ * payload instead. An un-narrated change is a perfectly good change; a
+ * non-compliant sentence is not.
  */
+export type NarrationResult =
+  | { kind: 'written'; summary: string }
+  | { kind: 'withheld' }
+  | { kind: 'failed' };
+
 export async function narrateChange(input: {
   changeType: string;
   title: string;
   payload: Record<string, unknown>;
-}): Promise<string | null> {
+}): Promise<NarrationResult> {
   const basePrompt = [
     `change_type: ${input.changeType}`,
     `title: ${input.title}`,
@@ -207,10 +243,10 @@ export async function narrateChange(input: {
 
   try {
     let summary = await generate(basePrompt);
-    if (!summary) return null;
+    if (!summary) return { kind: 'failed' };
 
     let violations = lintNarration(summary, input.payload);
-    if (violations.length === 0) return summary;
+    if (violations.length === 0) return { kind: 'written', summary };
 
     // One corrective pass, then stop. Looping a model against a linter
     // unsupervised is how you get a sentence that satisfies the checker and
@@ -226,18 +262,18 @@ export async function narrateChange(input: {
     ].join('\n');
 
     summary = await generate(retryPrompt);
-    if (!summary) return null;
+    if (!summary) return { kind: 'failed' };
 
     violations = lintNarration(summary, input.payload);
-    if (violations.length === 0) return summary;
+    if (violations.length === 0) return { kind: 'written', summary };
 
     log.warn(
       { title: input.title, violations: violations.map((v) => v.detail) },
       'narration withheld after corrective pass',
     );
-    return null;
+    return { kind: 'withheld' };
   } catch (err) {
     log.error({ err, title: input.title }, 'narration failed');
-    return null;
+    return { kind: 'failed' };
   }
 }

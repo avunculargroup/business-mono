@@ -74,6 +74,7 @@ describe('runReleaseNotesBackfill', () => {
         },
       },
       summary: null,
+      narration_withheld_at: null,
     });
   });
 
@@ -92,6 +93,7 @@ describe('runReleaseNotesBackfill', () => {
     expect(updates[0].update).toHaveBeenCalledWith({
       payload: { ...change.payload, notes: { ...OLD_NOTES, highlights: [] } },
       summary: null,
+      narration_withheld_at: null,
     });
   });
 });

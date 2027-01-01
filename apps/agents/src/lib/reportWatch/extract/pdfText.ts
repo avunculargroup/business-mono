@@ -12,7 +12,7 @@
  * cited cleanly.
  */
 
-import { extractText, getMeta } from 'unpdf';
+import { getDocumentProxy } from 'unpdf';
 import { createLogger } from '../../logger.js';
 
 const log = createLogger('report-watch-pdf');
@@ -75,31 +75,60 @@ function cleanTitle(value: unknown): string | null {
   return title;
 }
 
+/**
+ * The text of one page, as unpdf's `extractText` builds it.
+ *
+ * The document is read one page at a time, and each page's parsed fonts and
+ * operator lists are released before the next is opened. unpdf's `extractText`
+ * reads every page at once, and `getMeta` parses the whole file a second time:
+ * and Node keeps the memory it peaked at long after the run ends. Report watch's
+ * 7am run on 1 Jan 2027 left the agents server at about 500 MB, up from 360 MB,
+ * on a server with 1 GB shared by every listener. Reading page by page cut the
+ * lasting footprint by about a third in a local run over a 300-page PDF.
+ */
+async function pageText(page: {
+  getTextContent: () => Promise<{ items: unknown[] }>;
+}): Promise<string> {
+  const content = await page.getTextContent();
+  return (content.items as Array<{ str?: string | null; hasEOL?: boolean }>)
+    .filter((item) => item.str != null)
+    .map((item) => item.str + (item.hasEOL ? '\n' : ''))
+    .join('');
+}
+
 export async function extractPdfText(bytes: Uint8Array): Promise<PdfExtractionResult> {
   try {
     // A fresh copy: pdf.js transfers/detaches the buffer it is handed, and the
     // caller still needs these bytes for the content hash and OCR upload.
-    const { totalPages, text } = await extractText(new Uint8Array(bytes), { mergePages: false });
-
-    let title: string | null = null;
-    let createdAt: string | null = null;
+    const doc = await getDocumentProxy(new Uint8Array(bytes));
     try {
-      const { info } = await getMeta(new Uint8Array(bytes));
-      title = cleanTitle(info?.Title);
-      createdAt = parsePdfDate(info?.CreationDate) ?? parsePdfDate(info?.ModDate);
-    } catch (err) {
-      // Missing/corrupt metadata is not an extraction failure — the text is the
-      // thing, and the title falls through to the next source.
-      log.warn({ err }, 'pdf metadata unreadable');
-    }
+      const pages: string[] = [];
+      for (let n = 1; n <= doc.numPages; n++) {
+        const page = await doc.getPage(n);
+        try {
+          pages.push((await pageText(page)).trim());
+        } finally {
+          page.cleanup();
+        }
+      }
 
-    return {
-      ok: true,
-      pages: (text as string[]).map((p) => (p ?? '').trim()),
-      pageCount: totalPages,
-      title,
-      createdAt,
-    };
+      let title: string | null = null;
+      let createdAt: string | null = null;
+      try {
+        const info = (await doc.getMetadata()).info as Record<string, unknown> | undefined;
+        title = cleanTitle(info?.['Title']);
+        createdAt = parsePdfDate(info?.['CreationDate']) ?? parsePdfDate(info?.['ModDate']);
+      } catch (err) {
+        // Missing/corrupt metadata is not an extraction failure — the text is the
+        // thing, and the title falls through to the next source.
+        log.warn({ err }, 'pdf metadata unreadable');
+      }
+
+      return { ok: true, pages, pageCount: doc.numPages, title, createdAt };
+    } finally {
+      // A document we opened ourselves stays open until destroyed.
+      await doc.loadingTask.destroy();
+    }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     log.warn({ err }, 'pdf text layer extraction failed');

@@ -1,10 +1,24 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+// What the document holds: its pages' text and its metadata. The fake proxy
+// below serves them the way pdf.js does, one page at a time.
 const extractTextMock = vi.fn();
 const getMetaMock = vi.fn();
+const cleanupMock = vi.fn();
+const destroyMock = vi.fn();
 vi.mock('unpdf', () => ({
-  extractText: (...args: unknown[]) => extractTextMock(...args),
-  getMeta: (...args: unknown[]) => getMetaMock(...args),
+  getDocumentProxy: async () => {
+    const { totalPages, text } = (await extractTextMock()) as { totalPages: number; text: string[] };
+    return {
+      numPages: totalPages,
+      getPage: async (n: number) => ({
+        getTextContent: async () => ({ items: [{ str: text[n - 1], hasEOL: false }] }),
+        cleanup: cleanupMock,
+      }),
+      getMetadata: () => getMetaMock(),
+      loadingTask: { destroy: destroyMock },
+    };
+  },
 }));
 
 const ocrPdfMock = vi.fn();
@@ -34,6 +48,8 @@ const input = (over: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   extractTextMock.mockReset();
   getMetaMock.mockReset();
+  cleanupMock.mockReset();
+  destroyMock.mockReset();
   ocrPdfMock.mockReset();
   getMetaMock.mockResolvedValue({ info: {}, metadata: null });
 });
@@ -75,6 +91,18 @@ describe('extractReport — PDF', () => {
     // The cheap deterministic path won — paying a vendor here would buy a worse
     // answer.
     expect(ocrPdfMock).not.toHaveBeenCalled();
+  });
+
+  it('reads the PDF once, releasing each page and then the document', async () => {
+    extractTextMock.mockResolvedValue({ totalPages: 3, text: [goodPage, goodPage, goodPage] });
+
+    const out = await extractReport(input());
+
+    expect(out.quality).toBe('good');
+    // One parse serves both the text and the metadata.
+    expect(extractTextMock).toHaveBeenCalledTimes(1);
+    expect(cleanupMock).toHaveBeenCalledTimes(3);
+    expect(destroyMock).toHaveBeenCalledTimes(1);
   });
 
   it('does not call OCR when the source has not opted in, even on a bad scan', async () => {
