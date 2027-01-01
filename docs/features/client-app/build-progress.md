@@ -1731,6 +1731,7 @@ mockups he picked the Board paper direction, with the solid gold block beside ea
   hairline alone.
 - **Freshness.** The gold dot is gone. A fresh age is underlined in gold; a stale one loses the
   underline and turns to the warning tone, as before.
+- **Spec.** `edition-navigation-spec.md` is point-in-time, so its "01 · REPORT" line stays as written; this entry supersedes it.
 - **Captions.** On the Brief and past editions the finding type, news categories, the quote
   label, evidence labels, the indicator table head and the glossary label are sentence case.
   News category icons lose their grey disc, glossary chips lose their pill shape, and sources

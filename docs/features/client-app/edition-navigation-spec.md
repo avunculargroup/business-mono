@@ -229,9 +229,8 @@ passing:
 - **Sections:** each is a `<section>` with an `id` (`report`, `findings`, `changes`,
   `indicators`) and a two-column row on desktop: content column (max 760px) plus a margin
   rail (260–300px, `--text-sm`, `--color-text-secondary`). They are separated by hairlines.
-  Section heads are Playfair Display italic, sentence case, with the turning gold block
-  (`GoldBlock`) beside them and no number ("Report"). They replaced the numbered mono captions
-  ("01 · REPORT") in January 2027; see `build-progress.md`.
+  Section labels are mono captions numbered in render order ("01 · REPORT"). Number them as
+  rendered, so a missing section leaves no gap.
 - **Findings:** keep `FindingRow` and everything in it (type label, as-at, evidence `dl`,
   provenance rail). Restyle it from a bordered card to an unboxed article separated by spacing.
   The evidence inset panel stays.
