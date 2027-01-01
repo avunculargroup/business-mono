@@ -1,4 +1,5 @@
 import type { Finding } from '@platform/data';
+import { GoldBlock } from '@/components/GoldBlock';
 import { CiteFinding } from './CiteFinding';
 import styles from './edition.module.css';
 
@@ -30,18 +31,20 @@ export function Masthead({
 }
 
 /**
- * A numbered section with a margin note saying how it was produced. The note
- * sits next to the thing it describes rather than in a footer nobody reads.
+ * A section with a margin note saying how it was produced. The note sits next
+ * to the thing it describes rather than in a footer nobody reads.
+ *
+ * Sections carry no number: the heading, in the display serif, stands beside
+ * the gold block. Numbers read as a report's apparatus, and the Brief is read
+ * through, not cited by section.
  */
 export function EditionSection({
   id,
-  number,
   label,
   margin,
   children,
 }: {
   id: string;
-  number: string;
   label: string;
   margin: string;
   children: React.ReactNode;
@@ -50,7 +53,8 @@ export function EditionSection({
     <section id={id} className={styles.section} aria-labelledby={`${id}-heading`}>
       <div className={styles.body}>
         <h2 id={`${id}-heading`} className={styles.label}>
-          {number} · {label}
+          <GoldBlock />
+          {label}
         </h2>
         {children}
       </div>
@@ -156,7 +160,7 @@ function FindingRow({
               ) : (
                 source.sourceName
               )}
-              {' · '}
+              {', '}
               {BASIS_LABEL[source.basis]}
             </span>
           ))

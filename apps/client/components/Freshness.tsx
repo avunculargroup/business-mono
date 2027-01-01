@@ -2,16 +2,18 @@ import styles from './Freshness.module.css';
 import { isPastDue } from '@/lib/freshness';
 
 /**
- * How old a fact is, in words, next to a gold dot.
+ * How old a fact is, in words, underlined in gold while it is fresh.
  *
- * Gold appears here and nowhere else on any page. That is the rule, and the
- * reason is that gold has one job: the moment it also means "good", it means
- * neither — and a colour that means "good" next to a number is an implied view.
+ * The gold underline means fresh and nothing else. It never marks a figure or
+ * a direction: the moment gold also means "good", it means neither, and a
+ * colour that means "good" next to a number is an implied view. (The gold
+ * block beside a section head is decoration, and the gold line under the
+ * current tab marks a place. Neither sits on a fact.)
  *
  * Past its expected cadence, allowing for publication lag (see isPastDue), it
- * turns to the warning tone rather than a louder
- * gold, because a stale figure is a different kind of thing from a fresh one
- * and should not read as more of the same.
+ * loses the underline and turns to the warning tone, because a stale figure is
+ * a different kind of thing from a fresh one and should not read as more of
+ * the same.
  */
 export function Freshness({
   asAt,
@@ -35,10 +37,7 @@ export function Freshness({
     // Absence is a fact. An undated figure says so rather than rendering a
     // blank space where a date should be.
     return (
-      <span className={styles.freshness}>
-        <span className={styles.dot} aria-hidden="true" />
-        No date stated
-      </span>
+      <span className={styles.freshness}>No date stated</span>
     );
   }
 
@@ -53,13 +52,14 @@ export function Freshness({
       className={`${styles.freshness} ${stale ? styles.stale : styles.fresh}`}
       title={`As at ${asAt}`}
     >
-      <span className={styles.dot} aria-hidden="true" />
-      {describeAge(days)}
-      {stale && expectedCadenceDays !== undefined
-        ? expectedCadenceDays === 1
-          ? ', expected daily'
-          : `, expected every ${expectedCadenceDays} days`
-        : ''}
+      <span className={styles.age}>
+        {describeAge(days)}
+        {stale && expectedCadenceDays !== undefined
+          ? expectedCadenceDays === 1
+            ? ', expected daily'
+            : `, expected every ${expectedCadenceDays} days`
+          : ''}
+      </span>
     </span>
   );
 }

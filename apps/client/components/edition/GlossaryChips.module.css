@@ -1,6 +1,6 @@
 /* The glossary row at the foot of a Brief section: a hairline, a small
-   uppercase label and pill chips. The chips are neutral: gold stays for the
-   rule and the freshness dot. */
+   sentence-case label and chips. The chips are neutral: gold stays for the
+   section's block and a fresh age. */
 
 .glossary {
   margin-top: var(--space-5);
@@ -10,10 +10,8 @@
 
 .label {
   margin: 0 0 var(--space-2);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   color: var(--color-text-secondary);
 }
 
@@ -38,7 +36,7 @@
   min-height: 36px;
   padding: 0 var(--space-3);
   border: 1px solid var(--color-border);
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   background: var(--color-surface);
   font-size: var(--text-sm);
   font-weight: 500;

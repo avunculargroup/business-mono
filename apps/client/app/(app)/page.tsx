@@ -44,7 +44,7 @@ export const metadata: Metadata = { title: 'The Brief' };
  * worse statement. The repository keeps them apart — `null` versus
  * `isQuietDay` — so the page can too.
  *
- * Laid out as an edition: a dated masthead, named and numbered sections with a
+ * Laid out as an edition: a dated masthead, named sections with a
  * margin rail saying how each was produced, and an end. Finite on purpose —
  * a subscriber should be able to finish it. A server component with no client
  * JS: the section chips are plain anchors. Spec:
@@ -89,7 +89,7 @@ export default async function BriefPage() {
 
   const populated = brief !== null && !brief.isQuietDay;
 
-  // Numbered as rendered, so a missing section leaves no gap in the count.
+  // The sections this Brief has, in order, for the phone's section chips.
   // In the news comes first and is always shown: every one of its states has
   // a line to say, and a section that vanishes reads as one never there.
   const sections: Array<{ id: SectionId; chip: string }> = [{ id: 'news', chip: 'In the news' }];
@@ -106,8 +106,6 @@ export default async function BriefPage() {
   }
   if (changes !== null) sections.push({ id: 'changes', chip: `Changes ${changes.length}` });
   if (series.length > 0) sections.push({ id: 'indicators', chip: 'Indicators' });
-  const number = (id: SectionId) =>
-    String(sections.findIndex((one) => one.id === id) + 1).padStart(2, '0');
 
   // The terms each section uses, read off what the section shows.
   const glossary = {
@@ -161,14 +159,14 @@ export default async function BriefPage() {
         </nav>
       ) : null}
 
-      <EditionSection id="news" number={number('news')} label="In the news" margin={rail.news}>
+      <EditionSection id="news" label="In the news" margin={rail.news}>
         <InTheNews headlines={headlines} quietLine={notes.headlinesQuiet} notYetLine={notes.headlinesNotYet} />
         <GlossaryChips label="news" chips={glossary.news} law={laws.news} />
         {ask('news')}
       </EditionSection>
 
       {reports.length > 0 ? (
-        <EditionSection id="reports" number={number('reports')} label="Reports" margin={rail.reports}>
+        <EditionSection id="reports" label="Reports" margin={rail.reports}>
           <LatestReports reports={reports} now={now} />
         </EditionSection>
       ) : null}
@@ -185,7 +183,7 @@ export default async function BriefPage() {
         </div>
       ) : (
         <>
-          <EditionSection id="report" number={number('report')} label="Report" margin={rail.report}>
+          <EditionSection id="report" label="Report" margin={rail.report}>
             <Markdown>{brief.narration}</Markdown>
             {brief.findings.length === 0 ? (
               /* Narration without findings. Unusual, and stated rather than
@@ -198,7 +196,7 @@ export default async function BriefPage() {
           </EditionSection>
 
           {brief.findings.length > 0 ? (
-            <EditionSection id="findings" number={number('findings')} label="Findings" margin={rail.findings}>
+            <EditionSection id="findings" label="Findings" margin={rail.findings}>
               <FindingList
                 findings={brief.findings}
                 briefId={brief.id}
@@ -212,14 +210,14 @@ export default async function BriefPage() {
       )}
 
       {changes !== null ? (
-        <EditionSection id="changes" number={number('changes')} label="What changed" margin={rail.changes}>
+        <EditionSection id="changes" label="What changed" margin={rail.changes}>
           <WhatChanged signals={changes} none={notes.briefNoChanges} />
           {ask('changes')}
         </EditionSection>
       ) : null}
 
       {series.length > 0 ? (
-        <EditionSection id="indicators" number={number('indicators')} label="Indicators" margin={rail.indicators}>
+        <EditionSection id="indicators" label="Indicators" margin={rail.indicators}>
           <IndicatorTable series={series} />
           <GlossaryChips label="indicators" chips={glossary.indicators} />
           {ask('indicators')}

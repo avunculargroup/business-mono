@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: 'Indicators' };
  *
  * No composite score, no signal light, no "current reading". Every series
  * states its source and its cadence, values are monospaced, and the only gold
- * on the page is the freshness dot.
+ * on the page is the underline on a fresh age.
  *
  * Each figure carries its change since the previous observation, which this
  * page once declined to show: a delta invites an arrow, an arrow invites a

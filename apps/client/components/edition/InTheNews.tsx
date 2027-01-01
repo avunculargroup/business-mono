@@ -24,7 +24,7 @@ const CATEGORY: Record<HeadlineCategory, { label: string; icon: LucideIcon }> = 
  * Rows, never cards: findings are cards, and the difference in shape tells a
  * reader which kind of claim they are looking at. Order comes from the
  * repository (category, then newest first), never from the editor, and no row
- * carries a number. The only gold is the freshness dot; categories carry a
+ * carries a number. The only gold inside is the fresh age; categories carry a
  * grey icon and no colour.
  *
  * Every state says something. A day with no headlines, or none published yet,

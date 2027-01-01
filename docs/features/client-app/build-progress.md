@@ -1715,3 +1715,27 @@ acknowledgement again before its own reads.
   for itself, as the conformance suite does.
 - **Order.** The migration shipped in its own change first, because the middleware fails closed:
   calling a function that does not exist yet would have sent every subscriber to the sign-in page.
+
+### 2027-01-01 — Board paper motifs and the gold block
+
+Chris noticed that Claude-built sites share the same motifs: a short ornamental dash over a
+heading, a small dot, numbered uppercase section labels. Minute had all three. From the
+mockups he picked the Board paper direction, with the solid gold block beside each heading.
+
+- **Section heads.** `EditionSection` takes no `number` any more. The head is Playfair italic at
+  22px, sentence case, with `GoldBlock` beside it: a small CSS 3D block in three golds from the
+  tokens, turning once every 16 seconds, still under Reduce Motion and in print, hidden from
+  screen readers.
+- **Masthead.** The 28px gold dash above the date is gone, here and over glossary and law entry
+  titles and in the loading skeleton. The date is sentence case. The masthead closes on its ink
+  hairline alone.
+- **Freshness.** The gold dot is gone. A fresh age is underlined in gold; a stale one loses the
+  underline and turns to the warning tone, as before.
+- **Spec.** `edition-navigation-spec.md` is point-in-time, so its "01 · REPORT" line stays as written; this entry supersedes it.
+- **Captions.** On the Brief and past editions the finding type, news categories, the quote
+  label, evidence labels, the indicator table head and the glossary label are sentence case.
+  News category icons lose their grey disc, glossary chips lose their pill shape, and sources
+  read "Glassnode, as published" rather than using a middle dot.
+- **Not changed.** The Lockup's gold-rule variant for cover pages and exports, and uppercase
+  captions on the other Minute pages (signals, register, law, glossary, account, prepare).
+

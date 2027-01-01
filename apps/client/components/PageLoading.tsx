@@ -8,7 +8,7 @@ import styles from './PageLoading.module.css';
  * once rather than leaving the old page frozen until the new one arrives.
  *
  * Two shapes, matching the two kinds of page: `edition` for The Brief and a
- * past edition (gold rule, masthead, numbered sections with a margin rail),
+ * past edition (masthead and sections with a margin rail),
  * and `page` for everything else (title, lede, rows). The blocks are grey and
  * carry no words: nothing here should read as content.
  */
