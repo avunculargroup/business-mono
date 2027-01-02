@@ -250,6 +250,14 @@
   text-align: center;
 }
 
+/* Straight after a section, the end block's ink rule takes the place of that
+   section's grey hairline: pulled up by the hairline's width, it paints over
+   it, so the page closes on one rule with no gap above it. Anything else
+   between (a quiet day, the end-of-Brief question) keeps the full margin. */
+section + .end {
+  margin-top: -1px;
+}
+
 .endLine {
   font-family: var(--font-display);
   font-size: var(--text-lg);
